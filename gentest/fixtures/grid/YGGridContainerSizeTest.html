@@ -73,3 +73,36 @@
   ">
   <div></div>
 </div>
+
+<div
+  id="grid_fit_content_height_rows_of_scroll_containers"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div style="display: grid; width: 100px; row-gap: 10px">
+    <div style="overflow: hidden"><div style="height: 40px"></div></div>
+    <div style="overflow: hidden"><div style="height: 60px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_height_minmax_rows"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div style="display: grid; width: 100px; grid-template-rows: minmax(20px, 50px) minmax(10px, 30px)">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_height_minmax_rows_max_height"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      width: 100px;
+      max-height: 60px;
+      grid-template-rows: minmax(20px, 50px) minmax(10px, 30px);
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
