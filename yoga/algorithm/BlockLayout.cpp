@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace facebook::yoga {
@@ -194,6 +195,37 @@ struct PlacedFloat {
   FloatSide side;
 };
 
+// Floats belong to a formatting context, not to the box they are written in
+// (CSS 2.1 §9.5). A block container that shares its parent's context hands
+// the floats it placed, in the coordinates of its content box, to the parent
+// laying it out. That parent is several calls up the stack, behind
+// `calculateLayoutInternal`, so for the length of each child's layout it
+// points this at a list of its own.
+class HandedUpFloats {
+ public:
+  explicit HandedUpFloats(std::vector<PlacedFloat>& floats) : outer_(current_) {
+    current_ = &floats;
+  }
+  ~HandedUpFloats() {
+    current_ = outer_;
+  }
+  HandedUpFloats(const HandedUpFloats&) = delete;
+  HandedUpFloats& operator=(const HandedUpFloats&) = delete;
+
+  static void set(std::vector<PlacedFloat>&& floats) {
+    if (current_ != nullptr) {
+      *current_ = std::move(floats);
+    }
+  }
+
+ private:
+  static thread_local constinit std::vector<PlacedFloat>* current_;
+  std::vector<PlacedFloat>* outer_;
+};
+
+thread_local constinit std::vector<PlacedFloat>* HandedUpFloats::current_ =
+    nullptr;
+
 // The physical side `inline-start` and `inline-end` stand for.
 static FloatSide resolveFloatSide(
     const FloatSide side,
@@ -332,6 +364,28 @@ static ChildAxisSize resolveChildAxisSize(
   return size;
 }
 
+static LayoutOwnerContext blockChildOwnerContext(
+    yoga::Node* const child,
+    const Direction direction,
+    const bool isFloat) {
+  if (isFloat || !isBlockContainer(child)) {
+    return layoutOwnerContext(direction);
+  }
+
+  auto& layout = child->getLayout();
+  const bool wasInBlockFlow = isBlockFlowContext(layout.lastOwnerContext);
+  const bool invalidateFloats = wasInBlockFlow && layout.handedUpFloats();
+  if (!wasInBlockFlow || invalidateFloats) {
+    layout.setHandedUpFloats(
+        !child->hasMeasureFunc() && child->getLayoutChildCount() != 0);
+  }
+  if (invalidateFloats) {
+    // The cache holds the dimensions but omits the floats handed to the owner.
+    // Invalidate the cached context so this pass lays out the child again.
+    layout.lastOwnerContext = invalidatedOwnerContext(layout.lastOwnerContext);
+  }
+  return blockFlowOwnerContext(direction);
+}
 void calculateBlockLayout(
     yoga::Node* const node,
     const float availableWidth,
@@ -511,23 +565,25 @@ void calculateBlockLayout(
            SizingMode::StretchFit});
     }
 
-    calculateLayoutInternal(
-        child,
-        childWidth.available,
-        childHeight.available,
-        !isFloat && isBlockContainer(child) ? blockFlowOwnerContext(direction)
-                                            : layoutOwnerContext(direction),
-        childWidth.sizingMode,
-        childHeight.sizingMode,
-        containingBlockWidth,
-        containingBlockHeight,
-        layOutChildren,
-        layOutChildren ? LayoutPassReason::kFlexLayout
-                       : LayoutPassReason::kFlexMeasure,
-        layoutMarkerData,
-        depth,
-        generationCount);
-
+    std::vector<PlacedFloat> childFloats;
+    {
+      const HandedUpFloats handedUp{childFloats};
+      calculateLayoutInternal(
+          child,
+          childWidth.available,
+          childHeight.available,
+          blockChildOwnerContext(child, direction, isFloat),
+          childWidth.sizingMode,
+          childHeight.sizingMode,
+          containingBlockWidth,
+          containingBlockHeight,
+          layOutChildren,
+          layOutChildren ? LayoutPassReason::kFlexLayout
+                         : LayoutPassReason::kFlexMeasure,
+          layoutMarkerData,
+          depth,
+          generationCount);
+    }
     const float clearedBottom =
         clearedFloatsBottom(floats, child->style().clear(), direction);
     const float childOuterWidth =
@@ -615,6 +671,32 @@ void calculateBlockLayout(
       }
       maxChildOuterWidth =
           yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
+
+      // Take over the floats the child handed up, in this content box's
+      // coordinates. They reach in from each side by the distance between the
+      // two content boxes more.
+      const auto contentInset = [&](const PhysicalEdge edge) {
+        const float marginBoxInset = edge == inlineStartEdge
+            ? inlineOffset
+            : availableInnerWidth - inlineOffset - childOuterWidth;
+        return (yoga::isDefined(marginBoxInset) ? marginBoxInset : 0.0f) +
+            child->getLayout().margin(edge) + child->getLayout().border(edge) +
+            child->getLayout().padding(edge);
+      };
+      const float contentTop = childTop +
+          child->getLayout().border(PhysicalEdge::Top) +
+          child->getLayout().padding(PhysicalEdge::Top);
+      for (const auto& placed : childFloats) {
+        floats.push_back(
+            {placed.top + contentTop,
+             placed.bottom + contentTop,
+             placed.extent +
+                 contentInset(
+                     placed.side == FloatSide::Left ? PhysicalEdge::Left
+                                                    : PhysicalEdge::Right),
+             placed.side});
+        lastFloatTop = std::max(lastFloatTop, placed.top + contentTop);
+      }
     }
 
     if (layOutChildren) {
@@ -671,8 +753,13 @@ void calculateBlockLayout(
       (marginsCollapseThroughTop || marginsLeaveThroughBottom ? 0.0f
                                                               : margin.size());
   // A box that establishes a formatting context grows to contain its floats
-  // (CSS 2.1 §10.6.7).
-  if (!inBlockFlow || !sharesParentFormattingContext(node)) {
+  // (CSS 2.1 §10.6.7). One that shares its parent's hands them up instead.
+  const bool handsUpFloats =
+      inBlockFlow && sharesParentFormattingContext(node) && !floats.empty();
+  node->getLayout().setHandedUpFloats(handsUpFloats);
+  if (handsUpFloats) {
+    HandedUpFloats::set(std::move(floats));
+  } else {
     for (const auto& placed : floats) {
       contentHeight = yoga::maxOrDefined(contentHeight, placed.bottom);
     }
