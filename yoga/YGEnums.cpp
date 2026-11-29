@@ -47,6 +47,24 @@ const char* YGBoxSizingToString(const YGBoxSizing value) {
   return "unknown";
 }
 
+const char* YGClearToString(const YGClear value) {
+  switch (value) {
+    case YGClearNone:
+      return "none";
+    case YGClearLeft:
+      return "left";
+    case YGClearRight:
+      return "right";
+    case YGClearBoth:
+      return "both";
+    case YGClearInlineStart:
+      return "inline-start";
+    case YGClearInlineEnd:
+      return "inline-end";
+  }
+  return "unknown";
+}
+
 const char* YGDimensionToString(const YGDimension value) {
   switch (value) {
     case YGDimensionWidth:
@@ -169,6 +187,22 @@ const char* YGFlexDirectionToString(const YGFlexDirection value) {
       return "row";
     case YGFlexDirectionRowReverse:
       return "row-reverse";
+  }
+  return "unknown";
+}
+
+const char* YGFloatSideToString(const YGFloatSide value) {
+  switch (value) {
+    case YGFloatSideNone:
+      return "none";
+    case YGFloatSideLeft:
+      return "left";
+    case YGFloatSideRight:
+      return "right";
+    case YGFloatSideInlineStart:
+      return "inline-start";
+    case YGFloatSideInlineEnd:
+      return "inline-end";
   }
   return "unknown";
 }

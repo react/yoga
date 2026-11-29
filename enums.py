@@ -47,6 +47,11 @@ ENUMS = {
     "PositionType": ["Static", "Relative", "Absolute"],
     "Display": ["Flex", "None", "Contents", "Grid", "Block", "FlowRoot"],
     "Wrap": ["NoWrap", "Wrap", "WrapReverse"],
+    # CSS `float`: the side of its block container a box is taken out of the
+    # flow to. `Float` alone would read as the number type.
+    "FloatSide": ["None", "Left", "Right", "InlineStart", "InlineEnd"],
+    # CSS `clear`: the floats a box must be placed below
+    "Clear": ["None", "Left", "Right", "Both", "InlineStart", "InlineEnd"],
     "BoxSizing": ["BorderBox", "ContentBox"],
     "MeasureMode": ["Undefined", "Exactly", "AtMost"],
     "Dimension": ["Width", "Height"],
@@ -175,12 +180,14 @@ KOTLIN_ENUM_NAMES = {
     "Direction",
     "Align",
     "BoxSizing",
+    "Clear",
     "Dimension",
     "Display",
     "Edge",
     "Errata",
     "ExperimentalFeature",
     "FlexDirection",
+    "FloatSide",
     "GridAutoFlow",
     "GridAutoRepeat",
     "GridTrackType",
