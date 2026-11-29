@@ -20,7 +20,7 @@ void calculateGridOrBlockLayout(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
-    Direction ownerDirection,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
