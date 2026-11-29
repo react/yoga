@@ -483,8 +483,12 @@ void layoutGridItemInArea(
   // includes padding and border
   float actualItemWidth =
       item.node->getLayout().measuredDimension(Dimension::Width);
-  auto freeSpaceInlineAxisItem = containingBlockWidth - actualItemWidth -
-      marginInlineStart - marginInlineEnd;
+  // An area without a definite size, as a grid lanes area has in the stacking
+  // axis, has no free space to align the item in
+  auto freeSpaceInlineAxisItem = yoga::isUndefined(containingBlockWidth)
+      ? 0.0f
+      : containingBlockWidth - actualItemWidth - marginInlineStart -
+          marginInlineEnd;
   float startAutoMarginOffset = 0.0f;
   // https://www.w3.org/TR/css-grid-1/#auto-margins
   // auto margins in either axis absorb positive free space prior to alignment
@@ -535,8 +539,10 @@ void layoutGridItemInArea(
 
   float actualItemHeight =
       item.node->getLayout().measuredDimension(Dimension::Height);
-  auto freeSpaceBlockAxisItem = containingBlockHeight - actualItemHeight -
-      marginBlockStart - marginBlockEnd;
+  auto freeSpaceBlockAxisItem = yoga::isUndefined(containingBlockHeight)
+      ? 0.0f
+      : containingBlockHeight - actualItemHeight - marginBlockStart -
+          marginBlockEnd;
   float topAutoMarginOffset = 0.0f;
   if (freeSpaceBlockAxisItem > 0.0f) {
     if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Column, direction) &&

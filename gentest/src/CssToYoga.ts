@@ -1018,6 +1018,7 @@ function displayValue(value: string): string {
     none: 'YGDisplayNone',
     contents: 'YGDisplayContents',
     grid: 'YGDisplayGrid',
+    'grid-lanes': 'YGDisplayGridLanes',
   };
   return map[value] ?? value;
 }
