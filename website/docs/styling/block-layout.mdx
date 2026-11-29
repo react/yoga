@@ -28,6 +28,15 @@ YGNodeStyleSetDisplay(node, YGDisplayBlock);
 - A child that is a flex container is laid out as one inside. A block container
   that is a flex item is sized as any flex item is.
 
+## Auto margins and aspect ratio
+
+A child narrower than the node gives the space it leaves to its auto left and
+right margins: `margin: 0 auto` centers it, and one auto margin pushes it to the
+other side. Auto top and bottom margins are zero.
+
+With an [aspect ratio](/docs/styling/aspect-ratio), a child's height gives its
+width when the height is set, and otherwise its width gives its height.
+
 ## Absolutely positioned children
 
 An absolutely positioned child with insets is placed as in a flex container. One
