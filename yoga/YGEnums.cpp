@@ -81,6 +81,8 @@ const char* YGDisplayToString(const YGDisplay value) {
       return "grid";
     case YGDisplayBlock:
       return "block";
+    case YGDisplayFlowRoot:
+      return "flow-root";
   }
   return "unknown";
 }

@@ -15,14 +15,14 @@ namespace facebook::yoga {
 
 // Whether `display` lays its children out as block-level boxes
 inline bool isBlockContainer(const Display display) {
-  return display == Display::Block;
+  return display == Display::Block || display == Display::FlowRoot;
 }
 
 inline bool isBlockContainer(const yoga::Node* const node) {
   return isBlockContainer(node->style().display());
 }
 
-// Sizes a `display: block` node and lays out its children as block-level boxes
+// Sizes a block container and lays out its children as block-level boxes
 // in a block formatting context (CSS 2.1 §9.4.1). The parameters are those of
 // `calculateLayoutImpl`, which has resolved the node's direction, margin,
 // border and padding.
@@ -35,6 +35,7 @@ void calculateBlockLayout(
     SizingMode heightSizingMode,
     float ownerWidth,
     float ownerHeight,
+    bool inBlockFlow,
     bool performLayout,
     LayoutData& layoutMarkerData,
     uint32_t depth,
