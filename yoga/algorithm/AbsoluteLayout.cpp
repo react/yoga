@@ -112,6 +112,10 @@ static void justifyAbsoluteChild(
     // Without insets, a block container uses the child's static position.
     setFlexStartLayoutPosition(
         parent, child, direction, mainAxis, containingBlockWidth);
+    child->setLayoutPosition(
+        child->getLayout().position(PhysicalEdge::Top) +
+            child->getStaticPositionTop(),
+        PhysicalEdge::Top);
     return;
   } else {
     justify = parent->style().justifyContent();
