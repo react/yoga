@@ -131,6 +131,7 @@ export enum Overflow {
   Visible = 0,
   Hidden = 1,
   Scroll = 2,
+  Clip = 3,
 }
 
 export enum PositionType {
@@ -234,6 +235,7 @@ const constants = {
   OVERFLOW_VISIBLE: Overflow.Visible,
   OVERFLOW_HIDDEN: Overflow.Hidden,
   OVERFLOW_SCROLL: Overflow.Scroll,
+  OVERFLOW_CLIP: Overflow.Clip,
   POSITION_TYPE_STATIC: PositionType.Static,
   POSITION_TYPE_RELATIVE: PositionType.Relative,
   POSITION_TYPE_ABSOLUTE: PositionType.Absolute,

@@ -104,6 +104,7 @@ export class JavaEmitter extends Emitter {
     YGJustifySpaceBetween: 'YogaJustify.SPACE_BETWEEN',
     YGJustifySpaceEvenly: 'YogaJustify.SPACE_EVENLY',
     YGOverflowHidden: 'YogaOverflow.HIDDEN',
+    YGOverflowClip: 'YogaOverflow.CLIP',
     YGOverflowVisible: 'YogaOverflow.VISIBLE',
     YGOverflowScroll: 'YogaOverflow.SCROLL',
     YGPositionTypeAbsolute: 'YogaPositionType.ABSOLUTE',

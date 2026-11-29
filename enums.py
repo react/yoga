@@ -30,7 +30,7 @@ ENUMS = {
         "Start",
         "End",
     ],
-    "Overflow": ["Visible", "Hidden", "Scroll"],
+    "Overflow": ["Visible", "Hidden", "Scroll", "Clip"],
     "Align": [
         "Auto",
         "FlexStart",

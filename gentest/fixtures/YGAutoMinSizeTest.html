@@ -11,6 +11,16 @@
   <div style="width: 40px; height: 10px;"></div>
 </div>
 
+<!-- `overflow: clip` clips without making a scroll container
+     (css-overflow-3 §3.1), so the item keeps its automatic minimum. -->
+<div id="auto_min_size_overflow_clip_item_keeps_content_size" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; overflow: clip;">
+    <div style="width: 120px; height: 10px;"></div>
+  </div>
+  <div style="width: 40px; height: 10px;"></div>
+</div>
+
 <!-- An explicit minimum replaces the automatic one. -->
 <div id="auto_min_size_min_height_zero_item_shrinks_past_content" data-errata="None"
      style="width: 50px; height: 100px;">

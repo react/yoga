@@ -911,6 +911,7 @@ function overflowValue(value: string): string {
     visible: 'YGOverflowVisible',
     hidden: 'YGOverflowHidden',
     scroll: 'YGOverflowScroll',
+    clip: 'YGOverflowClip',
   };
   return map[value] ?? value;
 }
