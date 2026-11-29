@@ -11,6 +11,9 @@
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/TrailingPosition.h>
 
+#include <limits>
+#include <vector>
+
 namespace facebook::yoga {
 
 // A set of adjoining vertical margins, which collapse into one: the largest
@@ -31,7 +34,8 @@ struct CollapsedMargin {
 
 static bool isInFlow(const yoga::Node* const child) {
   return child->style().display() != Display::None &&
-      child->style().positionType() != PositionType::Absolute;
+      child->style().positionType() != PositionType::Absolute &&
+      child->style().floatSide() == FloatSide::None;
 }
 
 // Whether a block container's `align-content` is other than `normal`, which
@@ -167,6 +171,78 @@ static void alignContent(yoga::Node* const node, const float freeSpace) {
           child->getLayout().position(PhysicalEdge::Top) + offset,
           PhysicalEdge::Top);
     }
+  }
+}
+
+// A float that has been placed: the vertical extent of its margin box, from
+// the top of the content box of the block container that placed it, and how
+// far it reaches into that box from its side.
+struct PlacedFloat {
+  float top;
+  float bottom;
+  float extent;
+  FloatSide side;
+};
+
+// The physical side `inline-start` and `inline-end` stand for.
+static FloatSide resolveFloatSide(
+    const FloatSide side,
+    const Direction direction) {
+  const bool isLTR = direction != Direction::RTL;
+  switch (side) {
+    case FloatSide::InlineStart:
+      return isLTR ? FloatSide::Left : FloatSide::Right;
+    case FloatSide::InlineEnd:
+      return isLTR ? FloatSide::Right : FloatSide::Left;
+    default:
+      return side;
+  }
+}
+
+// How far the floats on one side reach into the band from `top` to `bottom`.
+// A float that only touches the band is not in it, and a band with no height
+// is in the float it starts in.
+static float floatIntrusion(
+    const std::vector<PlacedFloat>& floats,
+    const FloatSide side,
+    const float top,
+    const float bottom) {
+  float intrusion = 0.0f;
+  for (const auto& placed : floats) {
+    if (placed.side == side && placed.bottom > top &&
+        (placed.top < bottom || placed.top <= top)) {
+      intrusion = yoga::maxOrDefined(intrusion, placed.extent);
+    }
+  }
+  return intrusion;
+}
+
+// The top of the highest band, at `top` or below, in which a float with this
+// margin box fits beside the floats placed so far: each time it does not fit
+// it moves down to where the next float ends (CSS 2.1 §9.5.1 rules 2, 3, 7
+// and 8). A float wider than the container fits nowhere, and goes in the first
+// band it has to itself. The search ends because a float in the way ends below
+// `top`, so each step moves down, to one of a finite set of positions.
+static float findFloatTop(
+    const std::vector<PlacedFloat>& floats,
+    float top,
+    const float outerWidth,
+    const float outerHeight,
+    const float availableWidth) {
+  while (true) {
+    const float intrusion =
+        floatIntrusion(floats, FloatSide::Left, top, top + outerHeight) +
+        floatIntrusion(floats, FloatSide::Right, top, top + outerHeight);
+    if (intrusion == 0.0f || intrusion + outerWidth <= availableWidth) {
+      return top;
+    }
+    float nextTop = std::numeric_limits<float>::infinity();
+    for (const auto& placed : floats) {
+      if (placed.bottom > top) {
+        nextTop = std::min(nextTop, placed.bottom);
+      }
+    }
+    top = nextTop;
   }
 }
 
@@ -319,6 +395,18 @@ void calculateBlockLayout(
       isOpenAtEdge(node, PhysicalEdge::Bottom) &&
       heightSizingMode != SizingMode::StretchFit;
   float maxChildOuterWidth = 0.0f;
+  // The floats placed so far, and the top of the last one, which no later
+  // float may be above (CSS 2.1 §9.5.1 rule 5). A float is as wide as its
+  // content, within the width on offer (§10.3.5), and with no width on offer
+  // floats line up without limit.
+  std::vector<PlacedFloat> floats;
+  float lastFloatTop = 0.0f;
+  const ChildAxisSize autoFloatWidth = isWidthDefinite
+      ? ChildAxisSize{availableInnerWidth, SizingMode::FitContent}
+      : autoWidth;
+  const float availableFloatWidth = yoga::isDefined(availableInnerWidth)
+      ? availableInnerWidth
+      : std::numeric_limits<float>::infinity();
 
   for (auto* child : node->getLayoutChildren()) {
     child->processDimensions();
@@ -350,6 +438,9 @@ void calculateBlockLayout(
     // With an aspect ratio, a definite size in one axis gives the size in the
     // other (css-sizing-4 §4.1): a definite height an auto width, and otherwise
     // the width, once resolved, an auto height.
+    const FloatSide floatSide =
+        resolveFloatSide(child->style().floatSide(), direction);
+    const bool isFloat = floatSide != FloatSide::None;
     const FloatOptional aspectRatio = child->style().aspectRatio();
     const float childMarginRow = child->style().computeMarginForAxis(
         FlexDirection::Row, containingBlockWidth);
@@ -380,7 +471,8 @@ void calculateBlockLayout(
                       (childHeight.available - childMarginColumn) *
                           aspectRatio.unwrap(),
                   SizingMode::StretchFit}
-            : autoWidth);
+            : isFloat ? autoFloatWidth
+                      : autoWidth);
     if (aspectRatio.isDefined() && !widthFromHeight &&
         childWidth.sizingMode == SizingMode::StretchFit) {
       childHeight = resolveChildHeight(
@@ -393,8 +485,8 @@ void calculateBlockLayout(
         child,
         childWidth.available,
         childHeight.available,
-        isBlockContainer(child) ? blockFlowOwnerContext(direction)
-                                : layoutOwnerContext(direction),
+        !isFloat && isBlockContainer(child) ? blockFlowOwnerContext(direction)
+                                            : layoutOwnerContext(direction),
         childWidth.sizingMode,
         childHeight.sizingMode,
         containingBlockWidth,
@@ -408,54 +500,91 @@ void calculateBlockLayout(
 
     const float childOuterWidth =
         child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
+    const float childHeightMeasured =
+        child->getLayout().measuredDimension(Dimension::Height);
     const float childMarginTop = child->getLayout().margin(PhysicalEdge::Top);
-    margin.fold(childMarginTop);
-    foldMarginsThroughEdge(child, PhysicalEdge::Top, margin);
-    const float childTop =
-        blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size());
+    // The top of the child's border box, and the start of its margin box from
+    // the inline-start edge, both in the content box
+    float childTop = 0.0f;
+    float inlineOffset = 0.0f;
+
+    if (isFloat) {
+      // A float is taken out of the flow and placed where the flow had
+      // reached, to its side, as high as it fits (CSS 2.1 §9.5.1). Its
+      // margins do not collapse with any other.
+      const float outerHeight = childHeightMeasured + childMarginTop +
+          child->getLayout().margin(PhysicalEdge::Bottom);
+      const float top = findFloatTop(
+          floats,
+          yoga::maxOrDefined(
+              blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size()),
+              lastFloatTop),
+          childOuterWidth,
+          outerHeight,
+          availableFloatWidth);
+      const float bottom = top + outerHeight;
+      const float intrusion = floatIntrusion(floats, floatSide, top, bottom);
+      const float oppositeIntrusion = floatIntrusion(
+          floats,
+          floatSide == FloatSide::Left ? FloatSide::Right : FloatSide::Left,
+          top,
+          bottom);
+      floats.push_back({top, bottom, intrusion + childOuterWidth, floatSide});
+      lastFloatTop = top;
+      childTop = top + childMarginTop;
+      inlineOffset =
+          floatSide == resolveFloatSide(FloatSide::InlineStart, direction)
+          ? intrusion
+          : availableInnerWidth - intrusion - childOuterWidth;
+      maxChildOuterWidth = yoga::maxOrDefined(
+          maxChildOuterWidth, intrusion + childOuterWidth + oppositeIntrusion);
+    } else {
+      margin.fold(childMarginTop);
+      foldMarginsThroughEdge(child, PhysicalEdge::Top, margin);
+      childTop =
+          blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size());
+      // The space the child leaves in the containing block goes to its auto
+      // inline margins: all to one, or split between two, which centers the
+      // child. A child that overflows has none to give (CSS 2.1 §10.3.3).
+      const float freeSpace = availableInnerWidth - childOuterWidth;
+      if (freeSpace > 0.0f &&
+          child->style().inlineStartMarginIsAuto(
+              FlexDirection::Row, direction)) {
+        inlineOffset =
+            child->style().inlineEndMarginIsAuto(FlexDirection::Row, direction)
+            ? freeSpace / 2.0f
+            : freeSpace;
+      }
+      if (isSelfCollapsing(child)) {
+        foldMarginsOfSelfCollapsing(child, margin);
+      } else {
+        blockOffset = childTop + childHeightMeasured;
+        marginsCollapseThroughTop = false;
+        margin = {};
+        margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
+        foldMarginsThroughEdge(child, PhysicalEdge::Bottom, margin);
+      }
+      maxChildOuterWidth =
+          yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
+    }
+
     if (layOutChildren) {
-      // `setPosition` counted the child's own top margin, which the collapsed
-      // margin replaces.
+      // `setPosition` counted the child's own top margin, which `childTop`
+      // accounts for.
       child->setLayoutPosition(
           child->getLayout().position(PhysicalEdge::Top) - childMarginTop +
               node->getLayout().border(PhysicalEdge::Top) +
               node->getLayout().padding(PhysicalEdge::Top) + childTop,
           PhysicalEdge::Top);
-      // The space the child leaves in the containing block goes to its auto
-      // inline margins: all to one, or split between two, which centers the
-      // child. A child that overflows has none to give (CSS 2.1 §10.3.3).
-      const float freeSpace = availableInnerWidth - childOuterWidth;
-      float autoStartMargin = 0.0f;
-      if (freeSpace > 0.0f &&
-          child->style().inlineStartMarginIsAuto(
-              FlexDirection::Row, direction)) {
-        autoStartMargin =
-            child->style().inlineEndMarginIsAuto(FlexDirection::Row, direction)
-            ? freeSpace / 2.0f
-            : freeSpace;
-      }
       child->setLayoutPosition(
           inlinePosition(child, inlineStartEdge) +
               node->getLayout().border(inlineStartEdge) +
-              node->getLayout().padding(inlineStartEdge) + autoStartMargin,
+              node->getLayout().padding(inlineStartEdge) + inlineOffset,
           inlineStartEdge);
       if (direction == Direction::RTL) {
         setChildTrailingPosition(node, child, FlexDirection::RowReverse);
       }
     }
-
-    if (isSelfCollapsing(child)) {
-      foldMarginsOfSelfCollapsing(child, margin);
-    } else {
-      blockOffset =
-          childTop + child->getLayout().measuredDimension(Dimension::Height);
-      marginsCollapseThroughTop = false;
-      margin = {};
-      margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
-      foldMarginsThroughEdge(child, PhysicalEdge::Bottom, margin);
-    }
-    maxChildOuterWidth =
-        yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
   }
 
   if (!isWidthDefinite) {
@@ -487,6 +616,15 @@ void calculateBlockLayout(
     }
   }
 
+  float contentHeight = blockOffset +
+      (marginsCollapseThroughTop || isOpenAtBottom ? 0.0f : margin.size());
+  // A box that establishes a formatting context grows to contain its floats
+  // (CSS 2.1 §10.6.7).
+  if (!inBlockFlow || !sharesParentFormattingContext(node)) {
+    for (const auto& placed : floats) {
+      contentHeight = yoga::maxOrDefined(contentHeight, placed.bottom);
+    }
+  }
   node->setLayoutMeasuredDimension(
       boundAxis(
           node,
@@ -494,11 +632,7 @@ void calculateBlockLayout(
           direction,
           heightSizingMode == SizingMode::StretchFit
               ? availableHeight - marginAxisColumn
-              : blockOffset +
-                  (marginsCollapseThroughTop || isOpenAtBottom
-                       ? 0.0f
-                       : margin.size()) +
-                  paddingAndBorderAxisColumn,
+              : contentHeight + paddingAndBorderAxisColumn,
           ownerHeight,
           ownerWidth),
       Dimension::Height);
@@ -511,7 +645,7 @@ void calculateBlockLayout(
     alignContent(
         node,
         node->getLayout().measuredDimension(Dimension::Height) -
-            paddingAndBorderAxisColumn - blockOffset - margin.size());
+            paddingAndBorderAxisColumn - contentHeight);
   }
 
   // As in flex layout, the containing block lays out its absolute descendants.

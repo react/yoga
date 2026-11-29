@@ -215,3 +215,34 @@ TEST(YogaTest, float_side_and_clear_are_styles) {
   YGNodeFree(copy);
   YGNodeFree(node);
 }
+
+// With no width on offer floats line up side by side, and the container is as
+// wide as the row of them. (A fixture's root gets its min-content width from
+// Chrome, so it cannot show this.)
+TEST(YogaTest, float_max_content_width_is_the_row_of_floats) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  const struct {
+    YGFloatSide side;
+    float width;
+    float height;
+  } floats[] = {
+      {YGFloatSideLeft, 50, 20},
+      {YGFloatSideLeft, 30, 10},
+      {YGFloatSideRight, 20, 30}};
+  for (const auto& style : floats) {
+    YGNodeRef child = newBox(root, YGDisplayFlex);
+    YGNodeStyleSetFloatSide(child, style.side);
+    YGNodeStyleSetWidth(child, style.width);
+    YGNodeStyleSetHeight(child, style.height);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetLeft(YGNodeGetChild(root, 1)));
+  ASSERT_FLOAT_EQ(80, YGNodeLayoutGetLeft(YGNodeGetChild(root, 2)));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(YGNodeGetChild(root, 2)));
+
+  YGNodeFreeRecursive(root);
+}
