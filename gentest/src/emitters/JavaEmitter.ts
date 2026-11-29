@@ -139,6 +139,7 @@ export class JavaEmitter extends Emitter {
     YGDisplayContents: 'YogaDisplay.CONTENTS',
     YGDisplayGrid: 'YogaDisplay.GRID',
     YGDisplayBlock: 'YogaDisplay.BLOCK',
+    YGDisplayFlowRoot: 'YogaDisplay.FLOW_ROOT',
     YGBoxSizingBorderBox: 'YogaBoxSizing.BORDER_BOX',
     YGBoxSizingContentBox: 'YogaBoxSizing.CONTENT_BOX',
   };

@@ -60,6 +60,67 @@ static bool isSelfCollapsing(const yoga::Node* const box) {
   return true;
 }
 
+// Folds the margins of a self-collapsing box and of the boxes in it, which
+// all adjoin.
+static void foldMarginsOfSelfCollapsing(
+    const yoga::Node* const box,
+    CollapsedMargin& margin) {
+  margin.fold(box->getLayout().margin(PhysicalEdge::Top));
+  margin.fold(box->getLayout().margin(PhysicalEdge::Bottom));
+  for (const auto* child : box->getLayoutChildren()) {
+    if (isInFlow(child)) {
+      foldMarginsOfSelfCollapsing(child, margin);
+    }
+  }
+}
+
+// Whether nothing at the top or bottom edge of a block-level box in a block
+// container's flow separates the margins of its children from the margins
+// outside it: the box shares its parent's formatting context and has no padding
+// or border there (CSS 2.1 §8.3.1).
+static bool isOpenAtEdge(const yoga::Node* const box, const PhysicalEdge edge) {
+  return sharesParentFormattingContext(box) &&
+      box->getLayout().padding(edge) + box->getLayout().border(edge) == 0.0f;
+}
+
+// Folds the margins inside a laid out child that collapse through its top or
+// bottom edge: those of the empty boxes at that edge, the margin of the first
+// box with a height, and what collapses through that box's edge in turn.
+static void foldMarginsThroughEdge(
+    const yoga::Node* box,
+    const PhysicalEdge edge,
+    CollapsedMargin& margin) {
+  // At the bottom the box's own layout recorded whether they do, since that
+  // also takes a height that comes from its content.
+  while (box != nullptr &&
+         (edge == PhysicalEdge::Top
+              ? isOpenAtEdge(box, edge)
+              : box->getLayout().marginsCollapseThroughBottom())) {
+    const yoga::Node* nearest = nullptr;
+    CollapsedMargin emptyBoxes;
+    for (const auto* child : box->getLayoutChildren()) {
+      if (!isInFlow(child)) {
+        continue;
+      }
+      if (isSelfCollapsing(child)) {
+        foldMarginsOfSelfCollapsing(child, emptyBoxes);
+        continue;
+      }
+      nearest = child;
+      if (edge == PhysicalEdge::Top) {
+        break;
+      }
+      emptyBoxes = {};
+    }
+    margin.fold(emptyBoxes.positive);
+    margin.fold(emptyBoxes.negative);
+    if (nearest != nullptr) {
+      margin.fold(nearest->getLayout().margin(edge));
+    }
+    box = nearest;
+  }
+}
+
 // A laid out child's margin and relative offset from an inline edge of its
 // container. `setPosition` adds the offset to the margin on both edges of the
 // child's own inline axis, as measured from its inline start. From the other
@@ -125,6 +186,7 @@ void calculateBlockLayout(
     const SizingMode heightSizingMode,
     const float ownerWidth,
     const float ownerHeight,
+    const bool inBlockFlow,
     const bool performLayout,
     LayoutData& layoutMarkerData,
     const uint32_t depth,
@@ -195,6 +257,18 @@ void calculateBlockLayout(
   // the content box, and the margins that adjoin below it.
   float blockOffset = 0.0f;
   CollapsedMargin margin;
+  // Margins that collapse through an edge of this node belong to its parent's
+  // flow: the parent folds them (`foldMarginsThroughEdge`), and they take no
+  // space here. At the top those are the margins above the first child with a
+  // height.
+  // At the bottom the height must also come from the content: a definite
+  // height, or a minimum or maximum height that changes it, ends the margins
+  // inside the box, as in Chrome.
+  bool marginsCollapseThroughTop =
+      inBlockFlow && isOpenAtEdge(node, PhysicalEdge::Top);
+  const bool isOpenAtBottom = inBlockFlow &&
+      isOpenAtEdge(node, PhysicalEdge::Bottom) &&
+      heightSizingMode != SizingMode::StretchFit;
   float maxChildOuterWidth = 0.0f;
 
   for (auto* child : node->getLayoutChildren()) {
@@ -266,7 +340,8 @@ void calculateBlockLayout(
         child,
         childWidth.available,
         childHeight.available,
-        direction,
+        isBlockContainer(child) ? blockFlowOwnerContext(direction)
+                                : layoutOwnerContext(direction),
         childWidth.sizingMode,
         childHeight.sizingMode,
         containingBlockWidth,
@@ -282,7 +357,9 @@ void calculateBlockLayout(
         child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
     const float childMarginTop = child->getLayout().margin(PhysicalEdge::Top);
     margin.fold(childMarginTop);
-    const float childTop = blockOffset + margin.size();
+    foldMarginsThroughEdge(child, PhysicalEdge::Top, margin);
+    const float childTop =
+        blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size());
     if (layOutChildren) {
       // `setPosition` counted the child's own top margin, which the collapsed
       // margin replaces.
@@ -314,12 +391,16 @@ void calculateBlockLayout(
       }
     }
 
-    if (!isSelfCollapsing(child)) {
+    if (isSelfCollapsing(child)) {
+      foldMarginsOfSelfCollapsing(child, margin);
+    } else {
       blockOffset =
           childTop + child->getLayout().measuredDimension(Dimension::Height);
+      marginsCollapseThroughTop = false;
       margin = {};
+      margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
+      foldMarginsThroughEdge(child, PhysicalEdge::Bottom, margin);
     }
-    margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
     maxChildOuterWidth =
         yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
   }
@@ -344,6 +425,7 @@ void calculateBlockLayout(
           heightSizingMode,
           ownerWidth,
           ownerHeight,
+          inBlockFlow,
           performLayout,
           layoutMarkerData,
           depth,
@@ -359,10 +441,18 @@ void calculateBlockLayout(
           direction,
           heightSizingMode == SizingMode::StretchFit
               ? availableHeight - marginAxisColumn
-              : blockOffset + margin.size() + paddingAndBorderAxisColumn,
+              : blockOffset +
+                  (marginsCollapseThroughTop || isOpenAtBottom
+                       ? 0.0f
+                       : margin.size()) +
+                  paddingAndBorderAxisColumn,
           ownerHeight,
           ownerWidth),
       Dimension::Height);
+  node->getLayout().setMarginsCollapseThroughBottom(
+      isOpenAtBottom &&
+      node->getLayout().measuredDimension(Dimension::Height) ==
+          blockOffset + paddingAndBorderAxisColumn);
 
   // As in flex layout, the containing block lays out its absolute descendants.
   if (performLayout &&
