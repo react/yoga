@@ -550,9 +550,9 @@ static YGSize measureMinContentWord(
   return YGSize{wordWidth != nullptr ? *wordWidth : kWordWidth, kLineHeight};
 }
 
-// Container recursion asks every child for both axes, and every ancestor's
-// layout probes its children again, so an unmemoized leaf N containers deep is
-// probed O(2^N) times per layout. It must be probed at most once per axis.
+// Every ancestor's layout probes its children again, so an unmemoized leaf N
+// containers deep is probed O(N) times per layout. It must be probed at most
+// once per axis, and only on an axis a flex line needs.
 TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
   YGNodeRef root = YGNodeNewWithConfig(config);
@@ -583,7 +583,7 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   gMinContentCalls = 0;
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
 
-  EXPECT_LE(gMinContentCalls, 2);
+  EXPECT_EQ(gMinContentCalls, 1);
   // The memoized floor still reaches the outermost item.
   EXPECT_FLOAT_EQ(kWordWidth, YGNodeLayoutGetWidth(item));
 
