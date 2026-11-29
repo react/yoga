@@ -171,20 +171,47 @@ void calculateBlockLayout(
       continue;
     }
 
+    // With an aspect ratio, a definite size in one axis gives the size in the
+    // other (css-sizing-4 §4.1): a definite height an auto width, and otherwise
+    // the width, once resolved, an auto height.
+    const FloatOptional aspectRatio = child->style().aspectRatio();
+    const float childMarginRow = child->style().computeMarginForAxis(
+        FlexDirection::Row, containingBlockWidth);
+    const float childMarginColumn = child->style().computeMarginForAxis(
+        FlexDirection::Column, containingBlockWidth);
+    const auto resolveChildHeight = [&](const ChildAxisSize autoHeight) {
+      return resolveChildAxisSize(
+          child,
+          direction,
+          FlexDirection::Column,
+          containingBlockHeight,
+          containingBlockWidth,
+          autoHeight);
+    };
+    ChildAxisSize childHeight =
+        resolveChildHeight({YGUndefined, SizingMode::MaxContent});
+    const bool widthFromHeight = aspectRatio.isDefined() &&
+        childHeight.sizingMode == SizingMode::StretchFit;
     const ChildAxisSize childWidth = resolveChildAxisSize(
         child,
         direction,
         FlexDirection::Row,
         containingBlockWidth,
         containingBlockWidth,
-        autoWidth);
-    const ChildAxisSize childHeight = resolveChildAxisSize(
-        child,
-        direction,
-        FlexDirection::Column,
-        containingBlockHeight,
-        containingBlockWidth,
-        {YGUndefined, SizingMode::MaxContent});
+        widthFromHeight
+            ? ChildAxisSize{
+                  childMarginRow +
+                      (childHeight.available - childMarginColumn) *
+                          aspectRatio.unwrap(),
+                  SizingMode::StretchFit}
+            : autoWidth);
+    if (aspectRatio.isDefined() && !widthFromHeight &&
+        childWidth.sizingMode == SizingMode::StretchFit) {
+      childHeight = resolveChildHeight(
+          {childMarginColumn +
+               (childWidth.available - childMarginRow) / aspectRatio.unwrap(),
+           SizingMode::StretchFit});
+    }
 
     calculateLayoutInternal(
         child,
@@ -202,16 +229,31 @@ void calculateBlockLayout(
         depth,
         generationCount);
 
+    const float childOuterWidth =
+        child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
     if (layOutChildren) {
       child->setLayoutPosition(
           child->getLayout().position(PhysicalEdge::Top) +
               node->getLayout().border(PhysicalEdge::Top) +
               node->getLayout().padding(PhysicalEdge::Top) + blockOffset,
           PhysicalEdge::Top);
+      // The space the child leaves in the containing block goes to its auto
+      // inline margins: all to one, or split between two, which centers the
+      // child. A child that overflows has none to give (CSS 2.1 §10.3.3).
+      const float freeSpace = availableInnerWidth - childOuterWidth;
+      float autoStartMargin = 0.0f;
+      if (freeSpace > 0.0f &&
+          child->style().inlineStartMarginIsAuto(
+              FlexDirection::Row, direction)) {
+        autoStartMargin =
+            child->style().inlineEndMarginIsAuto(FlexDirection::Row, direction)
+            ? freeSpace / 2.0f
+            : freeSpace;
+      }
       child->setLayoutPosition(
           inlinePosition(child, inlineStartEdge) +
               node->getLayout().border(inlineStartEdge) +
-              node->getLayout().padding(inlineStartEdge),
+              node->getLayout().padding(inlineStartEdge) + autoStartMargin,
           inlineStartEdge);
       if (direction == Direction::RTL) {
         setChildTrailingPosition(node, child, FlexDirection::RowReverse);
@@ -219,13 +261,9 @@ void calculateBlockLayout(
     }
 
     blockOffset += child->getLayout().measuredDimension(Dimension::Height) +
-        child->style().computeMarginForAxis(
-            FlexDirection::Column, containingBlockWidth);
-    maxChildOuterWidth = yoga::maxOrDefined(
-        maxChildOuterWidth,
-        child->getLayout().measuredDimension(Dimension::Width) +
-            child->style().computeMarginForAxis(
-                FlexDirection::Row, containingBlockWidth));
+        childMarginColumn;
+    maxChildOuterWidth =
+        yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
   }
 
   if (!isWidthDefinite) {
