@@ -13,6 +13,53 @@
 
 namespace facebook::yoga {
 
+// A set of adjoining vertical margins, which collapse into one: the largest
+// positive margin plus the most negative one (CSS 2.1 §8.3.1).
+struct CollapsedMargin {
+  float positive{0.0f};
+  float negative{0.0f};
+
+  void fold(const float margin) {
+    positive = yoga::maxOrDefined(positive, margin);
+    negative = yoga::minOrDefined(negative, margin);
+  }
+
+  float size() const {
+    return positive + negative;
+  }
+};
+
+static bool isInFlow(const yoga::Node* const child) {
+  return child->style().display() != Display::None &&
+      child->style().positionType() != PositionType::Absolute;
+}
+
+// Whether a block-level box lays its children out in its parent's block
+// formatting context rather than in one of its own, which a flex container or a
+// box with `overflow` other than visible establishes. Only then can margins
+// inside the box collapse with margins outside it.
+static bool sharesParentFormattingContext(const yoga::Node* const box) {
+  return box->style().display() == Display::Block &&
+      box->style().overflow() == Overflow::Visible;
+}
+
+// Whether the top and bottom margins of a laid out box adjoin, so that they
+// collapse with each other and the margins before the box with those after
+// it: the box has no height and nothing in flow inside it has any
+// (CSS 2.1 §8.3.1).
+static bool isSelfCollapsing(const yoga::Node* const box) {
+  if (box->getLayout().measuredDimension(Dimension::Height) != 0.0f ||
+      !sharesParentFormattingContext(box)) {
+    return false;
+  }
+  for (const auto* child : box->getLayoutChildren()) {
+    if (isInFlow(child) && !isSelfCollapsing(child)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // A laid out child's margin and relative offset from an inline edge of its
 // container. `setPosition` adds the offset to the margin on both edges of the
 // child's own inline axis, as measured from its inline start. From the other
@@ -144,8 +191,10 @@ void calculateBlockLayout(
 
   const PhysicalEdge inlineStartEdge =
       direction == Direction::RTL ? PhysicalEdge::Right : PhysicalEdge::Left;
-  // Where the next child's margin box starts, from the top of the content box
+  // The bottom border edge of the last child with a height, from the top of
+  // the content box, and the margins that adjoin below it.
   float blockOffset = 0.0f;
+  CollapsedMargin margin;
   float maxChildOuterWidth = 0.0f;
 
   for (auto* child : node->getLayoutChildren()) {
@@ -231,11 +280,16 @@ void calculateBlockLayout(
 
     const float childOuterWidth =
         child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
+    const float childMarginTop = child->getLayout().margin(PhysicalEdge::Top);
+    margin.fold(childMarginTop);
+    const float childTop = blockOffset + margin.size();
     if (layOutChildren) {
+      // `setPosition` counted the child's own top margin, which the collapsed
+      // margin replaces.
       child->setLayoutPosition(
-          child->getLayout().position(PhysicalEdge::Top) +
+          child->getLayout().position(PhysicalEdge::Top) - childMarginTop +
               node->getLayout().border(PhysicalEdge::Top) +
-              node->getLayout().padding(PhysicalEdge::Top) + blockOffset,
+              node->getLayout().padding(PhysicalEdge::Top) + childTop,
           PhysicalEdge::Top);
       // The space the child leaves in the containing block goes to its auto
       // inline margins: all to one, or split between two, which centers the
@@ -260,8 +314,12 @@ void calculateBlockLayout(
       }
     }
 
-    blockOffset += child->getLayout().measuredDimension(Dimension::Height) +
-        childMarginColumn;
+    if (!isSelfCollapsing(child)) {
+      blockOffset =
+          childTop + child->getLayout().measuredDimension(Dimension::Height);
+      margin = {};
+    }
+    margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
     maxChildOuterWidth =
         yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
   }
@@ -301,7 +359,7 @@ void calculateBlockLayout(
           direction,
           heightSizingMode == SizingMode::StretchFit
               ? availableHeight - marginAxisColumn
-              : blockOffset + paddingAndBorderAxisColumn,
+              : blockOffset + margin.size() + paddingAndBorderAxisColumn,
           ownerHeight,
           ownerWidth),
       Dimension::Height);
