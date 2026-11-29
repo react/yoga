@@ -215,3 +215,25 @@
   </div>
   <div style="width: 180px; height: 10px;"></div>
 </div>
+
+<!-- A wrapping container can put each child on a line of its own, so its
+     min-content main size is its largest child's (css-flexbox-1 §9.9.1). -->
+<div id="auto_min_size_wrapping_row_counts_widest_child" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; flex-wrap: wrap; gap: 20px;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 60px; height: 10px; margin: 0 5px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- A column's min-content height is its height where nothing wraps, as
+     Chrome finds a block-axis intrinsic size by layout. -->
+<div id="auto_min_size_wrapping_column_counts_all_children" data-errata="None"
+     style="width: 100px; height: 200px;">
+  <div style="flex-shrink: 1; flex-wrap: wrap; align-content: flex-start;">
+    <div style="width: 20px; height: 50px;"></div>
+    <div style="width: 20px; height: 60px;"></div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
