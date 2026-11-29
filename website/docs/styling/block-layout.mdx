@@ -94,6 +94,10 @@ of a child moved down this way takes no further space. An empty child moved down
 this way keeps its margins, and those of the empty children after it, inside its
 parent.
 
+Floats written in a nested block container belong to the nearest node that
+establishes a formatting context: that node grows to contain them, and its later
+floats and cleared children are placed around them.
+
 
 ## Limitations
 
@@ -104,7 +108,6 @@ Where Yoga leaves part of CSS out, or differs from a browser:
 - Yoga has no `normal` value for align content. On a block container its defaults, flex start and (with web defaults) stretch, stand for it, so setting either explicitly does not make the node establish a formatting context as it does in a browser.
 - Text beside a float is not shortened. A measure function is not told about floats, so a text node overlaps a float beside it.
 - A sibling of a float that establishes a formatting context, which every flex container does, is not narrowed or moved down beside the float as it is in a browser. It overlaps the float.
-- Floats in a nested block container are placed there, but the node that establishes the formatting context does not grow to contain them, and its later floats and cleared children ignore them.
-- Clear in a nested block container does not see the floats placed before that container.
+- Floats placed before a nested block container do not affect the floats inside it, and clear inside it does not see them.
 - The automatic minimum size (CSS Flexbox §4.5) of a flex item that is a block container adds its children's margins up without collapsing them, so it can be larger than the item's content.
 - The automatic minimum size of a flex item that is a block container adds up the heights of its floats, even of floats side by side.

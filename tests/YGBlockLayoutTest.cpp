@@ -246,3 +246,72 @@ TEST(YogaTest, float_max_content_width_is_the_row_of_floats) {
 
   YGNodeFreeRecursive(root);
 }
+
+// A block that hands its floats up has to be laid out again for its owner to
+// get them, even when nothing about the block changed.
+TEST(YogaTest, float_handed_up_again_when_only_a_sibling_changes) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef parent = newBox(root, YGDisplayBlock);
+  YGNodeRef floated = newBox(parent, YGDisplayFlex);
+  YGNodeStyleSetFloatSide(floated, YGFloatSideLeft);
+  YGNodeStyleSetWidth(floated, 50);
+  YGNodeStyleSetHeight(floated, 40);
+  YGNodeRef sibling = newBox(root, YGDisplayBlock);
+  YGNodeStyleSetHeight(sibling, 10);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(root));
+
+  YGNodeStyleSetHeight(sibling, 20);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(root));
+
+  YGNodeFreeRecursive(root);
+}
+
+// A measure-only pass over a block with a definite size still finds the floats
+// it hands up: here the pass that gives `container` its flex basis.
+TEST(YogaTest, float_handed_up_by_a_block_with_a_definite_size) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef container = newBox(root, YGDisplayBlock);
+  YGNodeRef parent = newBox(container, YGDisplayBlock);
+  YGNodeStyleSetWidth(parent, 100);
+  YGNodeStyleSetHeight(parent, 10);
+  YGNodeRef floated = newBox(parent, YGDisplayFlex);
+  YGNodeStyleSetFloatSide(floated, YGFloatSideLeft);
+  YGNodeStyleSetWidth(floated, 50);
+  YGNodeStyleSetHeight(floated, 40);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(container));
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(root));
+
+  YGNodeFreeRecursive(root);
+}
+
+// A block that enters a block container's flow because its owner changed
+// display has floats to hand up that it contained before.
+TEST(YogaTest, float_handed_up_after_the_owner_becomes_a_block) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef container = newBox(root, YGDisplayFlex);
+  YGNodeRef parent = newBox(container, YGDisplayBlock);
+  YGNodeStyleSetWidth(parent, 100);
+  YGNodeStyleSetHeight(parent, 10);
+  YGNodeRef floated = newBox(parent, YGDisplayFlex);
+  YGNodeStyleSetFloatSide(floated, YGFloatSideLeft);
+  YGNodeStyleSetWidth(floated, 50);
+  YGNodeStyleSetHeight(floated, 40);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetHeight(container));
+
+  YGNodeStyleSetDisplay(container, YGDisplayBlock);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(container));
+
+  YGNodeFreeRecursive(root);
+}

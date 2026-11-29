@@ -23,6 +23,7 @@ bool LayoutResults::operator==(LayoutResults layout) const {
       lastOwnerContext == layout.lastOwnerContext &&
       marginsCollapseThroughBottom() == layout.marginsCollapseThroughBottom() &&
       hasClearance() == layout.hasClearance() &&
+      handedUpFloats() == layout.handedUpFloats() &&
       configVersion == layout.configVersion &&
       nextCachedMeasurementsIndex == layout.nextCachedMeasurementsIndex &&
       cachedLayout == layout.cachedLayout &&
