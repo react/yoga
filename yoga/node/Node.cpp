@@ -34,6 +34,7 @@ Node::Node(Node&& node) noexcept
       isDirty_(node.isDirty_),
       alwaysFormsContainingBlock_(node.alwaysFormsContainingBlock_),
       nodeType_(node.nodeType_),
+      staticPositionTop_(node.staticPositionTop_),
       context_(node.context_),
       measureFunc_(node.measureFunc_),
       minContentMeasureFunc_(node.minContentMeasureFunc_),

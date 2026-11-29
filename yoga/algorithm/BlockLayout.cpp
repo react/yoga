@@ -291,6 +291,10 @@ void calculateBlockLayout(
       child->setLineIndex(0);
     }
     if (child->style().positionType() == PositionType::Absolute) {
+      if (layOutChildren) {
+        child->setStaticPositionTop(
+            blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size()));
+      }
       continue;
     }
 
