@@ -154,3 +154,41 @@ TEST(YogaTest, block_margins_collapse_through_parent_with_web_defaults) {
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
+
+static YGSize measureFixed(
+    YGNodeConstRef /*node*/,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  return YGSize{30, 80};
+}
+
+// The automatic minimum size of a flex item that is a block container is the
+// height of its stacked children, whatever its `flex-direction`.
+TEST(YogaTest, block_min_content_is_measured_along_the_block_axis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(
+      config,
+      static_cast<YGErrata>(
+          YGConfigGetErrata(config) & ~YGErrataMinSizeUndefinedInsteadOfAuto));
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(item, YGDisplayBlock);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeInsertChild(root, item, 0);
+  for (uint32_t i = 0; i < 2; i++) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeSetMeasureFunc(child, measureFixed);
+    YGNodeInsertChild(item, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(160, YGNodeLayoutGetHeight(item));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}

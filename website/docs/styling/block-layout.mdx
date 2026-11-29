@@ -81,3 +81,4 @@ Where Yoga leaves part of CSS out, or differs from a browser:
 - A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
 - Yoga has no `normal` value for align content. On a block container its defaults, flex start and (with web defaults) stretch, stand for it, so setting either explicitly does not make the node establish a formatting context as it does in a browser.
 - There are no floats.
+- The automatic minimum size (CSS Flexbox §4.5) of a flex item that is a block container adds its children's margins up without collapsing them, so it can be larger than the item's content.
