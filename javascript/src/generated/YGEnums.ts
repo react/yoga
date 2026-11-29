@@ -70,6 +70,7 @@ export enum Errata {
 export enum ExperimentalFeature {
   WebFlexBasis = 0,
   FixFlexBasisFitContent = 1,
+  MinContentHeightAtGivenWidth = 2,
 }
 
 export enum FlexDirection {
@@ -196,6 +197,7 @@ const constants = {
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
   EXPERIMENTAL_FEATURE_FIX_FLEX_BASIS_FIT_CONTENT: ExperimentalFeature.FixFlexBasisFitContent,
+  EXPERIMENTAL_FEATURE_MIN_CONTENT_HEIGHT_AT_GIVEN_WIDTH: ExperimentalFeature.MinContentHeightAtGivenWidth,
   FLEX_DIRECTION_COLUMN: FlexDirection.Column,
   FLEX_DIRECTION_COLUMN_REVERSE: FlexDirection.ColumnReverse,
   FLEX_DIRECTION_ROW: FlexDirection.Row,
