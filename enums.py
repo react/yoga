@@ -81,6 +81,7 @@ ENUMS = {
         # Takes the limit, in points
         "FitContent",
     ],
+    "GridAutoFlow": ["Row", "RowDense"],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [
@@ -165,6 +166,7 @@ KOTLIN_ENUM_NAMES = {
     "Errata",
     "ExperimentalFeature",
     "FlexDirection",
+    "GridAutoFlow",
     "GridAutoRepeat",
     "GridTrackType",
     "Gutter",
