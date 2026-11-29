@@ -1,0 +1,63 @@
+<div id="block_sibling_margins_collapse_to_the_larger" style="display: block; width: 100px;">
+  <div style="height: 10px; margin-bottom: 20px;"></div>
+  <div style="height: 10px; margin-top: 30px; margin-bottom: 15px;"></div>
+  <div style="height: 10px; margin-top: 5px;"></div>
+</div>
+
+<div id="block_negative_sibling_margins" style="display: block; width: 100px;">
+  <div style="height: 20px; margin-bottom: 30px;"></div>
+  <div style="height: 20px; margin-top: -10px; margin-bottom: -10px;"></div>
+  <div style="height: 20px; margin-top: -15px;"></div>
+</div>
+
+<div id="block_root_contains_first_and_last_margins" style="display: block; width: 100px; padding: 5px;">
+  <div style="height: 10px; margin-top: 10px;"></div>
+  <div style="height: 10px; margin-bottom: 20px;"></div>
+</div>
+
+<div id="block_margins_collapse_through_empty_block" style="display: block; width: 100px;">
+  <div style="height: 10px; margin-bottom: 10px;"></div>
+  <div style="display: block; margin-top: 30px; margin-bottom: 5px;"></div>
+  <div style="height: 10px; margin-top: 20px;"></div>
+  <div style="display: block; margin-top: -5px; margin-bottom: 40px;"></div>
+  <div style="display: block; margin-top: 15px; margin-bottom: 25px;">
+    <div style="width: 5px; height: 5px; position: absolute;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_margins_do_not_collapse_through_other_empty_boxes" style="display: block; width: 100px;">
+  <div style="height: 10px;"></div>
+  <div style="margin-top: 10px; margin-bottom: 20px;"></div>
+  <div style="height: 10px;"></div>
+  <div style="display: block; overflow: hidden; margin-top: 10px; margin-bottom: 20px;"></div>
+  <div style="height: 10px;"></div>
+  <div style="display: block; height: 0; margin-top: 10px; margin-bottom: 20px;">
+    <div style="height: 5px;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_empty_first_and_last_children" style="display: block; width: 100px;">
+  <div style="display: block; margin-top: 10px; margin-bottom: 20px;"></div>
+  <div style="height: 10px; margin-top: 5px; margin-bottom: 5px;"></div>
+  <div style="display: block; margin-top: 30px; margin-bottom: 10px;"></div>
+</div>
+
+<div id="block_only_empty_children" style="display: block; width: 100px;">
+  <div style="display: block; margin-top: 10px; margin-bottom: 20px;"></div>
+  <div style="display: block; margin-top: 30px; margin-bottom: -5px;"></div>
+</div>
+
+<div id="block_percentage_margins_collapse" style="display: block; width: 200px;">
+  <div style="height: 10px; margin-bottom: 10%;"></div>
+  <div style="height: 10px; margin-top: 15px; margin-bottom: 5%;"></div>
+  <div style="height: 10px; margin-top: 25px;"></div>
+</div>
+
+<div id="block_margins_adjoin_across_out_of_flow_siblings" style="display: block; width: 100px;">
+  <div style="height: 10px; margin-bottom: 20px;"></div>
+  <div style="width: 10px; height: 10px; position: absolute; top: 0; left: 0; margin: 50px;"></div>
+  <div style="height: 10px; display: none; margin: 50px;"></div>
+  <div style="height: 10px; margin-top: 30px; top: 3px;"></div>
+</div>

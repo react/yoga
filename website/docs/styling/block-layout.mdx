@@ -37,6 +37,16 @@ other side. Auto top and bottom margins are zero.
 With an [aspect ratio](/docs/styling/aspect-ratio), a child's height gives its
 width when the height is set, and otherwise its width gives its height.
 
+## Margin collapsing
+
+Vertical margins that touch collapse into one, as large as the largest of them
+([CSS 2.1 §8.3.1](https://www.w3.org/TR/CSS21/box.html#collapsing-margins)). The
+most negative margin is subtracted from the largest positive one.
+
+- The bottom margin of a child collapses with the top margin of the next.
+- The margins of an empty block child collapse with each other and with those
+  on either side of it.
+
 ## Absolutely positioned children
 
 An absolutely positioned child with insets is placed as in a flex container. One
@@ -49,6 +59,6 @@ Where Yoga leaves part of CSS out, or differs from a browser:
 
 - There is no inline layout. Text is a node with a measure function, laid out as one box: no line boxes, no inline blocks.
 - A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
-- Vertical margins add up. They do not collapse.
+- Margins collapse between siblings only, not between a child and its parent.
 - Align content has no effect on a block container.
 - There are no floats.
