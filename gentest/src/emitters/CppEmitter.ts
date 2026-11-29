@@ -530,7 +530,10 @@ export class CppEmitter extends Emitter {
     list: string,
     repeat: GridAutoRepeat,
   ): void {
-    const type = {'auto-fill': 'YGGridAutoRepeatAutoFill'}[repeat.type];
+    const type = {
+      'auto-fill': 'YGGridAutoRepeatAutoFill',
+      'auto-fit': 'YGGridAutoRepeatAutoFit',
+    }[repeat.type];
     this.push(
       `YGNodeStyleSet${list}AutoRepeat(${node}, ${type}, ${repeat.startIndex}, ${repeat.trackCount});`,
     );

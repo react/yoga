@@ -51,6 +51,11 @@ size, and a container with none of the three repeats them once. A container
 that is sized by its content, such as a flex item that is not stretched, is one
 of those: it is measured with one repetition.
 
+`YGGridAutoRepeatAutoFit` repeats the same way and then collapses the repeated
+tracks that have no in-flow item in them. Tracks that can grow (`fr` tracks, or
+`auto` tracks with `justify-content: stretch`) then share the whole container
+among the items; tracks of a fixed size keep it.
+
 ## Limitations
 
 Yoga's grid leaves these parts of the specifications out, or differs from

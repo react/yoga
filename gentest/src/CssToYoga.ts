@@ -1039,7 +1039,7 @@ export function parseGridTrackList(value: string): GridTrackList {
     if (repeat) {
       const count = repeat[1].trim();
       const repeated = parseGridTrackList(repeat[2]).tracks;
-      if (count === 'auto-fill') {
+      if (count === 'auto-fill' || count === 'auto-fit') {
         list.autoRepeat = {
           type: count,
           startIndex: list.tracks.length,

@@ -87,6 +87,7 @@ export enum FlexDirection {
 export enum GridAutoRepeat {
   None = 0,
   AutoFill = 1,
+  AutoFit = 2,
 }
 
 export enum GridTrackType {
@@ -218,6 +219,7 @@ const constants = {
   FLEX_DIRECTION_ROW_REVERSE: FlexDirection.RowReverse,
   GRID_AUTO_REPEAT_NONE: GridAutoRepeat.None,
   GRID_AUTO_REPEAT_AUTO_FILL: GridAutoRepeat.AutoFill,
+  GRID_AUTO_REPEAT_AUTO_FIT: GridAutoRepeat.AutoFit,
   GRID_TRACK_TYPE_AUTO: GridTrackType.Auto,
   GRID_TRACK_TYPE_POINTS: GridTrackType.Points,
   GRID_TRACK_TYPE_PERCENT: GridTrackType.Percent,

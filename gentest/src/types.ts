@@ -25,9 +25,9 @@ export type GridTrackValue =
 export type GridTrack =
   GridTrackValue | {type: 'minmax'; min: GridTrackValue; max: GridTrackValue};
 
-// The tracks of a `repeat(auto-fill, ...)` appear once in the list.
+// The tracks of a `repeat(auto-fill | auto-fit, ...)` appear once in the list.
 export type GridAutoRepeat = {
-  type: 'auto-fill';
+  type: 'auto-fill' | 'auto-fit';
   startIndex: number;
   trackCount: number;
 };
