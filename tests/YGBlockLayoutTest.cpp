@@ -192,3 +192,26 @@ TEST(YogaTest, block_min_content_is_measured_along_the_block_axis) {
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
+
+TEST(YogaTest, float_side_and_clear_are_styles) {
+  YGNodeRef node = YGNodeNew();
+  ASSERT_EQ(YGFloatSideNone, YGNodeStyleGetFloatSide(node));
+  ASSERT_EQ(YGClearNone, YGNodeStyleGetClear(node));
+  YGNodeCalculateLayout(node, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeStyleSetFloatSide(node, YGFloatSideInlineEnd);
+  ASSERT_EQ(YGFloatSideInlineEnd, YGNodeStyleGetFloatSide(node));
+  ASSERT_TRUE(YGNodeIsDirty(node));
+  YGNodeCalculateLayout(node, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeStyleSetClear(node, YGClearBoth);
+  ASSERT_EQ(YGClearBoth, YGNodeStyleGetClear(node));
+  ASSERT_TRUE(YGNodeIsDirty(node));
+
+  YGNodeRef copy = YGNodeClone(node);
+  ASSERT_EQ(YGFloatSideInlineEnd, YGNodeStyleGetFloatSide(copy));
+  ASSERT_EQ(YGClearBoth, YGNodeStyleGetClear(copy));
+
+  YGNodeFree(copy);
+  YGNodeFree(node);
+}

@@ -142,6 +142,17 @@ export class JavaEmitter extends Emitter {
     YGDisplayFlowRoot: 'YogaDisplay.FLOW_ROOT',
     YGBoxSizingBorderBox: 'YogaBoxSizing.BORDER_BOX',
     YGBoxSizingContentBox: 'YogaBoxSizing.CONTENT_BOX',
+    YGFloatSideNone: 'YogaFloatSide.NONE',
+    YGFloatSideLeft: 'YogaFloatSide.LEFT',
+    YGFloatSideRight: 'YogaFloatSide.RIGHT',
+    YGFloatSideInlineStart: 'YogaFloatSide.INLINE_START',
+    YGFloatSideInlineEnd: 'YogaFloatSide.INLINE_END',
+    YGClearNone: 'YogaClear.NONE',
+    YGClearLeft: 'YogaClear.LEFT',
+    YGClearRight: 'YogaClear.RIGHT',
+    YGClearBoth: 'YogaClear.BOTH',
+    YGClearInlineStart: 'YogaClear.INLINE_START',
+    YGClearInlineEnd: 'YogaClear.INLINE_END',
   };
 
   private tr(value: string): string {
@@ -335,6 +346,14 @@ export class JavaEmitter extends Emitter {
 
   setDisplay(node: string, value: string): void {
     this.push(node + '.setDisplay(' + this.tr(value) + ');');
+  }
+
+  setFloatSide(node: string, value: string): void {
+    this.push(node + '.setFloatSide(' + this.tr(value) + ');');
+  }
+
+  setClear(node: string, value: string): void {
+    this.push(node + '.setClear(' + this.tr(value) + ');');
   }
 
   setBoxSizing(node: string, value: string): void {

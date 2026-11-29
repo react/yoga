@@ -122,6 +122,8 @@ export default abstract class Emitter {
   abstract setOverflow(node: string, value: string): void;
   abstract setDisplay(node: string, value: string): void;
   abstract setBoxSizing(node: string, value: string): void;
+  abstract setFloatSide(node: string, value: string): void;
+  abstract setClear(node: string, value: string): void;
   abstract setFlexGrow(node: string, value: string): void;
   abstract setFlexShrink(node: string, value: string): void;
   abstract setOrder(node: string, value: string): void;
