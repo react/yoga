@@ -106,3 +106,90 @@
     <div></div>
   </div>
 </div>
+
+<div
+  id="grid_fit_content_width_clamped_to_available"
+  style="width: 100px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      padding: 0 10px;
+      grid-template-columns: minmax(20px, 80px) minmax(20px, 80px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_columns_of_scroll_containers"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: auto auto">
+    <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+    <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_not_below_min_content"
+  style="width: 100px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      grid-template-columns: 60px minmax(60px, 90px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_percentage_column"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: 30%">
+    <div style="overflow: hidden"><div style="width: 150px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_percentage_column_not_below_min_content"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: 30%">
+    <div style="width: 150px; height: 20px"></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_rows_follow_columns"
+  style="width: 50px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: minmax(20px, 80px)">
+    <div style="aspect-ratio: 1"></div>
+  </div>
+  <div style="width: 10px; height: 10px"></div>
+</div>
+
+<div
+  id="grid_fit_content_width_columns_of_scroll_containers"
+  style="width: 300px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: auto auto; column-gap: 10px">
+    <div style="overflow: hidden"><div style="width: 40px; height: 20px"></div></div>
+    <div style="overflow: hidden"><div style="width: 60px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_minmax_columns_max_width"
+  style="width: 300px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      max-width: 100px;
+      grid-template-columns: minmax(20px, 80px) minmax(20px, 80px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
