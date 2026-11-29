@@ -27,7 +27,7 @@ export default async function buildLayoutTree(
       for (var i = 0; i < parent.children.length; i++) {
         var child = parent.children[i];
         originalStyles.set(child, child.getAttribute('style') || '');
-        if (child.style.display === 'grid') {
+        if (child.style.display === 'grid' || child.style.display === 'grid-lanes') {
           child.setAttribute('data-gentest-grid', '');
         }
         saveStyles(child);
