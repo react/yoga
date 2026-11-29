@@ -131,6 +131,14 @@ public object YogaNative {
 
   @JvmStatic public external fun jni_YGNodeStyleSetBoxSizingJNI(nativePointer: Long, boxSizing: Int)
 
+  @JvmStatic public external fun jni_YGNodeStyleGetFloatSideJNI(nativePointer: Long): Int
+
+  @JvmStatic public external fun jni_YGNodeStyleSetFloatSideJNI(nativePointer: Long, floatSide: Int)
+
+  @JvmStatic public external fun jni_YGNodeStyleGetClearJNI(nativePointer: Long): Int
+
+  @JvmStatic public external fun jni_YGNodeStyleSetClearJNI(nativePointer: Long, clear: Int)
+
   @JvmStatic public external fun jni_YGNodeStyleGetFlexWrapJNI(nativePointer: Long): Int
 
   @JvmStatic public external fun jni_YGNodeStyleSetFlexWrapJNI(nativePointer: Long, wrapType: Int)

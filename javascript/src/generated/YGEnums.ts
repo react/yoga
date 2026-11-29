@@ -26,6 +26,15 @@ export enum BoxSizing {
   ContentBox = 1,
 }
 
+export enum Clear {
+  None = 0,
+  Left = 1,
+  Right = 2,
+  Both = 3,
+  InlineStart = 4,
+  InlineEnd = 5,
+}
+
 export enum Dimension {
   Width = 0,
   Height = 1,
@@ -89,6 +98,14 @@ export enum FlexDirection {
   ColumnReverse = 1,
   Row = 2,
   RowReverse = 3,
+}
+
+export enum FloatSide {
+  None = 0,
+  Left = 1,
+  Right = 2,
+  InlineStart = 3,
+  InlineEnd = 4,
 }
 
 export enum GridAutoFlow {
@@ -196,6 +213,12 @@ const constants = {
   ALIGN_END: Align.End,
   BOX_SIZING_BORDER_BOX: BoxSizing.BorderBox,
   BOX_SIZING_CONTENT_BOX: BoxSizing.ContentBox,
+  CLEAR_NONE: Clear.None,
+  CLEAR_LEFT: Clear.Left,
+  CLEAR_RIGHT: Clear.Right,
+  CLEAR_BOTH: Clear.Both,
+  CLEAR_INLINE_START: Clear.InlineStart,
+  CLEAR_INLINE_END: Clear.InlineEnd,
   DIMENSION_WIDTH: Dimension.Width,
   DIMENSION_HEIGHT: Dimension.Height,
   DIRECTION_INHERIT: Direction.Inherit,
@@ -240,6 +263,11 @@ const constants = {
   FLEX_DIRECTION_COLUMN_REVERSE: FlexDirection.ColumnReverse,
   FLEX_DIRECTION_ROW: FlexDirection.Row,
   FLEX_DIRECTION_ROW_REVERSE: FlexDirection.RowReverse,
+  FLOAT_SIDE_NONE: FloatSide.None,
+  FLOAT_SIDE_LEFT: FloatSide.Left,
+  FLOAT_SIDE_RIGHT: FloatSide.Right,
+  FLOAT_SIDE_INLINE_START: FloatSide.InlineStart,
+  FLOAT_SIDE_INLINE_END: FloatSide.InlineEnd,
   GRID_AUTO_FLOW_ROW: GridAutoFlow.Row,
   GRID_AUTO_FLOW_ROW_DENSE: GridAutoFlow.RowDense,
   GRID_AUTO_FLOW_COLUMN: GridAutoFlow.Column,

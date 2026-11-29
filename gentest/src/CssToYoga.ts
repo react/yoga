@@ -268,6 +268,18 @@ export function applyStyles(
         }
         break;
 
+      case 'float':
+        if (value !== 'none') {
+          emitter.setFloatSide(nodeName, floatSideValue(value));
+        }
+        break;
+
+      case 'clear':
+        if (value !== 'none') {
+          emitter.setClear(nodeName, clearValue(value));
+        }
+        break;
+
       case 'box-sizing':
         if (value !== 'border-box') {
           emitter.setBoxSizing(nodeName, boxSizingValue(value));
@@ -1102,6 +1114,27 @@ function displayValue(value: string): string {
     'grid-lanes': 'YGDisplayGridLanes',
     block: 'YGDisplayBlock',
     'flow-root': 'YGDisplayFlowRoot',
+  };
+  return map[value] ?? value;
+}
+
+function floatSideValue(value: string): string {
+  const map: Record<string, string> = {
+    left: 'YGFloatSideLeft',
+    right: 'YGFloatSideRight',
+    'inline-start': 'YGFloatSideInlineStart',
+    'inline-end': 'YGFloatSideInlineEnd',
+  };
+  return map[value] ?? value;
+}
+
+function clearValue(value: string): string {
+  const map: Record<string, string> = {
+    left: 'YGClearLeft',
+    right: 'YGClearRight',
+    both: 'YGClearBoth',
+    'inline-start': 'YGClearInlineStart',
+    'inline-end': 'YGClearInlineEnd',
   };
   return map[value] ?? value;
 }
