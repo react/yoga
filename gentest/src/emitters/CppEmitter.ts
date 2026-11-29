@@ -274,6 +274,16 @@ export class CppEmitter extends Emitter {
     );
   }
 
+  setFloatSide(node: string, value: string): void {
+    this.push(
+      'YGNodeStyleSetFloatSide(' + node + ', ' + toValueCpp(value) + ');',
+    );
+  }
+
+  setClear(node: string, value: string): void {
+    this.push('YGNodeStyleSetClear(' + node + ', ' + toValueCpp(value) + ');');
+  }
+
   setBoxSizing(node: string, value: string): void {
     this.push(
       'YGNodeStyleSetBoxSizing(' + node + ', ' + toValueCpp(value) + ');',
