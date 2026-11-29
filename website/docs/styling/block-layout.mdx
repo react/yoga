@@ -83,7 +83,11 @@ Float side takes left, right, inline start and inline end; clear takes those and
 both. The inline values follow the parent's direction. Both are ignored on flex
 items, as CSS ignores them.
 
-Yoga stores both styles and does not lay them out yet.
+A child with a float side is taken out of the flow and placed at that side of
+the node ([CSS 2.1 §9.5.1](https://www.w3.org/TR/CSS21/visuren.html#float-position)):
+beside the floats already there while it fits, below them when it does not, and
+never above an earlier float. It is as wide as its content unless it has a
+width. A node that establishes a formatting context grows to contain its floats.
 
 
 ## Limitations
@@ -93,4 +97,9 @@ Where Yoga leaves part of CSS out, or differs from a browser:
 - There is no inline layout. Text is a node with a measure function, laid out as one box: no line boxes, no inline blocks.
 - A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
 - Yoga has no `normal` value for align content. On a block container its defaults, flex start and (with web defaults) stretch, stand for it, so setting either explicitly does not make the node establish a formatting context as it does in a browser.
+- Clear has no effect.
+- Text beside a float is not shortened. A measure function is not told about floats, so a text node overlaps a float beside it.
+- A sibling of a float that establishes a formatting context, which every flex container does, is not narrowed or moved down beside the float as it is in a browser. It overlaps the float.
+- Floats in a nested block container are placed there, but the node that establishes the formatting context does not grow to contain them, and its later floats and cleared children ignore them.
 - The automatic minimum size (CSS Flexbox §4.5) of a flex item that is a block container adds its children's margins up without collapsing them, so it can be larger than the item's content.
+- The automatic minimum size of a flex item that is a block container adds up the heights of its floats, even of floats side by side.
