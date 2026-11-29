@@ -128,3 +128,29 @@ TEST(YogaTest, block_laid_out_as_a_root_contains_its_margins) {
 
   YGNodeFreeRecursive(owner);
 }
+
+// With web defaults `align-content` is `stretch`, which on a block container
+// stands for `normal` as `flex-start` does without them: the block still shares
+// its parent's formatting context.
+TEST(YogaTest, block_margins_collapse_through_parent_with_web_defaults) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetUseWebDefaults(config, true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef parent = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(parent, YGDisplayBlock);
+  YGNodeInsertChild(root, parent, 0);
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(child, 10);
+  YGNodeStyleSetMargin(child, YGEdgeTop, 20);
+  YGNodeInsertChild(parent, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(parent));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetHeight(parent));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(child));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
