@@ -72,6 +72,7 @@ ENUMS = {
     ],
     "Gutter": ["Column", "Row", "All"],
     "GridTrackType": ["Auto", "Points", "Percent", "Fr", "Minmax"],
+    "GridAutoRepeat": ["None", "AutoFill"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [
         # Default: Standards conformant mode
@@ -155,6 +156,7 @@ KOTLIN_ENUM_NAMES = {
     "Errata",
     "ExperimentalFeature",
     "FlexDirection",
+    "GridAutoRepeat",
     "GridTrackType",
     "Gutter",
     "Justify",

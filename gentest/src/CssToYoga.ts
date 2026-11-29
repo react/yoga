@@ -11,7 +11,7 @@ import type Emitter from './emitters/Emitter.ts';
 import type {
   ParsedStyles,
   ValueWithUnit,
-  GridTrack,
+  GridTrackList,
   GridTrackValue,
 } from './types.ts';
 
@@ -780,22 +780,33 @@ export function applyStyles(
 
       case 'grid-template-columns':
         if (value !== 'none') {
-          emitter.setGridTemplateColumns(nodeName, parseGridTrackList(value));
+          const list = parseGridTrackList(value);
+          emitter.setGridTemplateColumns(nodeName, list.tracks);
+          if (list.autoRepeat) {
+            emitter.setGridTemplateColumnsAutoRepeat(nodeName, list.autoRepeat);
+          }
         }
         break;
       case 'grid-template-rows':
         if (value !== 'none') {
-          emitter.setGridTemplateRows(nodeName, parseGridTrackList(value));
+          const list = parseGridTrackList(value);
+          emitter.setGridTemplateRows(nodeName, list.tracks);
+          if (list.autoRepeat) {
+            emitter.setGridTemplateRowsAutoRepeat(nodeName, list.autoRepeat);
+          }
         }
         break;
       case 'grid-auto-columns':
         if (value !== 'auto') {
-          emitter.setGridAutoColumns(nodeName, parseGridTrackList(value));
+          emitter.setGridAutoColumns(
+            nodeName,
+            parseGridTrackList(value).tracks,
+          );
         }
         break;
       case 'grid-auto-rows':
         if (value !== 'auto') {
-          emitter.setGridAutoRows(nodeName, parseGridTrackList(value));
+          emitter.setGridAutoRows(nodeName, parseGridTrackList(value).tracks);
         }
         break;
 
@@ -1021,30 +1032,81 @@ function gutterValue(gutter: string): string {
   return map[gutter] ?? gutter;
 }
 
-export function parseGridTrackList(value: string): GridTrack[] {
-  // Split between tracks, not at the space inside minmax(a, b)
-  const parts: string[] = [];
-  let end = 0;
-  for (const part of value.matchAll(/[^\s(]+(?:\([^)]*\))?/g)) {
-    const start = part.index ?? 0;
-    rejectUnparsedTrackText(value, value.slice(end, start));
-    parts.push(part[0]);
-    end = start + part[0].length;
-  }
-  rejectUnparsedTrackText(value, value.slice(end));
-  return parts.map((part): GridTrack => {
-    const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
-    return minmax
-      ? {
-          type: 'minmax',
-          min: parseGridTrackValue(minmax[1].trim()),
-          max: parseGridTrackValue(minmax[2].trim()),
+export function parseGridTrackList(value: string): GridTrackList {
+  const list: GridTrackList = {tracks: []};
+  for (const part of splitTrackList(value)) {
+    const repeat = part.match(/^repeat\(([^,]+),(.*)\)$/s);
+    if (repeat) {
+      const count = repeat[1].trim();
+      const repeated = parseGridTrackList(repeat[2]).tracks;
+      if (count === 'auto-fill') {
+        list.autoRepeat = {
+          type: count,
+          startIndex: list.tracks.length,
+          trackCount: repeated.length,
+        };
+        list.tracks.push(...repeated);
+      } else {
+        // A whole positive integer: parseInt alone would accept "2x"
+        if (!/^[1-9]\d*$/.test(count)) {
+          rejectUnparsedTrackText(value, part);
         }
-      : parseGridTrackValue(part);
-  });
+        for (let i = 0; i < Number(count); i++) {
+          list.tracks.push(...repeated);
+        }
+      }
+      continue;
+    }
+
+    const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
+    list.tracks.push(
+      minmax
+        ? {
+            type: 'minmax',
+            min: parseGridTrackValue(minmax[1].trim()),
+            max: parseGridTrackValue(minmax[2].trim()),
+          }
+        : parseGridTrackValue(part),
+    );
+  }
+  return list;
 }
 
-// Chrome drops a declaration it cannot parse, so text the pattern skipped,
+// Splits a track list at the spaces outside its functions. Text after an
+// unmatched parenthesis is not part of a track.
+function splitTrackList(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = '';
+  for (const c of value.trim()) {
+    if (c === '(') {
+      depth++;
+    }
+    if (c === ')') {
+      depth--;
+      if (depth < 0) {
+        rejectUnparsedTrackText(value, c);
+      }
+    }
+    if (/\s/.test(c) && depth === 0) {
+      if (part) {
+        parts.push(part);
+      }
+      part = '';
+    } else {
+      part += c;
+    }
+  }
+  if (depth !== 0) {
+    rejectUnparsedTrackText(value, part);
+  }
+  if (part) {
+    parts.push(part);
+  }
+  return parts;
+}
+
+// Chrome drops a declaration it cannot parse, so text that is not a track,
 // such as an unmatched parenthesis, must not produce tracks
 function rejectUnparsedTrackText(list: string, skipped: string): void {
   if (skipped.trim() !== '') {

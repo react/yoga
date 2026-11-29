@@ -28,6 +28,26 @@ class GridCreateTracksTest : public ::testing::Test {
 
   Node* gridContainer{nullptr};
 
+  // The placement and the tracks of a container whose track lists have no
+  // auto-repeat
+  ResolvedAutoPlacement resolveGridItemPlacements() const {
+    const auto& style = gridContainer->style();
+    return ResolvedAutoPlacement::resolveGridItemPlacements(
+        gridContainer,
+        style.gridTemplateColumns().size(),
+        style.gridTemplateRows().size());
+  }
+
+  GridTracks createGridTracks(
+      const ResolvedAutoPlacement& autoPlacement) const {
+    const auto& style = gridContainer->style();
+    return facebook::yoga::createGridTracks(
+        gridContainer,
+        autoPlacement,
+        style.gridTemplateColumns(),
+        style.gridTemplateRows());
+  }
+
   Node* createGridItem(
       GridLine columnStart = GridLine::auto_(),
       GridLine columnEnd = GridLine::auto_(),
@@ -63,9 +83,8 @@ TEST_F(GridCreateTracksTest, only_explicit_tracks) {
       GridLine::fromInteger(2),
       GridLine::fromInteger(3));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   EXPECT_EQ(tracks.columnTracks.size(), 2);
   EXPECT_TRUE(tracks.columnTracks[0].trackSize.minSizingFunction.isPoints());
@@ -88,9 +107,8 @@ TEST_F(GridCreateTracksTest, implicit_tracks_after_explicit_grid) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   EXPECT_EQ(tracks.columnTracks.size(), 4);
 
@@ -113,9 +131,8 @@ TEST_F(
 
   createGridItem(GridLine::fromInteger(-5), GridLine::fromInteger(-4));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   EXPECT_EQ(tracks.columnTracks.size(), 4);
 
@@ -132,9 +149,8 @@ TEST_F(GridCreateTracksTest, implicit_tracks_before_and_after) {
   // total 5 tracks
   createGridItem(GridLine::fromInteger(-4), GridLine::fromInteger(5));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   EXPECT_EQ(tracks.columnTracks.size(), 5);
   EXPECT_EQ(tracks.columnTracks[0].trackSize, GridTrackSize::auto_());
@@ -149,9 +165,8 @@ TEST_F(GridCreateTracksTest, no_explicit_tracks_only_implicit) {
   createGridItem();
   createGridItem();
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   for (const auto& track : tracks.columnTracks) {
     EXPECT_TRUE(track.trackSize.minSizingFunction.isAuto());
@@ -168,18 +183,16 @@ TEST_F(GridCreateTracksTest, empty_grid_no_items) {
 
   gridContainer->style().setGridTemplateColumns(std::move(columns));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
   EXPECT_EQ(tracks.columnTracks.size(), 2);
 }
 
 TEST_F(GridCreateTracksTest, large_span_creating_many_implicit_tracks) {
   createGridItem(GridLine::auto_(), GridLine::span(10));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   EXPECT_EQ(tracks.columnTracks.size(), 10);
 
@@ -204,9 +217,8 @@ TEST_F(
   createGridItem(GridLine::fromInteger(-8), GridLine::fromInteger(-7));
   createGridItem(GridLine::fromInteger(3), GridLine::fromInteger(6));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   // 5 negative implicit + 2 explicit + 3 positive implicit = 10 tracks
   EXPECT_EQ(tracks.columnTracks.size(), 10);
@@ -269,9 +281,8 @@ TEST_F(GridCreateTracksTest, grid_auto_rows_pattern_repeats_both_directions) {
       GridLine::fromInteger(3),
       GridLine::fromInteger(5));
 
-  auto autoPlacementResult =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
-  GridTracks tracks = createGridTracks(gridContainer, autoPlacementResult);
+  auto autoPlacementResult = resolveGridItemPlacements();
+  GridTracks tracks = createGridTracks(autoPlacementResult);
 
   // 2 implicit before + 1 explicit + 3 implicit after = 6 tracks
   EXPECT_EQ(tracks.rowTracks.size(), 6);
