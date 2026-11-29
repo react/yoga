@@ -87,7 +87,7 @@ export type FlexStyle = {
   minHeight?: number | `${number}%`;
   minWidth?: number | `${number}%`;
   order?: number;
-  overflow?: 'visible' | 'hidden' | 'scroll';
+  overflow?: 'visible' | 'hidden' | 'scroll' | 'clip';
   padding?: number | `${number}%`;
   paddingBottom?: number | `${number}%`;
   paddingEnd?: number | `${number}%`;
@@ -418,7 +418,7 @@ function justifyContent(str?: JustifyContent): Justify {
   throw new Error(`"${str}" is not a valid value for justifyContent`);
 }
 
-function overflow(str?: 'visible' | 'hidden' | 'scroll'): Overflow {
+function overflow(str?: 'visible' | 'hidden' | 'scroll' | 'clip'): Overflow {
   switch (str) {
     case 'visible':
       return Overflow.Visible;
@@ -426,6 +426,8 @@ function overflow(str?: 'visible' | 'hidden' | 'scroll'): Overflow {
       return Overflow.Hidden;
     case 'scroll':
       return Overflow.Scroll;
+    case 'clip':
+      return Overflow.Clip;
   }
   throw new Error(`"${str}" is not a valid value for overflow`);
 }
