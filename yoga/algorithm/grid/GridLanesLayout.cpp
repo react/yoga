@@ -7,6 +7,7 @@
 
 #include <yoga/algorithm/grid/GridLanesLayout.h>
 
+#include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/grid/GridLayout.h>
@@ -268,6 +269,8 @@ void calculateGridLanesLayoutInternal(
   std::vector<float> runningPositions(trackCount, 0.0f);
   std::vector<float> itemPositions;
   itemPositions.reserve(items.size());
+  std::vector<float> itemEnds;
+  itemEnds.reserve(items.size());
   size_t cursor = 0;
   float stackingSize = 0.0f;
   const auto positionAt = [&](size_t start, size_t span) {
@@ -326,14 +329,27 @@ void calculateGridLanesLayoutInternal(
         runningPositions.begin() +
             static_cast<ptrdiff_t>(item.start + item.span),
         itemEnd + stackingGap);
+    itemEnds.push_back(itemEnd);
     stackingSize = std::max(stackingSize, itemEnd);
   }
 
+  // A container sized by its content has no definite block size while its
+  // items are aligned, whatever its min-height and max-height. Its inline
+  // size is resolved first, with min-width and max-width.
   float& containerStackingAxisSize =
       lanesAreColumns ? containerInnerHeight : containerInnerWidth;
   if (yoga::isUndefined(containerStackingAxisSize)) {
-    containerStackingAxisSize = stackingSize;
+    containerStackingAxisSize = lanesAreColumns ? stackingSize
+                                                : boundContentBoxAxis(
+                                                      node,
+                                                      FlexDirection::Row,
+                                                      direction,
+                                                      stackingSize,
+                                                      paddingAndBorderInline,
+                                                      ownerWidth,
+                                                      ownerWidth);
   }
+
   node->setLayoutMeasuredDimension(
       boundAxis(
           node,
@@ -357,7 +373,57 @@ void calculateGridLanesLayoutInternal(
     return;
   }
 
-  // Step 4: Lay out each item in its grid area, which in the stacking axis
+  // Step 4: Align the items in the stacking axis. An item's alignment
+  // container is its margin box and the empty space after it: up to the next
+  // item in each of its tracks, less the container's gap. For the last item
+  // of a track it is up to the end of the container's content box when the
+  // size in the stacking axis is definite, and otherwise up to the end of the
+  // longest track. The draft says the longest track in both cases; Chrome and
+  // web-platform-tests (grid-lanes/alignment/column-align-items-003.html,
+  // whose last item stretches to the end of the content box) differ for a
+  // definite size. `center` and `end` move
+  // the item into that space. Yoga's `stretch` is also CSS's default,
+  // `normal`, which leaves the item at the start.
+  std::vector<float> nextPositions(
+      trackCount, containerStackingAxisSize + stackingGap);
+  for (size_t i = items.size(); i-- > 0;) {
+    const auto& item = items[i];
+    const auto tracksBegin =
+        nextPositions.begin() + static_cast<ptrdiff_t>(item.start);
+    const auto tracksEnd = tracksBegin + static_cast<ptrdiff_t>(item.span);
+    const float spaceAfter = std::max(
+        0.0f,
+        *std::min_element(tracksBegin, tracksEnd) - stackingGap - itemEnds[i]);
+    std::fill(tracksBegin, tracksEnd, itemPositions[i]);
+
+    const auto& itemStyle = item.node->style();
+    const FlexDirection stackingAxis =
+        lanesAreColumns ? FlexDirection::Column : FlexDirection::Row;
+    const bool startMarginIsAuto =
+        itemStyle.inlineStartMarginIsAuto(stackingAxis, direction);
+    const bool endMarginIsAuto =
+        itemStyle.inlineEndMarginIsAuto(stackingAxis, direction);
+    // Auto margins take the space before alignment does
+    bool isCentered = startMarginIsAuto && endMarginIsAuto;
+    bool isAtEnd = startMarginIsAuto && !endMarginIsAuto;
+    const bool hasAutoMargin = startMarginIsAuto || endMarginIsAuto;
+    if (!hasAutoMargin && lanesAreColumns) {
+      const Align align = resolveChildAlignment(node, item.node);
+      isCentered = align == Align::Center;
+      isAtEnd = align == Align::FlexEnd || align == Align::End;
+    } else if (!hasAutoMargin) {
+      const Justify justify = resolveChildJustification(node, item.node);
+      isCentered = justify == Justify::Center;
+      isAtEnd = justify == Justify::FlexEnd || justify == Justify::End;
+    }
+    if (isCentered) {
+      itemPositions[i] += spaceAfter / 2.0f;
+    } else if (isAtEnd) {
+      itemPositions[i] += spaceAfter;
+    }
+  }
+
+  // Step 5: Lay out each item in its grid area, which in the stacking axis
   // starts at the item's position and has no definite size.
   const float leadingPaddingAndBorderInline =
       style.computeInlineStartPaddingAndBorder(
