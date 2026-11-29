@@ -179,6 +179,46 @@ TEST(StyleValuePool, store_large_int_and_keyword_repeatedly) {
   EXPECT_EQ(pool.getSize(handle), StyleSizeLength::points(262144));
 }
 
+TEST(StyleValuePool, store_calc) {
+  StyleValuePool pool;
+  std::array<StyleValueHandle, 3> handles;
+
+  // More calcs than the inline buffer holds, so one lives in the overflow
+  for (size_t i = 0; i < handles.size(); i++) {
+    pool.store(
+        handles[i], StyleLength::calc(1.5f + static_cast<float>(i), -50));
+  }
+
+  for (size_t i = 0; i < handles.size(); i++) {
+    EXPECT_TRUE(handles[i].isCalc());
+    EXPECT_TRUE(handles[i].hasPercentage());
+    EXPECT_EQ(
+        pool.getLength(handles[i]),
+        StyleLength::calc(1.5f + static_cast<float>(i), -50));
+    EXPECT_EQ(
+        pool.getSize(handles[i]),
+        StyleSizeLength::calc(1.5f + static_cast<float>(i), -50));
+  }
+}
+
+TEST(StyleValuePool, store_calc_and_narrower_values_repeatedly) {
+  StyleValuePool pool;
+  StyleValueHandle handle;
+
+  // A calc takes two chunks where a number or keyword takes one. The handle
+  // moves from its one-chunk slot to a wide one once and keeps it, so the pool
+  // must not grow on each store; the buffer asserts if it does.
+  pool.store(handle, StyleSizeLength::points(2.5f));
+  for (int i = 0; i < 5000; i++) {
+    pool.store(handle, StyleSizeLength::calc(1.5f, 50));
+    EXPECT_EQ(pool.getSize(handle), StyleSizeLength::calc(1.5f, 50));
+    pool.store(handle, StyleSizeLength::points(2.5f));
+    EXPECT_EQ(pool.getSize(handle), StyleSizeLength::points(2.5f));
+    pool.store(handle, StyleSizeLength::ofMaxContent());
+    EXPECT_EQ(pool.getSize(handle), StyleSizeLength::ofMaxContent());
+  }
+}
+
 TEST(StyleValuePool, store_values_outside_int32_range) {
   const auto max = std::numeric_limits<float>::max();
   for (const float value : {2147483648.0f, -4294967296.0f, max, -max}) {
