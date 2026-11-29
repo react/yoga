@@ -43,6 +43,7 @@ export enum Display {
   Contents = 2,
   Grid = 3,
   Block = 4,
+  FlowRoot = 5,
 }
 
 export enum Edge {
@@ -203,6 +204,7 @@ const constants = {
   DISPLAY_CONTENTS: Display.Contents,
   DISPLAY_GRID: Display.Grid,
   DISPLAY_BLOCK: Display.Block,
+  DISPLAY_FLOW_ROOT: Display.FlowRoot,
   EDGE_LEFT: Edge.Left,
   EDGE_TOP: Edge.Top,
   EDGE_RIGHT: Edge.Right,

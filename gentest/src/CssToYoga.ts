@@ -1100,6 +1100,7 @@ function displayValue(value: string): string {
     contents: 'YGDisplayContents',
     grid: 'YGDisplayGrid',
     block: 'YGDisplayBlock',
+    'flow-root': 'YGDisplayFlowRoot',
   };
   return map[value] ?? value;
 }

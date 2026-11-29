@@ -47,6 +47,17 @@ most negative margin is subtracted from the largest positive one.
 - The margins of an empty block child collapse with each other and with those
   on either side of it.
 
+- The top margin of a first child collapses with its parent's top margin, and
+  the bottom margin of a last child with its parent's bottom margin, when the
+  parent is itself a block child of a block container. The collapsed margin
+  moves the parent and takes no space inside it.
+
+Margins do not collapse through padding or a border, nor through the bottom of a
+node whose height is set or is changed by a minimum or maximum height. They
+never collapse through a node that establishes a formatting context: a flex
+container or flex item, an absolutely positioned node, a node whose overflow is
+not visible, the root, and a node with display set to flow root.
+
 ## Absolutely positioned children
 
 An absolutely positioned child with insets is placed as in a flex container. One
@@ -59,6 +70,5 @@ Where Yoga leaves part of CSS out, or differs from a browser:
 
 - There is no inline layout. Text is a node with a measure function, laid out as one box: no line boxes, no inline blocks.
 - A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
-- Margins collapse between siblings only, not between a child and its parent.
 - Align content has no effect on a block container.
 - There are no floats.

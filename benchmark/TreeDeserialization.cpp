@@ -145,6 +145,8 @@ YGDisplay displayFromString(const std::string& str) {
     return YGDisplayGrid;
   } else if (str == "block") {
     return YGDisplayBlock;
+  } else if (str == "flow-root") {
+    return YGDisplayFlowRoot;
   } else {
     throw std::invalid_argument(invalidArgumentMessage(str, "YGDisplay"));
   }
