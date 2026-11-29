@@ -19,6 +19,7 @@ interface TestCase {
   ltrLayout: LayoutNode;
   rtlLayout: LayoutNode;
   experiments: string[];
+  errata: string | null;
   disabled: boolean;
 }
 
@@ -69,6 +70,7 @@ export default abstract class Emitter {
   abstract emitTestPrologue(
     name: string,
     experiments: string[],
+    errata: string | null,
     disabled: boolean,
   ): void;
   abstract emitTestEpilogue(experiments: string[]): void;
@@ -137,6 +139,7 @@ export default abstract class Emitter {
       this.emitTestPrologue(
         testCase.name,
         testCase.experiments,
+        testCase.errata,
         testCase.disabled,
       );
 

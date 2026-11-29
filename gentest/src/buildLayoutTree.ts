@@ -68,6 +68,7 @@ export default async function buildLayoutTree(
           height: size.height,
           styleAttr: originalStyles.get(child) || '',
           experiments: child.dataset.experiments ? child.dataset.experiments.split(' ') : [],
+          errata: child.dataset.errata || null,
           disabled: child.dataset.disabled === 'true',
           innerText: innerText,
           children: walkTree(child, rect.left, rect.top)
@@ -92,6 +93,7 @@ interface RawNode {
   height: number;
   styleAttr: string;
   experiments: string[];
+  errata: string | null;
   disabled: boolean;
   innerText: string;
   children: RawNode[];
