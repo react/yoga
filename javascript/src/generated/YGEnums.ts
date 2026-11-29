@@ -42,6 +42,7 @@ export enum Display {
   None = 1,
   Contents = 2,
   Grid = 3,
+  GridLanes = 4,
 }
 
 export enum Edge {
@@ -75,6 +76,7 @@ export enum Errata {
 export enum ExperimentalFeature {
   WebFlexBasis = 0,
   FixFlexBasisFitContent = 1,
+  GridLanes = 2,
 }
 
 export enum FlexDirection {
@@ -198,6 +200,7 @@ const constants = {
   DISPLAY_NONE: Display.None,
   DISPLAY_CONTENTS: Display.Contents,
   DISPLAY_GRID: Display.Grid,
+  DISPLAY_GRID_LANES: Display.GridLanes,
   EDGE_LEFT: Edge.Left,
   EDGE_TOP: Edge.Top,
   EDGE_RIGHT: Edge.Right,
@@ -222,6 +225,7 @@ const constants = {
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
   EXPERIMENTAL_FEATURE_FIX_FLEX_BASIS_FIT_CONTENT: ExperimentalFeature.FixFlexBasisFitContent,
+  EXPERIMENTAL_FEATURE_GRID_LANES: ExperimentalFeature.GridLanes,
   FLEX_DIRECTION_COLUMN: FlexDirection.Column,
   FLEX_DIRECTION_COLUMN_REVERSE: FlexDirection.ColumnReverse,
   FLEX_DIRECTION_ROW: FlexDirection.Row,

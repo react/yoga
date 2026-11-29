@@ -113,6 +113,31 @@ The grid has at least the template's rows and columns. Those that
 template is placed outside the explicit grid, in the second row and column
 after it, as in a browser.
 
+## Grid lanes (experimental)
+
+`display: grid-lanes` is the layout of
+[CSS Grid Layout Level 3](https://drafts.csswg.org/css-grid-3/), an Editor's
+Draft that can still change. It has tracks in one axis, sized as grid tracks
+are, and stacks items along the other: an item that its lines do not place
+goes in the tracks where the items before it end soonest, as in a wall of
+cards of unequal heights.
+
+```cpp
+YGConfigSetExperimentalFeatureEnabled(
+    config, YGExperimentalFeatureGridLanes, true);
+YGNodeStyleSetDisplay(node, YGDisplayGridLanes);
+// Two columns, which the items stack down
+YGNodeStyleSetGridTemplateColumnsCount(node, 2);
+YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeFr, 1);
+YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFr, 1);
+```
+
+Without the experimental feature the node is laid out by flexbox, with one
+difference: in a column, `align-items: baseline` is not treated as `flex-start`
+as it is for `display: flex`. The tracks are columns, or rows when only
+`grid-template-rows` is set. Items can span tracks and be placed in a track by
+their `grid-column` or `grid-row` lines, as in a grid.
+
 ## Limitations
 
 Yoga's grid leaves these parts of the specifications out, or differs from
@@ -136,3 +161,18 @@ browsers in them:
 - Yoga does not check a template: the caller makes sure that every area is a
   rectangle inside the template. An item cannot use an area's name for one axis
   only (`grid-column: main`).
+- In grid lanes there is no `fit-tolerance`: tracks tie only when their items
+  end at exactly the same position, where browsers by default treat positions
+  within `1em` of the shortest as equal.
+- In the stacking axis of grid lanes, items are placed at the start whatever
+  their alignment.
+- In grid lanes an item's outer size in the stacking axis is not floored at
+  zero: negative margins larger than the item move the end of its tracks back,
+  where the draft leaves it in place.
+- Grid lanes has no dense packing and no baseline alignment, and a grid lanes
+  container that is sized by its content is as wide as its tracks even when
+  that is wider than the space available.
+- In grid lanes, `grid-template-areas` and `grid-area` names are ignored,
+  `repeat(auto-fit)` repeats as `auto-fill` does without collapsing empty
+  tracks, and an item's percentage size in the stacking axis is `auto` even
+  when the container has a definite size there.

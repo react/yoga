@@ -288,6 +288,10 @@ export class JavascriptEmitter extends Emitter {
   }
 
   setDisplay(node: string, value: string): void {
+    if (value === 'YGDisplayGridLanes') {
+      // Grid lanes tests are generated in C++ only while it is a proposal
+      throw new UnsupportedStyleError('display: grid-lanes');
+    }
     this.push(node + '.setDisplay(' + this.tr(value) + ');');
   }
 
