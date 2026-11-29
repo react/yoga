@@ -34,13 +34,23 @@ static bool isInFlow(const yoga::Node* const child) {
       child->style().positionType() != PositionType::Absolute;
 }
 
+// Whether a block container's `align-content` is other than `normal`, which
+// makes it establish a formatting context of its own (css-align-3 §5.1.1).
+// Yoga defaults to `auto` (`normal`), `flex-start`, or `stretch` with web
+// defaults.
+static bool alignsContent(const yoga::Node* const box) {
+  const Align alignContent = box->style().alignContent();
+  return alignContent != Align::Auto && alignContent != Align::FlexStart &&
+      alignContent != Align::Stretch;
+}
+
 // Whether a block-level box lays its children out in its parent's block
 // formatting context rather than in one of its own, which a flex container or a
 // box with `overflow` other than visible establishes. Only then can margins
 // inside the box collapse with margins outside it.
 static bool sharesParentFormattingContext(const yoga::Node* const box) {
   return box->style().display() == Display::Block &&
-      box->style().overflow() == Overflow::Visible;
+      box->style().overflow() == Overflow::Visible && !alignsContent(box);
 }
 
 // Whether the top and bottom margins of a laid out box adjoin, so that they
@@ -118,6 +128,45 @@ static void foldMarginsThroughEdge(
       margin.fold(nearest->getLayout().margin(edge));
     }
     box = nearest;
+  }
+}
+
+// Moves the content of a block container down by its share of the free space
+// in the block axis. The content is one alignment subject, so the distribution
+// values act as their fallback alignments (css-align-3 §5.1.1). Content that
+// overflows stays at the top, as in Chrome.
+static void alignContent(yoga::Node* const node, const float freeSpace) {
+  if (freeSpace <= 0.0f) {
+    return;
+  }
+  float offset = 0.0f;
+  switch (node->style().alignContent()) {
+    case Align::Center:
+    case Align::SpaceAround:
+    case Align::SpaceEvenly:
+      offset = freeSpace / 2.0f;
+      break;
+    case Align::FlexEnd:
+    case Align::End:
+      offset = freeSpace;
+      break;
+    default:
+      break;
+  }
+  if (offset == 0.0f) {
+    return;
+  }
+  for (auto* child : node->getLayoutChildren()) {
+    if (child->style().display() == Display::None) {
+      continue;
+    }
+    if (child->style().positionType() == PositionType::Absolute) {
+      child->setStaticPositionTop(child->getStaticPositionTop() + offset);
+    } else {
+      child->setLayoutPosition(
+          child->getLayout().position(PhysicalEdge::Top) + offset,
+          PhysicalEdge::Top);
+    }
   }
 }
 
@@ -457,6 +506,13 @@ void calculateBlockLayout(
       isOpenAtBottom &&
       node->getLayout().measuredDimension(Dimension::Height) ==
           blockOffset + paddingAndBorderAxisColumn);
+
+  if (performLayout) {
+    alignContent(
+        node,
+        node->getLayout().measuredDimension(Dimension::Height) -
+            paddingAndBorderAxisColumn - blockOffset - margin.size());
+  }
 
   // As in flex layout, the containing block lays out its absolute descendants.
   if (performLayout &&
