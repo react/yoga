@@ -1045,6 +1045,8 @@ function gridAutoFlowValue(value: string): string {
     row: 'YGGridAutoFlowRow',
     dense: 'YGGridAutoFlowRowDense',
     'row dense': 'YGGridAutoFlowRowDense',
+    column: 'YGGridAutoFlowColumn',
+    'column dense': 'YGGridAutoFlowColumnDense',
   };
   return map[value] ?? value;
 }
