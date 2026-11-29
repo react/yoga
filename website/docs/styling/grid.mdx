@@ -89,6 +89,30 @@ YGNodeStyleSetGridAutoFlow(node, YGGridAutoFlowRowDense);
   needed.
 - **`YGGridAutoFlowColumnDense`**: column flow with dense packing.
 
+## Named areas
+
+`grid-template-areas` names rectangles of cells, and an item is placed in one by
+name. Yoga takes the areas, not the strings: give it the size of the template
+and each area as the grid lines around it. Lines are numbered from 1.
+
+```cpp
+// grid-template-areas: "header header"
+//                      "sidebar main"
+YGNodeStyleSetGridTemplateAreasCount(node, /* rows */ 2, /* columns */ 2, 3);
+YGNodeStyleSetGridTemplateArea(node, 0, "header", 1, 2, 1, 3);
+YGNodeStyleSetGridTemplateArea(node, 1, "sidebar", 2, 3, 1, 2);
+YGNodeStyleSetGridTemplateArea(node, 2, "main", 2, 3, 2, 3);
+
+// grid-area: main
+YGNodeStyleSetGridArea(child, "main");
+```
+
+The grid has at least the template's rows and columns. Those that
+`grid-template-rows` and `grid-template-columns` do not size are sized by
+`grid-auto-rows` and `grid-auto-columns`. An item whose area name is not in the
+template is placed outside the explicit grid, in the second row and column
+after it, as in a browser.
+
 ## Limitations
 
 Yoga's grid leaves these parts of the specifications out, or differs from
@@ -109,3 +133,6 @@ browsers in them:
 - Yoga does not require the repeated tracks of an auto-repeat to have a
   definite size, as CSS does. One that has none (`auto`, `1fr`) counts as 1px
   when the repetitions are counted.
+- Yoga does not check a template: the caller makes sure that every area is a
+  rectangle inside the template. An item cannot use an area's name for one axis
+  only (`grid-column: main`).

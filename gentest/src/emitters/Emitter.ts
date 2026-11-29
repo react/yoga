@@ -10,6 +10,7 @@
 import type {
   ValueWithUnit,
   GridAutoRepeat,
+  GridTemplateAreas,
   GridTrack,
   LayoutNode,
 } from '../types.ts';
@@ -155,6 +156,12 @@ export default abstract class Emitter {
   // its binding does.
   setGridAutoFlow(_node: string, _value: string): void {
     throw new UnsupportedStyleError('grid-auto-flow');
+  }
+  setGridTemplateAreas(_node: string, _areas: GridTemplateAreas): void {
+    throw new UnsupportedStyleError('grid-template-areas');
+  }
+  setGridArea(_node: string, _name: string): void {
+    throw new UnsupportedStyleError('grid-area');
   }
   setGridTemplateColumnsAutoRepeat(
     _node: string,

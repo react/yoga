@@ -11,6 +11,8 @@ import type Emitter from './emitters/Emitter.ts';
 import type {
   ParsedStyles,
   ValueWithUnit,
+  GridNamedArea,
+  GridTemplateAreas,
   GridTrackList,
   GridTrackValue,
 } from './types.ts';
@@ -818,6 +820,18 @@ export function applyStyles(
         break;
       }
 
+      case 'grid-template-areas':
+        if (value !== 'none') {
+          emitter.setGridTemplateAreas(nodeName, parseGridTemplateAreas(value));
+        }
+        break;
+
+      // A <custom-ident> only: the line forms are written as grid-row and
+      // grid-column
+      case 'grid-area':
+        emitter.setGridArea(nodeName, value);
+        break;
+
       case 'grid-column-start':
         emitGridLine(emitter, nodeName, 'column', 'start', value);
         break;
@@ -1049,6 +1063,44 @@ function gridAutoFlowValue(value: string): string {
     'column dense': 'YGGridAutoFlowColumnDense',
   };
   return map[value] ?? value;
+}
+
+// The rows of a valid template, as its named areas. Each row is a string;
+// parseStyleAttribute() may have stripped the declaration's outer quotes.
+export function parseGridTemplateAreas(value: string): GridTemplateAreas {
+  const rows = value
+    .split('"')
+    .map(row => row.trim())
+    .filter(row => row !== '')
+    .map(row => row.split(/\s+/));
+  const areas = new Map<string, GridNamedArea>();
+  rows.forEach((cells, row) => {
+    cells.forEach((name, column) => {
+      // A sequence of `.` is a null cell
+      if (/^\.+$/.test(name)) {
+        return;
+      }
+      const area = areas.get(name);
+      if (area) {
+        area.rowEnd = Math.max(area.rowEnd, row + 2);
+        area.columnStart = Math.min(area.columnStart, column + 1);
+        area.columnEnd = Math.max(area.columnEnd, column + 2);
+      } else {
+        areas.set(name, {
+          name,
+          rowStart: row + 1,
+          rowEnd: row + 2,
+          columnStart: column + 1,
+          columnEnd: column + 2,
+        });
+      }
+    });
+  });
+  return {
+    rowCount: rows.length,
+    columnCount: rows[0].length,
+    areas: [...areas.values()],
+  };
 }
 
 export function parseGridTrackList(value: string): GridTrackList {

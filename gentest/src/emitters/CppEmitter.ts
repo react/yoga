@@ -11,6 +11,7 @@ import Emitter from './Emitter.ts';
 import type {
   ValueWithUnit,
   GridAutoRepeat,
+  GridTemplateAreas,
   GridTrack,
   GridTrackValue,
 } from '../types.ts';
@@ -518,6 +519,21 @@ export class CppEmitter extends Emitter {
 
   setGridAutoFlow(node: string, value: string): void {
     this.push(`YGNodeStyleSetGridAutoFlow(${node}, ${value});`);
+  }
+
+  setGridTemplateAreas(node: string, template: GridTemplateAreas): void {
+    this.push(
+      `YGNodeStyleSetGridTemplateAreasCount(${node}, ${template.rowCount}, ${template.columnCount}, ${template.areas.length});`,
+    );
+    template.areas.forEach((area, i) => {
+      this.push(
+        `YGNodeStyleSetGridTemplateArea(${node}, ${i}, "${area.name}", ${area.rowStart}, ${area.rowEnd}, ${area.columnStart}, ${area.columnEnd});`,
+      );
+    });
+  }
+
+  setGridArea(node: string, name: string): void {
+    this.push(`YGNodeStyleSetGridArea(${node}, "${name}");`);
   }
 
   setGridTemplateColumns(node: string, tracks: GridTrack[]): void {
