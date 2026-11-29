@@ -22,6 +22,7 @@ bool LayoutResults::operator==(LayoutResults layout) const {
       hadOverflow() == layout.hadOverflow() &&
       lastOwnerContext == layout.lastOwnerContext &&
       marginsCollapseThroughBottom() == layout.marginsCollapseThroughBottom() &&
+      hasClearance() == layout.hasClearance() &&
       configVersion == layout.configVersion &&
       nextCachedMeasurementsIndex == layout.nextCachedMeasurementsIndex &&
       cachedLayout == layout.cachedLayout &&

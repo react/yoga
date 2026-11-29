@@ -117,6 +117,17 @@ struct LayoutResults {
     marginsCollapseThroughBottom_ = marginsCollapseThroughBottom;
   }
 
+  // Whether the block container this box is in the flow of gave it clearance
+  // from a float, which keeps its top margin from collapsing with its
+  // parent's (CSS 2.1 §8.3.1)
+  bool hasClearance() const {
+    return hasClearance_;
+  }
+
+  void setHasClearance(bool hasClearance) {
+    hasClearance_ = hasClearance;
+  }
+
   void setHadOverflow(bool hadOverflow) {
     hadOverflow_ = hadOverflow;
   }
@@ -218,6 +229,7 @@ struct LayoutResults {
   bool minContentHeightResolvesAgainstOwnerWidth_ : 1 = false;
   FlexFreeze flexFreeze_ : 2 = FlexFreeze::None;
   bool marginsCollapseThroughBottom_ : 1 = false;
+  bool hasClearance_ : 1 = false;
 
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};

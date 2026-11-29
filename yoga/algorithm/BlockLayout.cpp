@@ -11,6 +11,7 @@
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/TrailingPosition.h>
 
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -21,6 +22,10 @@ namespace facebook::yoga {
 struct CollapsedMargin {
   float positive{0.0f};
   float negative{0.0f};
+  // Whether these include the margins of an empty box with clearance, which
+  // do not collapse with the bottom margin of the box's parent
+  // (CSS 2.1 §8.3.1).
+  bool followsClearance{false};
 
   void fold(const float margin) {
     positive = yoga::maxOrDefined(positive, margin);
@@ -59,15 +64,16 @@ static bool sharesParentFormattingContext(const yoga::Node* const box) {
 
 // Whether the top and bottom margins of a laid out box adjoin, so that they
 // collapse with each other and the margins before the box with those after
-// it: the box has no height and nothing in flow inside it has any
-// (CSS 2.1 §8.3.1).
+// it: the box has no height, and nothing in flow inside it has any or has
+// clearance (CSS 2.1 §8.3.1).
 static bool isSelfCollapsing(const yoga::Node* const box) {
   if (box->getLayout().measuredDimension(Dimension::Height) != 0.0f ||
       !sharesParentFormattingContext(box)) {
     return false;
   }
   for (const auto* child : box->getLayoutChildren()) {
-    if (isInFlow(child) && !isSelfCollapsing(child)) {
+    if (isInFlow(child) &&
+        (child->getLayout().hasClearance() || !isSelfCollapsing(child))) {
       return false;
     }
   }
@@ -115,6 +121,10 @@ static void foldMarginsThroughEdge(
     for (const auto* child : box->getLayoutChildren()) {
       if (!isInFlow(child)) {
         continue;
+      }
+      // Nothing at or after a child with clearance adjoins the top edge.
+      if (edge == PhysicalEdge::Top && child->getLayout().hasClearance()) {
+        break;
       }
       if (isSelfCollapsing(child)) {
         foldMarginsOfSelfCollapsing(child, emptyBoxes);
@@ -197,6 +207,26 @@ static FloatSide resolveFloatSide(
     default:
       return side;
   }
+}
+
+// The bottom of the lowest float that a box with `clear` goes below
+// (CSS 2.1 §9.5.2).
+static float clearedFloatsBottom(
+    const std::vector<PlacedFloat>& floats,
+    const Clear clear,
+    const Direction direction) {
+  const bool isLTR = direction != Direction::RTL;
+  const bool clearsLeft = clear == Clear::Both || clear == Clear::Left ||
+      clear == (isLTR ? Clear::InlineStart : Clear::InlineEnd);
+  const bool clearsRight = clear == Clear::Both || clear == Clear::Right ||
+      clear == (isLTR ? Clear::InlineEnd : Clear::InlineStart);
+  float bottom = -std::numeric_limits<float>::infinity();
+  for (const auto& placed : floats) {
+    if (placed.side == FloatSide::Left ? clearsLeft : clearsRight) {
+      bottom = std::max(bottom, placed.bottom);
+    }
+  }
+  return bottom;
 }
 
 // How far the floats on one side reach into the band from `top` to `bottom`.
@@ -498,6 +528,8 @@ void calculateBlockLayout(
         depth,
         generationCount);
 
+    const float clearedBottom =
+        clearedFloatsBottom(floats, child->style().clear(), direction);
     const float childOuterWidth =
         child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
     const float childHeightMeasured =
@@ -516,9 +548,10 @@ void calculateBlockLayout(
           child->getLayout().margin(PhysicalEdge::Bottom);
       const float top = findFloatTop(
           floats,
-          yoga::maxOrDefined(
-              blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size()),
-              lastFloatTop),
+          std::max(
+              {blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size()),
+               lastFloatTop,
+               clearedBottom}),
           childOuterWidth,
           outerHeight,
           availableFloatWidth);
@@ -543,6 +576,15 @@ void calculateBlockLayout(
       foldMarginsThroughEdge(child, PhysicalEdge::Top, margin);
       childTop =
           blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size());
+      // A box with `clear` that its margins leave above the bottom of a float
+      // gets clearance: it moves down to that bottom, and its top margin
+      // takes no further space (CSS 2.1 §9.5.2).
+      const bool hasClearance = childTop < clearedBottom;
+      child->getLayout().setHasClearance(hasClearance);
+      if (hasClearance) {
+        childTop = clearedBottom;
+        marginsCollapseThroughTop = false;
+      }
       // The space the child leaves in the containing block goes to its auto
       // inline margins: all to one, or split between two, which centers the
       // child. A child that overflows has none to give (CSS 2.1 §10.3.3).
@@ -556,6 +598,13 @@ void calculateBlockLayout(
             : freeSpace;
       }
       if (isSelfCollapsing(child)) {
+        if (hasClearance) {
+          // The flow goes on from the top of the empty box's margins, which
+          // still collapse with each other and with those that follow.
+          blockOffset = childTop - childMarginTop;
+          margin = {};
+          margin.followsClearance = true;
+        }
         foldMarginsOfSelfCollapsing(child, margin);
       } else {
         blockOffset = childTop + childHeightMeasured;
@@ -616,8 +665,11 @@ void calculateBlockLayout(
     }
   }
 
+  const bool marginsLeaveThroughBottom =
+      isOpenAtBottom && !margin.followsClearance;
   float contentHeight = blockOffset +
-      (marginsCollapseThroughTop || isOpenAtBottom ? 0.0f : margin.size());
+      (marginsCollapseThroughTop || marginsLeaveThroughBottom ? 0.0f
+                                                              : margin.size());
   // A box that establishes a formatting context grows to contain its floats
   // (CSS 2.1 §10.6.7).
   if (!inBlockFlow || !sharesParentFormattingContext(node)) {
@@ -637,7 +689,7 @@ void calculateBlockLayout(
           ownerWidth),
       Dimension::Height);
   node->getLayout().setMarginsCollapseThroughBottom(
-      isOpenAtBottom &&
+      marginsLeaveThroughBottom &&
       node->getLayout().measuredDimension(Dimension::Height) ==
           blockOffset + paddingAndBorderAxisColumn);
 
