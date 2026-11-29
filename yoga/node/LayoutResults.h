@@ -33,6 +33,7 @@ static_assert(yoga::to_underlying(Direction::RTL) <= ownerDirectionMask);
 
 enum class LayoutOwnerContext : uint8_t {
   BlockFlow = 0x40,
+  Invalid = 0x80,
 };
 
 constexpr LayoutOwnerContext layoutOwnerContext(Direction direction) {
@@ -53,6 +54,13 @@ constexpr Direction ownerDirectionFromContext(LayoutOwnerContext context) {
 constexpr bool isBlockFlowContext(LayoutOwnerContext context) {
   return (yoga::to_underlying(context) &
           yoga::to_underlying(LayoutOwnerContext::BlockFlow)) != 0;
+}
+
+constexpr LayoutOwnerContext invalidatedOwnerContext(
+    LayoutOwnerContext context) {
+  return static_cast<LayoutOwnerContext>(
+      yoga::to_underlying(context) |
+      yoga::to_underlying(LayoutOwnerContext::Invalid));
 }
 
 struct LayoutResults {
@@ -126,6 +134,18 @@ struct LayoutResults {
 
   void setHasClearance(bool hasClearance) {
     hasClearance_ = hasClearance;
+  }
+
+  // Whether a block container hands floats up to the formatting context it
+  // shares with its parent, as of its last layout, or may do so because it
+  // has just entered a flow and has not been laid out there. Its cached size
+  // does not carry them, so it is laid out again each time.
+  bool handedUpFloats() const {
+    return handedUpFloats_;
+  }
+
+  void setHandedUpFloats(bool handedUpFloats) {
+    handedUpFloats_ = handedUpFloats;
   }
 
   void setHadOverflow(bool hadOverflow) {
@@ -230,6 +250,7 @@ struct LayoutResults {
   FlexFreeze flexFreeze_ : 2 = FlexFreeze::None;
   bool marginsCollapseThroughBottom_ : 1 = false;
   bool hasClearance_ : 1 = false;
+  bool handedUpFloats_ : 1 = false;
 
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};

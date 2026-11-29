@@ -264,7 +264,7 @@ inline bool isFixedSize(float dim, SizingMode sizingMode) {
        dim <= 0.0);
 }
 
-static bool measureNodeWithFixedSize(
+static void measureNodeWithFixedSize(
     yoga::Node* const node,
     const Direction direction,
     const float availableWidth,
@@ -273,54 +273,48 @@ static bool measureNodeWithFixedSize(
     const SizingMode heightSizingMode,
     const float ownerWidth,
     const float ownerHeight) {
-  if (isFixedSize(availableWidth, widthSizingMode) &&
-      isFixedSize(availableHeight, heightSizingMode)) {
-    const auto& layout = node->getLayout();
-    const auto paddingAndBorder = [&layout](PhysicalEdge edge) {
-      return layout.padding(edge) + layout.border(edge);
-    };
+  const auto& layout = node->getLayout();
+  const auto paddingAndBorder = [&layout](PhysicalEdge edge) {
+    return layout.padding(edge) + layout.border(edge);
+  };
 
-    node->setLayoutMeasuredDimension(
-        yoga::maxOrDefined(
-            boundAxisWithinMinAndMax(
-                node,
-                direction,
-                FlexDirection::Row,
-                FloatOptional{
-                    yoga::isUndefined(availableWidth) ||
-                            (widthSizingMode == SizingMode::FitContent &&
-                             availableWidth < 0.0f)
-                        ? 0.0f
-                        : availableWidth},
-                ownerWidth,
-                ownerWidth)
-                .unwrap(),
-            paddingAndBorder(PhysicalEdge::Left) +
-                paddingAndBorder(PhysicalEdge::Right)),
-        Dimension::Width);
+  node->setLayoutMeasuredDimension(
+      yoga::maxOrDefined(
+          boundAxisWithinMinAndMax(
+              node,
+              direction,
+              FlexDirection::Row,
+              FloatOptional{
+                  yoga::isUndefined(availableWidth) ||
+                          (widthSizingMode == SizingMode::FitContent &&
+                           availableWidth < 0.0f)
+                      ? 0.0f
+                      : availableWidth},
+              ownerWidth,
+              ownerWidth)
+              .unwrap(),
+          paddingAndBorder(PhysicalEdge::Left) +
+              paddingAndBorder(PhysicalEdge::Right)),
+      Dimension::Width);
 
-    node->setLayoutMeasuredDimension(
-        yoga::maxOrDefined(
-            boundAxisWithinMinAndMax(
-                node,
-                direction,
-                FlexDirection::Column,
-                FloatOptional{
-                    yoga::isUndefined(availableHeight) ||
-                            (heightSizingMode == SizingMode::FitContent &&
-                             availableHeight < 0.0f)
-                        ? 0.0f
-                        : availableHeight},
-                ownerHeight,
-                ownerWidth)
-                .unwrap(),
-            paddingAndBorder(PhysicalEdge::Top) +
-                paddingAndBorder(PhysicalEdge::Bottom)),
-        Dimension::Height);
-    return true;
-  }
-
-  return false;
+  node->setLayoutMeasuredDimension(
+      yoga::maxOrDefined(
+          boundAxisWithinMinAndMax(
+              node,
+              direction,
+              FlexDirection::Column,
+              FloatOptional{
+                  yoga::isUndefined(availableHeight) ||
+                          (heightSizingMode == SizingMode::FitContent &&
+                           availableHeight < 0.0f)
+                      ? 0.0f
+                      : availableHeight},
+              ownerHeight,
+              ownerWidth)
+              .unwrap(),
+          paddingAndBorder(PhysicalEdge::Top) +
+              paddingAndBorder(PhysicalEdge::Bottom)),
+      Dimension::Height);
 }
 
 static bool isLayoutZeroedOutRecursively(const yoga::Node* const node) {
@@ -2490,22 +2484,26 @@ static std::optional<float> calculateLayoutImpl(
     return std::nullopt;
   }
 
-  // If we're not being asked to perform a full layout we can skip the algorithm
-  // if we already know the size
-  if (!performLayout &&
+  // Skip layout on a measure-only pass when the size is already known
+  if (!performLayout) {
+    const float width = availableWidth - marginAxisRow;
+    const float height = availableHeight - marginAxisColumn;
+    if (isFixedSize(width, widthSizingMode) &&
+        isFixedSize(height, heightSizingMode) &&
+        !(isBlockFlowContext(ownerContext) &&
+          (node->getLayout().handedUpFloats() || node->isDirty()))) {
       measureNodeWithFixedSize(
           node,
           direction,
-          availableWidth - marginAxisRow,
-          availableHeight - marginAxisColumn,
+          width,
+          height,
           widthSizingMode,
           heightSizingMode,
           ownerWidth,
-          ownerHeight)) {
-    // Clean and update all display: contents nodes with a direct path to the
-    // current node as they will not be traversed
-    cleanupContentsNodesRecursively(node, /* didPerformLayout */ false);
-    return std::nullopt;
+          ownerHeight);
+      cleanupContentsNodesRecursively(node, /* didPerformLayout */ false);
+      return std::nullopt;
+    }
   }
 
   // At this point we know we're going to perform work. Ensure that each child
