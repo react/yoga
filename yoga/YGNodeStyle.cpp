@@ -223,6 +223,11 @@ void YGNodeStyleSetFlexBasisPercent(
       node, StyleSizeLength::percent(flexBasisPercent));
 }
 
+void YGNodeStyleSetFlexBasisCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::flexBasis, &Style::setFlexBasis>(
+      node, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetFlexBasisAuto(const YGNodeRef node) {
   updateStyle<&Style::flexBasis, &Style::setFlexBasis>(
       node, StyleSizeLength::ofAuto());
@@ -257,6 +262,15 @@ void YGNodeStyleSetPositionPercent(YGNodeRef node, YGEdge edge, float percent) {
       node, scopedEnum(edge), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetPositionCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::position, &Style::setPosition>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
+}
+
 void YGNodeStyleSetPositionAuto(YGNodeRef node, YGEdge edge) {
   updateStyle<&Style::position, &Style::setPosition>(
       node, scopedEnum(edge), StyleLength::ofAuto());
@@ -276,6 +290,15 @@ void YGNodeStyleSetMarginPercent(YGNodeRef node, YGEdge edge, float percent) {
       node, scopedEnum(edge), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetMarginCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::margin, &Style::setMargin>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMarginAuto(YGNodeRef node, YGEdge edge) {
   updateStyle<&Style::margin, &Style::setMargin>(
       node, scopedEnum(edge), StyleLength::ofAuto());
@@ -293,6 +316,15 @@ void YGNodeStyleSetPadding(YGNodeRef node, YGEdge edge, float points) {
 void YGNodeStyleSetPaddingPercent(YGNodeRef node, YGEdge edge, float percent) {
   updateStyle<&Style::padding, &Style::setPadding>(
       node, scopedEnum(edge), StyleLength::percent(percent));
+}
+
+void YGNodeStyleSetPaddingCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::padding, &Style::setPadding>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
 }
 
 YGValue YGNodeStyleGetPadding(YGNodeConstRef node, YGEdge edge) {
@@ -329,6 +361,15 @@ void YGNodeStyleSetGapPercent(YGNodeRef node, YGGutter gutter, float percent) {
       node, scopedEnum(gutter), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetGapCalc(
+    YGNodeRef node,
+    YGGutter gutter,
+    float points,
+    float percent) {
+  updateStyle<&Style::gap, &Style::setGap>(
+      node, scopedEnum(gutter), StyleLength::calc(points, percent));
+}
+
 YGValue YGNodeStyleGetGap(const YGNodeConstRef node, const YGGutter gutter) {
   return (YGValue)resolveRef(node)->style().gap(scopedEnum(gutter));
 }
@@ -360,6 +401,11 @@ void YGNodeStyleSetWidth(YGNodeRef node, float points) {
 void YGNodeStyleSetWidthPercent(YGNodeRef node, float percent) {
   updateStyle<&Style::dimension, &Style::setDimension>(
       node, Dimension::Width, StyleSizeLength::percent(percent));
+}
+
+void YGNodeStyleSetWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::dimension, &Style::setDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetWidthAuto(YGNodeRef node) {
@@ -396,6 +442,11 @@ void YGNodeStyleSetHeightPercent(YGNodeRef node, float percent) {
       node, Dimension::Height, StyleSizeLength::percent(percent));
 }
 
+void YGNodeStyleSetHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::dimension, &Style::setDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetHeightAuto(YGNodeRef node) {
   updateStyle<&Style::dimension, &Style::setDimension>(
       node, Dimension::Height, StyleSizeLength::ofAuto());
@@ -430,6 +481,11 @@ void YGNodeStyleSetMinWidthPercent(const YGNodeRef node, const float minWidth) {
       node, Dimension::Width, StyleSizeLength::percent(minWidth));
 }
 
+void YGNodeStyleSetMinWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::minDimension, &Style::setMinDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMinWidthMaxContent(const YGNodeRef node) {
   updateStyle<&Style::minDimension, &Style::setMinDimension>(
       node, Dimension::Width, StyleSizeLength::ofMaxContent());
@@ -461,6 +517,11 @@ void YGNodeStyleSetMinHeightPercent(
       node, Dimension::Height, StyleSizeLength::percent(minHeight));
 }
 
+void YGNodeStyleSetMinHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::minDimension, &Style::setMinDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMinHeightMaxContent(const YGNodeRef node) {
   updateStyle<&Style::minDimension, &Style::setMinDimension>(
       node, Dimension::Height, StyleSizeLength::ofMaxContent());
@@ -488,6 +549,11 @@ void YGNodeStyleSetMaxWidth(const YGNodeRef node, const float maxWidth) {
 void YGNodeStyleSetMaxWidthPercent(const YGNodeRef node, const float maxWidth) {
   updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
       node, Dimension::Width, StyleSizeLength::percent(maxWidth));
+}
+
+void YGNodeStyleSetMaxWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetMaxWidthMaxContent(const YGNodeRef node) {
@@ -519,6 +585,11 @@ void YGNodeStyleSetMaxHeightPercent(
     const float maxHeight) {
   updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
       node, Dimension::Height, StyleSizeLength::percent(maxHeight));
+}
+
+void YGNodeStyleSetMaxHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetMaxHeightMaxContent(const YGNodeRef node) {
