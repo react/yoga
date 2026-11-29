@@ -346,7 +346,8 @@ class YG_EXPORT Style {
     if (handle.isUndefined()) {
       return FloatOptional{};
     }
-    FloatOptional value = resolve(handle, referenceLength);
+    FloatOptional value =
+        resolve<CalcRule::IndefiniteAsZero>(handle, referenceLength);
     if (boxSizing() == BoxSizing::BorderBox || !value.isDefined()) {
       return value;
     }
@@ -375,7 +376,8 @@ class YG_EXPORT Style {
     if (handle.isUndefined()) {
       return FloatOptional{};
     }
-    FloatOptional value = resolve(handle, referenceLength);
+    FloatOptional value =
+        resolve<CalcRule::NonNegative>(handle, referenceLength);
     if (boxSizing() == BoxSizing::BorderBox || !value.isDefined()) {
       return value;
     }
@@ -393,15 +395,17 @@ class YG_EXPORT Style {
   // own axis.
   bool resolvesAgainstOwnerWidth() const {
     return anyIsPercent(margin_) || anyIsPercent(padding_) ||
-        dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
-        minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
-        maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();
+        dimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage() ||
+        minDimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage();
   }
 
   bool resolvesAgainstOwnerHeight() const {
-    return dimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
-        minDimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
-        maxDimensions_[yoga::to_underlying(Dimension::Height)].isPercent();
+    return dimensions_[yoga::to_underlying(Dimension::Height)]
+               .hasPercentage() ||
+        minDimensions_[yoga::to_underlying(Dimension::Height)]
+            .hasPercentage() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Height)].hasPercentage();
   }
 
   // Kept out of resolvesAgainstOwnerWidth(), which every cache lookup runs.
@@ -541,7 +545,8 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
-    return resolve(computeMargin(flexStartEdge(axis), direction), widthSize)
+    return resolve<CalcRule::IndefiniteAsZero>(
+               computeMargin(flexStartEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
 
@@ -549,7 +554,7 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
-    return resolve(
+    return resolve<CalcRule::IndefiniteAsZero>(
                computeMargin(inlineStartEdge(axis, direction), direction),
                widthSize)
         .unwrapOrDefault(0.0f);
@@ -559,7 +564,8 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
-    return resolve(computeMargin(flexEndEdge(axis), direction), widthSize)
+    return resolve<CalcRule::IndefiniteAsZero>(
+               computeMargin(flexEndEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
 
@@ -567,7 +573,7 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
-    return resolve(
+    return resolve<CalcRule::IndefiniteAsZero>(
                computeMargin(inlineEndEdge(axis, direction), direction),
                widthSize)
         .unwrapOrDefault(0.0f);
@@ -606,7 +612,8 @@ class YG_EXPORT Style {
       Direction direction,
       float widthSize) const {
     return maxOrDefined(
-        resolve(computePadding(flexStartEdge(axis), direction), widthSize)
+        resolve<CalcRule::IndefiniteAsZero>(
+            computePadding(flexStartEdge(axis), direction), widthSize)
             .unwrap(),
         0.0f);
   }
@@ -616,7 +623,7 @@ class YG_EXPORT Style {
       Direction direction,
       float widthSize) const {
     return maxOrDefined(
-        resolve(
+        resolve<CalcRule::IndefiniteAsZero>(
             computePadding(inlineStartEdge(axis, direction), direction),
             widthSize)
             .unwrap(),
@@ -628,7 +635,8 @@ class YG_EXPORT Style {
       Direction direction,
       float widthSize) const {
     return maxOrDefined(
-        resolve(computePadding(flexEndEdge(axis), direction), widthSize)
+        resolve<CalcRule::IndefiniteAsZero>(
+            computePadding(flexEndEdge(axis), direction), widthSize)
             .unwrap(),
         0.0f);
   }
@@ -638,7 +646,7 @@ class YG_EXPORT Style {
       Direction direction,
       float widthSize) const {
     return maxOrDefined(
-        resolve(
+        resolve<CalcRule::IndefiniteAsZero>(
             computePadding(inlineEndEdge(axis, direction), direction),
             widthSize)
             .unwrap(),
@@ -769,7 +777,7 @@ class YG_EXPORT Style {
       const std::array<StyleValueHandle, N>& handles) {
     return std::any_of(
         handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
-          return handle.isPercent();
+          return handle.hasPercentage();
         });
   }
 
@@ -968,6 +976,8 @@ class YG_EXPORT Style {
     }
   }
 
+  using CalcRule = StyleValuePool::CalcRule;
+
   /**
    * Internal resolution of a StyleValueHandle.
    *
@@ -977,11 +987,12 @@ class YG_EXPORT Style {
    * StyleLength/StyleSizeLength object on the stack during hot-path overhead
    * calculations.
    */
+  template <CalcRule calcRule = CalcRule::None>
   FloatOptional resolve(StyleValueHandle handle, float referenceLength) const {
     if (!handle.isResolvableLength()) {
       return FloatOptional{};
     }
-    return pool_.resolveLength(handle, referenceLength);
+    return pool_.resolveLength<calcRule>(handle, referenceLength);
   }
 
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
