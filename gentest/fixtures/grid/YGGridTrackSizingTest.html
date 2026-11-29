@@ -71,3 +71,79 @@
   style="display: grid; grid-template-columns: minmax(auto, 10px); grid-template-rows: 20px">
   <div style="padding: 0 20px"></div>
 </div>
+
+<div
+  id="grid_max_content_column"
+  style="display: grid; width: 300px; grid-template-columns: max-content 1fr">
+  <div><div style="width: 80px; height: 20px"></div></div>
+  <div></div>
+</div>
+
+<div
+  id="grid_max_content_columns_of_scroll_containers"
+  style="display: grid; width: 100px; grid-template-columns: max-content max-content">
+  <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+  <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+</div>
+
+<div
+  id="grid_minmax_max_content_columns"
+  style="display: grid; width: 150px; grid-template-columns: minmax(50px, max-content) minmax(max-content, 200px)">
+  <div><div style="width: 80px; height: 20px"></div></div>
+  <div style="overflow: hidden"><div style="width: 40px; height: 20px"></div></div>
+</div>
+
+<div
+  id="grid_max_content_columns_spanning_item"
+  style="display: grid; width: 300px; grid-template-columns: max-content max-content max-content">
+  <div style="overflow: hidden"><div style="width: 70px; height: 20px"></div></div>
+  <div style="overflow: hidden; grid-column: 1 / span 2"><div style="width: 100px; height: 20px"></div></div>
+  <div style="overflow: hidden; grid-column: 2 / span 2"><div style="width: 100px; height: 20px"></div></div>
+</div>
+
+<div
+  id="grid_fit_content_columns"
+  style="display: grid; width: 600px; grid-template-columns: fit-content(100px) fit-content(100px) fit-content(100px) fit-content(100px)">
+  <div style="overflow: hidden"><div style="width: 300px; height: 20px"></div></div>
+  <div style="overflow: hidden"><div style="width: 60px; height: 20px"></div></div>
+  <div><div style="width: 300px; height: 20px"></div></div>
+</div>
+
+<div
+  id="grid_fit_content_columns_spanning_item"
+  style="display: grid; width: 300px; justify-content: end; grid-template-columns: fit-content(50px) fit-content(80px) fit-content(40px)">
+  <div style="overflow: hidden; grid-column: 1 / span 2"><div style="width: 300px; height: 20px"></div></div>
+</div>
+
+<div
+  id="grid_max_content_and_fit_content_rows"
+  style="display: grid; width: 100px; height: 300px; grid-template-rows: max-content fit-content(30px) fit-content(30px)">
+  <div style="overflow: hidden"><div style="width: 50px; height: 40px"></div></div>
+  <div style="overflow: hidden"><div style="width: 50px; height: 90px"></div></div>
+  <div style="overflow: hidden"><div style="width: 50px; height: 10px"></div></div>
+</div>
+
+<div id="grid_fit_content_column_spanning_item_beyond_limit" style="width: 300px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: fit-content(10px) auto; grid-template-rows: 20px 20px">
+    <div style="overflow: hidden; grid-column: span 2"><div style="width: 100px"></div></div>
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div id="grid_fit_content_columns_spanning_item_one_beyond_limit" style="width: 300px; align-items: flex-start">
+  <div
+    style="display: grid; grid-template-columns: fit-content(40px) fit-content(10px) auto; grid-template-rows: 20px 20px">
+    <div style="overflow: hidden; grid-column: span 3"><div style="width: 100px"></div></div>
+    <div></div>
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_row_of_scroll_container_auto_height"
+  style="display: grid; width: 100px; grid-template-rows: fit-content(10px) auto">
+  <div style="overflow: hidden"><div style="height: 100px"></div></div>
+  <div style="height: 20px"></div>
+</div>

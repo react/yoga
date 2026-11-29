@@ -20,7 +20,9 @@ export type GridTrackValue =
   | {type: 'auto'}
   | {type: 'points'; value: number}
   | {type: 'percent'; value: number}
-  | {type: 'fr'; value: number};
+  | {type: 'fr'; value: number}
+  | {type: 'max-content'}
+  | {type: 'fit-content'; value: number};
 
 export type GridTrack =
   GridTrackValue | {type: 'minmax'; min: GridTrackValue; max: GridTrackValue};

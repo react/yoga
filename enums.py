@@ -71,7 +71,16 @@ ENUMS = {
         "FixFlexBasisFitContent",
     ],
     "Gutter": ["Column", "Row", "All"],
-    "GridTrackType": ["Auto", "Points", "Percent", "Fr", "Minmax"],
+    "GridTrackType": [
+        "Auto",
+        "Points",
+        "Percent",
+        "Fr",
+        "Minmax",
+        "MaxContent",
+        # Takes the limit, in points
+        "FitContent",
+    ],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [

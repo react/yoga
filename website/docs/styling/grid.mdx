@@ -22,6 +22,22 @@ YGNodeStyleSetGridTemplateColumnMinMax(
     node, 2, YGGridTrackTypePoints, 50, YGGridTrackTypeAuto, 0);
 ```
 
+## Track sizes
+
+Besides lengths, percentages, `fr`, `auto` and `minmax()`, a track can be:
+
+- **`YGGridTrackTypeMaxContent`**: as large as the largest max-content size of
+  its items. It can also be either argument of `minmax()`.
+- **`YGGridTrackTypeFitContent`**: `fit-content(<length>)`. The value is the
+  limit in points. The track is as large as its items' max-content size, but no
+  larger than the limit unless an item's minimum size is.
+
+```cpp
+// grid-template-columns: max-content fit-content(200px)
+YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMaxContent, 0);
+YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFitContent, 200);
+```
+
 ## Repeating tracks
 
 `repeat(<integer>, ...)` has no API of its own: write the tracks out as many
@@ -68,6 +84,10 @@ browsers in them:
 - **Absolutely positioned children** are positioned against the grid container,
   not against the grid area their lines name.
 - There are no named lines and no subgrid.
+- There are no `min-content` tracks, and the limit of `fit-content()` cannot be
+  a percentage.
+- When items that span several tracks overlap on `fit-content()` tracks, a
+  track can be a few pixels smaller than in a browser.
 - An auto-repeat is limited to 10,000 repetitions.
 - Yoga does not require the repeated tracks of an auto-repeat to have a
   definite size, as CSS does. One that has none (`auto`, `1fr`) counts as 1px

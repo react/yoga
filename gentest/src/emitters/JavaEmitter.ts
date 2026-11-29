@@ -7,7 +7,7 @@
  * @format
  */
 
-import Emitter from './Emitter.ts';
+import Emitter, {UnsupportedStyleError} from './Emitter.ts';
 import type {ValueWithUnit, GridTrack, GridTrackValue} from '../types.ts';
 
 function toValueJava(value: string | number): string {
@@ -77,6 +77,8 @@ function formatGridTrackValueJava(track: GridTrackValue): string {
       return `YogaGridTrackValue.percent(${toValueJava(track.value)}f)`;
     case 'fr':
       return `YogaGridTrackValue.fr(${toValueJava(track.value)}f)`;
+    default:
+      throw new UnsupportedStyleError(`a ${track.type} grid track`);
   }
 }
 

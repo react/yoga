@@ -70,6 +70,10 @@ function gridTrackValueArgs(track: GridTrackValue): string {
       return `YGGridTrackTypePercent, ${toValueCpp(track.value)}`;
     case 'fr':
       return `YGGridTrackTypeFr, ${toValueCpp(track.value)}`;
+    case 'max-content':
+      return 'YGGridTrackTypeMaxContent, 0';
+    case 'fit-content':
+      return `YGGridTrackTypeFitContent, ${toValueCpp(track.value)}`;
   }
 }
 

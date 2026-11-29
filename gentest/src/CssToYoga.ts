@@ -1120,6 +1120,17 @@ function parseGridTrackValue(value: string): GridTrackValue {
   if (value === 'auto') {
     return {type: 'auto'};
   }
+  if (value === 'max-content') {
+    return {type: 'max-content'};
+  }
+  const fitContent = value.match(/^fit-content\((.*)\)$/);
+  if (fitContent) {
+    // The limit is a length, checked as a track of that length is
+    const limit = parseGridTrackValue(fitContent[1].trim());
+    if (limit.type === 'points') {
+      return {type: 'fit-content', value: limit.value};
+    }
+  }
   // A whole CSS number and its unit: parseFloat alone would accept "20empx"
   const match = value.match(
     /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)(px|%|fr)?$/,
@@ -1139,7 +1150,7 @@ function parseGridTrackValue(value: string): GridTrackValue {
     }
   }
   throw new Error(
-    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
+    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
   );
 }
 
