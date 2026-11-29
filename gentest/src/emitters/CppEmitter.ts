@@ -23,6 +23,8 @@ function toFunctionNameCpp(value: ValueWithUnit): string {
   switch (value.type) {
     case 'percent':
       return 'Percent';
+    case 'calc':
+      return 'Calc';
     case 'auto':
       return 'Auto';
     case 'max-content':
@@ -42,6 +44,8 @@ function valueWithUnitToString(value: ValueWithUnit): string {
       return toValueCpp(value.value);
     case 'percent':
       return toValueCpp(value.value);
+    case 'calc':
+      return toValueCpp(value.points) + ', ' + toValueCpp(value.percent);
     case 'auto':
       return 'YGAuto';
     case 'max-content':
