@@ -18,14 +18,14 @@ namespace facebook::yoga {
 // ASan field padding can change object sizes
 #if defined(__LP64__) && !YOGA_NODE_SIZE_TEST_ASAN
 static_assert(
-    sizeof(CachedMeasurement) == 32,
+    sizeof(CachedMeasurement) == 28,
     "CachedMeasurement changed size. Was this intended?");
 static_assert(
-    sizeof(LayoutResults) == 432,
+    sizeof(LayoutResults) == 396,
     "LayoutResults changed size. Was this intended?");
 // The debug libstdc++ vector has a different layout
 #if !defined(_GLIBCXX_DEBUG)
-static_assert(sizeof(Node) == 720, "Node changed size. Was this intended?");
+static_assert(sizeof(Node) == 688, "Node changed size. Was this intended?");
 #endif
 #endif
 

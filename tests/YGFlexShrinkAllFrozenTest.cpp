@@ -257,3 +257,32 @@ TEST(YGFlexShrinkAllFrozen, issue_1651_measured_items_freeze_at_lower_bound) {
     YGConfigFree(config);
   }
 }
+
+// A line with no growing items has no grow factors before or after the first
+// pass. The second pass must keep the free space the first pass left it.
+TEST(YGFlexShrinkAllFrozen, shrinking_line_keeps_first_pass_free_space) {
+  YGConfigRef config = newConfig(true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100.0f);
+  YGNodeStyleSetHeight(root, 100.0f);
+
+  YGNodeRef floored = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(floored, 100.0f);
+  YGNodeStyleSetMinHeight(floored, 90.0f);
+  YGNodeStyleSetFlexShrink(floored, 1.0f);
+  YGNodeInsertChild(root, floored, 0);
+
+  YGNodeRef shrinking = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(shrinking, 100.0f);
+  YGNodeStyleSetMinHeight(shrinking, 0.0f);
+  YGNodeStyleSetFlexShrink(shrinking, 1.0f);
+  YGNodeInsertChild(root, shrinking, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_FLOAT_EQ(90.0f, YGNodeLayoutGetHeight(floored));
+  EXPECT_FLOAT_EQ(10.0f, YGNodeLayoutGetHeight(shrinking));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
