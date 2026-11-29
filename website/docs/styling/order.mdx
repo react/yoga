@@ -1,0 +1,38 @@
+---
+sidebar_position: 12.5
+---
+
+import Playground from '@site/src/components/Playground';
+
+# Order
+
+Order changes where a node is laid out among its siblings without moving it in
+the tree. A container lays out its children by ascending order, and children
+with the same order in the order they have in the tree. The default is 0, so a
+negative order moves a node before its siblings and a positive order after
+them.
+
+Order is an integer. It follows the main axis, so a reversed
+[flex direction](/docs/styling/flex-direction) or
+[flex wrap](/docs/styling/flex-wrap) reverses it as it reverses tree order. It
+does not apply to [absolutely positioned](/docs/styling/position) nodes, and a
+node with [display contents](/docs/styling/display) has no order of its own: its
+children are ordered among the children of its container.
+
+Only positions change. Yoga does not draw, so the order in which a framework
+draws nodes, and the order accessibility and focus follow, stay the order of
+the tree unless the framework applies order itself. On the web, drawing follows
+order too.
+
+<Playground code={`<Layout config={{useWebDefaults: false}}>
+  <Node
+    style={{
+      width: 200,
+      height: 250,
+      padding: 10,
+    }}>
+    <Node style={{margin: 5, height: 25}} />
+    <Node style={{margin: 5, height: 50}} />
+    <Node style={{margin: 5, height: 100, order: -1}} />
+  </Node>
+</Layout>`} />

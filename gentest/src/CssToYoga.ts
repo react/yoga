@@ -172,6 +172,10 @@ export function applyStyles(
         }
         break;
 
+      case 'order':
+        emitter.setOrder(nodeName, value);
+        break;
+
       case 'flex-basis': {
         const parsed = parseCssLength(value);
         if (parsed != null) emitter.setFlexBasis(nodeName, parsed);

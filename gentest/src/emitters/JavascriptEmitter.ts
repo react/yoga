@@ -271,6 +271,10 @@ export class JavascriptEmitter extends Emitter {
     this.push(node + '.setFlexShrink(' + value + ');');
   }
 
+  setOrder(node: string, value: string): void {
+    this.push(node + '.setOrder(' + value + ');');
+  }
+
   setFlexBasis(node: string, value: ValueWithUnit): void {
     this.push(node + '.setFlexBasis(' + toValueJavascript(value) + ');');
   }

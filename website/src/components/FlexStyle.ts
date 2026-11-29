@@ -86,6 +86,7 @@ export type FlexStyle = {
   maxWidth?: number | `${number}%`;
   minHeight?: number | `${number}%`;
   minWidth?: number | `${number}%`;
+  order?: number;
   overflow?: 'visible' | 'hidden' | 'scroll';
   padding?: number | `${number}%`;
   paddingBottom?: number | `${number}%`;
@@ -238,6 +239,9 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
           break;
         case 'minWidth':
           node.setMinWidth(style.minWidth);
+          break;
+        case 'order':
+          node.setOrder(style.order ?? 0);
           break;
         case 'overflow':
           node.setOverflow(overflow(style.overflow));

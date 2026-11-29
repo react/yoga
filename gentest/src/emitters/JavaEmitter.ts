@@ -316,6 +316,10 @@ export class JavaEmitter extends Emitter {
     this.push(node + '.setFlexShrink(' + value + 'f);');
   }
 
+  setOrder(node: string, value: string): void {
+    this.push(node + '.setOrder(' + value + ');');
+  }
+
   setFlexBasis(node: string, value: ValueWithUnit): void {
     const suffix = toMethodName(value);
     const v = valueWithUnitToString(value);

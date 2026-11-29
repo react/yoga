@@ -787,6 +787,15 @@ class YogaNodeStylePropertiesTest {
   }
 
   @Test
+  fun testOrderAssignment() {
+    val node = createNode()
+    assertEquals(0, node.order)
+
+    node.order = -2
+    assertEquals(-2, node.order)
+  }
+
+  @Test
   fun testAspectRatioDefault() {
     val node = createNode()
 

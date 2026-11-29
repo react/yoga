@@ -110,6 +110,7 @@ export default abstract class Emitter {
   abstract setBoxSizing(node: string, value: string): void;
   abstract setFlexGrow(node: string, value: string): void;
   abstract setFlexShrink(node: string, value: string): void;
+  abstract setOrder(node: string, value: string): void;
   abstract setFlexBasis(node: string, value: ValueWithUnit): void;
   abstract setWidth(node: string, value: ValueWithUnit): void;
   abstract setHeight(node: string, value: ValueWithUnit): void;
