@@ -74,10 +74,10 @@ A future revision of JavaScript bindings for Yoga may move to garbage collection
 
 ## Layout Conformance and Yoga Errata
 
-Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. By default, Yoga will prefer standards compliance.
+Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. A new config has two errata set, `MinSizeUndefinedInsteadOfAuto` and `FlexFirstPassUsesRunningTotals`, and otherwise prefers standards compliance.
 
 Errata may be configured granularity, as a set of bit flags, with several common presets available:
-1. `None` (default): Prefer standards compliance. Breaking layout fixes are enabled when updating Yoga.
+1. `None`: Prefer standards compliance. Breaking layout fixes are enabled when updating Yoga.
 2. `Classic`: Operate as close as possible to Yoga 1.x.
 3. `All`: Enable the errata in `Classic`, alongside `StretchFlexBasis`, mapping to `UseLegacyStretchBehaviour` in Yoga 1.x, which was not enabled by default.
 
