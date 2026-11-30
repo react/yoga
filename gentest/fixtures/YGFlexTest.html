@@ -51,3 +51,61 @@
   <div style="flex-grow:0.2; flex-shrink:0;"></div>
   <div style="flex-grow:0.4; flex-shrink:0;"></div>
 </div>
+
+<div id="flex_basis_length_in_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 100px; flex-direction: row; overflow: scroll;">
+  <div style="flex-direction: row; gap: 16px;">
+    <div style="flex-basis: 300px; min-width: 0;">
+      <div style="width: 500px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 300px;">
+      <div style="width: 100px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 300px; width: 200px;"></div>
+    <div style="flex-basis: 10px; padding: 0 20px;"></div>
+    <div style="flex-basis: 300px; max-width: 200px;"></div>
+  </div>
+</div>
+
+<div id="flex_basis_length_of_flexible_item_in_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 100px; flex-direction: row; overflow: scroll;">
+  <div style="align-items: flex-start;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 300px; flex-shrink: 1;">
+        <div style="width: 100px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 0px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 100px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 300px; flex-grow: 1;">
+        <div style="width: 100px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 20px; flex-grow: 1;">
+        <div style="width: 100px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 50%;">
+        <div style="width: 120px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_in_content_sized_column" data-experiments="WebFlexBasis"
+  style="width: 100px; height: 300px; overflow: scroll;">
+  <div>
+    <div style="flex-basis: 50px; min-height: 0;">
+      <div style="height: 120px;"></div>
+    </div>
+    <div style="flex-basis: 50px;">
+      <div style="height: 20px;"></div>
+    </div>
+  </div>
+</div>
