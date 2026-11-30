@@ -92,6 +92,7 @@ TEST(YogaTest, cloned_parent_keeps_shared_child_owner) {
 
   YGNodeFree(clone);
   YGNodeFreeRecursive(parent);
+  YGNodeFree(child);
 }
 
 TEST(YogaTest, reset_node_has_no_owner) {
