@@ -1,0 +1,28 @@
+<!-- Automatic minimum sizes of flex items (css-flexbox-1 §4.5). Chrome always
+     applies them; Yoga does once YGErrataMinSizeUndefinedInsteadOfAuto is off,
+     which data-errata="None" does. -->
+
+<!-- A scroll container's automatic minimum size is zero. -->
+<div id="auto_min_size_overflow_hidden_item_shrinks_past_content" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; overflow: hidden;">
+    <div style="width: 120px; height: 10px;"></div>
+  </div>
+  <div style="width: 40px; height: 10px;"></div>
+</div>
+
+<!-- An explicit minimum replaces the automatic one. -->
+<div id="auto_min_size_min_height_zero_item_shrinks_past_content" data-errata="None"
+     style="width: 50px; height: 100px;">
+  <div style="flex-shrink: 1; min-height: 0;">
+    <div style="height: 120px;"></div>
+  </div>
+  <div style="height: 40px;"></div>
+</div>
+
+<!-- An item is never smaller than its padding and border. -->
+<div id="auto_min_size_item_keeps_padding_and_border" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-shrink: 1; flex-basis: 80px; height: 10px; padding: 0 20px; border-width: 0 5px;"></div>
+  <div style="width: 90px; height: 10px;"></div>
+</div>

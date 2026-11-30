@@ -26,6 +26,7 @@ export interface LayoutNode {
   height: number;
   styleAttr: string;
   experiments: string[];
+  errata: string | null;
   disabled: boolean;
   innerText: string;
   children: LayoutNode[];
@@ -37,5 +38,6 @@ export interface TestCase {
   rtlLayout: LayoutNode;
   styleAttr: string;
   experiments: string[];
+  errata: string | null;
   disabled: boolean;
 }

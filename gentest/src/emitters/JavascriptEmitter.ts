@@ -134,6 +134,7 @@ export class JavascriptEmitter extends Emitter {
   emitTestPrologue(
     name: string,
     experiments: string[],
+    errata: string | null,
     disabled: boolean,
   ): void {
     const testFn = disabled ? 'test.skip' : 'test';
@@ -148,6 +149,10 @@ export class JavascriptEmitter extends Emitter {
           `config.setExperimentalFeatureEnabled(ExperimentalFeature.${experiment}, true);`,
         );
       }
+      this.push('');
+    }
+    if (errata != null) {
+      this.push(`config.setErrata(Errata.${errata});`);
       this.push('');
     }
   }

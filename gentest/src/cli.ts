@@ -115,6 +115,7 @@ async function processFixture(fixturePath: string): Promise<void> {
     ltrLayout: ltrNode,
     rtlLayout: rtlTree[i],
     experiments: ltrNode.experiments,
+    errata: ltrNode.errata,
     disabled: ltrNode.disabled,
   }));
 
