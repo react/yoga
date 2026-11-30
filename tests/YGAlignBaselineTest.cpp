@@ -835,3 +835,61 @@ TEST(
 
   YGConfigFree(config);
 }
+
+// Only flex items are assigned to a flex line, so a child that stops being one
+// keeps the line index of an earlier layout. Lays out a wrapping container
+// whose second child is on the second line, then leaves its third child as the
+// only flex item, after the second, and returns the `top` of a sibling aligned
+// to the container's baseline.
+static float topOfSiblingAfterSecondChildLeavesFlow(
+    void (*removeFromFlow)(YGNodeRef)) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = createYGNode(config, YGFlexDirectionRow, 100, 100, true);
+
+  YGNodeRef container =
+      createYGNode(config, YGFlexDirectionRow, 50, 100, false);
+  YGNodeStyleSetFlexWrap(container, YGWrapWrap);
+  YGNodeStyleSetAlignContent(container, YGAlignFlexStart);
+  YGNodeInsertChild(root, container, 0);
+
+  YGNodeRef first = createYGNode(config, YGFlexDirectionColumn, 50, 10, false);
+  YGNodeInsertChild(container, first, 0);
+  YGNodeRef second = createYGNode(config, YGFlexDirectionColumn, 50, 10, false);
+  YGNodeInsertChild(container, second, 1);
+  YGNodeRef third = createYGNode(config, YGFlexDirectionColumn, 50, 40, false);
+  YGNodeInsertChild(container, third, 2);
+
+  YGNodeRef sibling =
+      createYGNode(config, YGFlexDirectionColumn, 50, 10, false);
+  YGNodeInsertChild(root, sibling, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeRemoveChild(container, first);
+  YGNodeFree(first);
+  removeFromFlow(second);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  const float top = YGNodeLayoutGetTop(sibling);
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+  return top;
+}
+
+// The container's baseline is the bottom of its third child, 40, and the
+// sibling is 10 high.
+TEST(YogaTest, align_baseline_ignores_stale_line_index_of_display_none) {
+  ASSERT_FLOAT_EQ(
+      30, topOfSiblingAfterSecondChildLeavesFlow([](YGNodeRef node) {
+        YGNodeStyleSetDisplay(node, YGDisplayNone);
+      }));
+}
+
+TEST(YogaTest, align_baseline_ignores_stale_line_index_of_absolute) {
+  ASSERT_FLOAT_EQ(
+      30, topOfSiblingAfterSecondChildLeavesFlow([](YGNodeRef node) {
+        YGNodeStyleSetPositionType(node, YGPositionTypeAbsolute);
+      }));
+}
