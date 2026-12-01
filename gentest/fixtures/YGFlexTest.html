@@ -98,6 +98,22 @@
   </div>
 </div>
 
+<div id="flex_basis_in_column_measured_then_stretched" data-experiments="WebFlexBasis"
+  style="width: 300px; flex-direction: row;">
+  <div style="width: 100px;">
+    <div style="flex-basis: 50px; flex-grow: 1; min-height: 0;">
+      <div style="height: 100px;"></div>
+    </div>
+    <div style="flex-basis: 50px; flex-grow: 1;"></div>
+  </div>
+  <div style="width: 100px;">
+    <div style="flex-basis: 50%; min-height: 0;">
+      <div style="height: 20px;"></div>
+    </div>
+  </div>
+  <div style="width: 50px; height: 200px;"></div>
+</div>
+
 <div id="flex_basis_length_in_content_sized_column" data-experiments="WebFlexBasis"
   style="width: 100px; height: 300px; overflow: scroll;">
   <div>
