@@ -33,7 +33,11 @@ export function intrinsicSizeMeasureFunc(
       measuredWidth = width;
       break;
     case MeasureMode.AtMost:
-      measuredWidth = Math.min(width, textLength * widthPerChar);
+      // A width of at most zero asks for the min-content width
+      measuredWidth =
+        width <= 0
+          ? longestWordWidth()
+          : Math.min(width, textLength * widthPerChar);
       break;
     default:
       measuredWidth = textLength * widthPerChar;
