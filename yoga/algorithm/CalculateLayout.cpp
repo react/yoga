@@ -1181,7 +1181,7 @@ static MinContentSize computeChildMinContentContribution(
           contribution.size,
           YGUndefined,
           ownerWidth),
-      contribution.resolvesAgainstOwnerWidth};
+      contribution.resolvesAgainstOwnerWidth || style.hasPercentPadding()};
 }
 
 // Returns the min-content size of `node` along `requestedAxis`, used by CSS

@@ -712,6 +712,40 @@ TEST(YogaAutoMinSize, stated_size_with_percentage_padding_follows_owner_width) {
   YGConfigFree(config);
 }
 
+// The empty child's min-content width is its 10% padding, which depends on the
+// root's width. When the root shrinks from 200 to 100, the item must shrink
+// from 20 to 10 and not keep the 20 saved by the first layout.
+TEST(YogaAutoMinSize, empty_child_percentage_padding_follows_owner_width) {
+  YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 200);
+  YGNodeStyleSetHeight(root, 50);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeInsertChild(root, item, 0);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetPaddingPercent(child, YGEdgeLeft, 10);
+  YGNodeInsertChild(item, child, 0);
+
+  YGNodeRef spacer = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(spacer, 190);
+  YGNodeStyleSetFlexShrink(spacer, 0);
+  YGNodeInsertChild(root, spacer, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(20.0f, YGNodeLayoutGetWidth(item));
+
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(10.0f, YGNodeLayoutGetWidth(item));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
 // Min-content is memoized for a single layout only: the next layout probes
 // again, so a leaf whose min-content changed gets its new floor.
 TEST(YogaAutoMinSize, min_content_reprobed_on_next_layout) {
