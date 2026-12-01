@@ -1133,7 +1133,7 @@ float TrackSizing::minimumContribution(
   auto minSize = item.node->style().minDimension(dimension);
 
   // An item with a definite size contributes its content size
-  if (!preferredSize.isAuto() && !preferredSize.isPercent()) {
+  if (!preferredSize.isAuto() && !preferredSize.hasPercentage()) {
     return minContentContribution(item, dimension, itemConstraints);
   }
 
@@ -1321,7 +1321,7 @@ bool TrackSizing::isAutoSizingFunction(
     const StyleSizeLength& sizingFunction,
     float referenceLength) {
   return sizingFunction.isAuto() ||
-      (sizingFunction.isPercent() && !yoga::isDefined(referenceLength));
+      (sizingFunction.hasPercentage() && !yoga::isDefined(referenceLength));
 }
 
 bool TrackSizing::isFlexibleSizingFunction(
@@ -1331,7 +1331,7 @@ bool TrackSizing::isFlexibleSizingFunction(
 
 bool TrackSizing::isPercentageSizingFunction(
     const StyleSizeLength& sizingFunction) {
-  return sizingFunction.isPercent();
+  return sizingFunction.hasPercentage();
 }
 
 float TrackSizing::getTotalBaseSize(Dimension dimension) {
@@ -1755,7 +1755,7 @@ bool TrackSizing::contributionsChanged(
 
 bool TrackSizing::itemSizeDependsOnIntrinsicTracks(const GridItem& item) const {
   auto heightStyle = item.node->style().dimension(Dimension::Height);
-  if (heightStyle.isPercent()) {
+  if (heightStyle.hasPercentage()) {
     for (size_t i = item.rowStart; i < item.rowEnd && i < rowTracks.size();
          i++) {
       if (isIntrinsicSizingFunction(

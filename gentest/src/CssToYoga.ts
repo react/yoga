@@ -1161,7 +1161,7 @@ export function parseGridTrackList(value: string): GridTrackList {
       continue;
     }
 
-    const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
+    const minmax = part.match(/^minmax\(([^,]+),(.+)\)$/);
     list.tracks.push(
       minmax
         ? {
@@ -1220,6 +1220,12 @@ function rejectUnparsedTrackText(list: string, skipped: string): void {
 }
 
 function parseGridTrackValue(value: string): GridTrackValue {
+  if (value.startsWith('calc(')) {
+    const calc = parseCalc(value);
+    if (calc.type === 'calc') {
+      return calc;
+    }
+  }
   if (value === 'auto') {
     return {type: 'auto'};
   }
@@ -1253,7 +1259,7 @@ function parseGridTrackValue(value: string): GridTrackValue {
     }
   }
   throw new Error(
-    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
+    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, calc(), max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
   );
 }
 

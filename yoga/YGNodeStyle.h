@@ -234,6 +234,32 @@ YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMax(
     float maxValue);
 
 /**
+ * A track of `calc(<points>px + <percent>%)`, the sum that
+ * YGNodeStyleSetWidthCalc takes. A term that is NaN or infinite leaves the
+ * track's size undefined.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+
+/**
+ * A `minmax()` track with a calc on either side. A side of YGGridTrackTypeCalc
+ * is `calc(<value>px + <percent>%)`, and a side of any other type ignores its
+ * percentage.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
+/**
  * Marks `trackCount` tracks of grid-template-columns, from `startIndex`, as
  * the track list of a `repeat(auto-fill, ...)` or `repeat(auto-fit, ...)`. Set
  * them once: layout repeats them as often as the container has room for.
@@ -263,6 +289,21 @@ YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+YG_EXPORT void YGNodeStyleSetGridTemplateRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
 /**
  * Like YGNodeStyleSetGridTemplateColumnsAutoRepeat, for grid-template-rows.
  */
@@ -286,6 +327,21 @@ YG_EXPORT void YGNodeStyleSetGridAutoColumnMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+YG_EXPORT void YGNodeStyleSetGridAutoColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridAutoColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
 YG_EXPORT void YGNodeStyleSetGridAutoRowsCount(YGNodeRef node, size_t count);
 YG_EXPORT void YGNodeStyleSetGridAutoRow(
     YGNodeRef node,
@@ -299,6 +355,21 @@ YG_EXPORT void YGNodeStyleSetGridAutoRowMinMax(
     float minValue,
     YGGridTrackType maxType,
     float maxValue);
+
+YG_EXPORT void YGNodeStyleSetGridAutoRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridAutoRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
 
 /**
  * grid-template-areas, as the size of the template and the number of named
