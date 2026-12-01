@@ -7,6 +7,7 @@
 
 #include <yoga/algorithm/grid/AutoPlacement.h>
 
+#include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/algorithm/grid/LinePlacement.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/enums/GridAutoFlow.h>
@@ -58,6 +59,8 @@ AutoPlacement AutoPlacement::performAutoPlacement(
     size_t explicitRowCount) {
   std::vector<AutoPlacementItem> items;
   items.reserve(node->getChildCount());
+  // Items are placed in order-modified document order (css-grid-1 §8.5)
+  const OrderedChildren children{node};
 
   int32_t minColumnStart = 0;
   int32_t minRowStart = 0;
@@ -151,7 +154,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
 
   // Step 1: Position anything that is not auto-positioned. An item has a
   // definite position in an axis when its start or end is a line number.
-  for (Node* child : node->getLayoutChildren()) {
+  for (Node* child : children) {
     if (!isPlaceable(child)) {
       continue;
     }
@@ -184,7 +187,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   // Extend the grid to every definite column before step 2, because an item
   // locked to a row starts its search at the first implicit column
   size_t rowLockedItemCount = 0;
-  for (Node* child : node->getLayoutChildren()) {
+  for (Node* child : children) {
     if (!isPlaceable(child)) {
       continue;
     }
@@ -208,7 +211,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   // row: in sparse packing a later item in the same row goes past it.
   std::vector<std::pair<int32_t, int32_t>> nextColumnByRow;
   nextColumnByRow.reserve(rowLockedItemCount);
-  for (Node* child : node->getLayoutChildren()) {
+  for (Node* child : children) {
     if (!isPlaceable(child)) {
       continue;
     }
@@ -266,7 +269,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   // Step 3: Make the implicit grid at least as wide as the widest span of an
   // item without a definite column
   auto largestColumnSpan = 1;
-  for (Node* child : node->getLayoutChildren()) {
+  for (Node* child : children) {
     const auto& gridItemColumnStart = columnStartOf(child);
     const auto& gridItemColumnEnd = columnEndOf(child);
     if (isPlaceable(child) && !isDefiniteLine(gridItemColumnStart) &&
@@ -287,7 +290,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
 
   // Step 4: Position the remaining grid items using the auto-placement cursor.
   std::array<int32_t, 2> autoPlacementCursor = {minColumnStart, minRowStart};
-  for (Node* child : node->getLayoutChildren()) {
+  for (Node* child : children) {
     if (!isPlaceable(child)) {
       continue;
     }
