@@ -110,6 +110,7 @@ export enum GridTrackType {
   Minmax = 4,
   MaxContent = 5,
   FitContent = 6,
+  Calc = 7,
 }
 
 export enum Gutter {
@@ -251,6 +252,7 @@ const constants = {
   GRID_TRACK_TYPE_MINMAX: GridTrackType.Minmax,
   GRID_TRACK_TYPE_MAX_CONTENT: GridTrackType.MaxContent,
   GRID_TRACK_TYPE_FIT_CONTENT: GridTrackType.FitContent,
+  GRID_TRACK_TYPE_CALC: GridTrackType.Calc,
   GUTTER_COLUMN: Gutter.Column,
   GUTTER_ROW: Gutter.Row,
   GUTTER_ALL: Gutter.All,

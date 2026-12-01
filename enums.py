@@ -86,6 +86,8 @@ ENUMS = {
         "MaxContent",
         # Takes the limit, in points
         "FitContent",
+        # Takes points and a percentage, through the Calc setters
+        "Calc",
     ],
     "GridAutoFlow": ["Row", "RowDense", "Column", "ColumnDense"],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],

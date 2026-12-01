@@ -215,6 +215,8 @@ const char* YGGridTrackTypeToString(const YGGridTrackType value) {
       return "max-content";
     case YGGridTrackTypeFitContent:
       return "fit-content";
+    case YGGridTrackTypeCalc:
+      return "calc";
   }
   return "unknown";
 }

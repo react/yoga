@@ -38,6 +38,18 @@ YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMaxContent, 0);
 YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFitContent, 200);
 ```
 
+A track, or either argument of `minmax()`, can also be a
+[calc length](/docs/styling/calc), the sum of points and a percentage of the
+container's size. Like a percentage, it is treated as `auto` while the
+container's size in that axis is not known:
+
+```cpp
+// grid-template-columns: calc(100% - 200px) minmax(calc(10% + 20px), 1fr)
+YGNodeStyleSetGridTemplateColumnCalc(node, 0, -200, 100);
+YGNodeStyleSetGridTemplateColumnMinMaxCalc(
+    node, 1, YGGridTrackTypeCalc, 20, 10, YGGridTrackTypeFr, 1, 0);
+```
+
 ## Repeating tracks
 
 `repeat(<integer>, ...)` has no API of its own: write the tracks out as many

@@ -1323,7 +1323,7 @@ bool TrackSizing::isAutoSizingFunction(
     const StyleSizeLength& sizingFunction,
     float referenceLength) {
   return sizingFunction.isAuto() ||
-      (sizingFunction.isPercent() && !yoga::isDefined(referenceLength));
+      (sizingFunction.hasPercentage() && !yoga::isDefined(referenceLength));
 }
 
 bool TrackSizing::isFlexibleSizingFunction(
@@ -1333,7 +1333,7 @@ bool TrackSizing::isFlexibleSizingFunction(
 
 bool TrackSizing::isPercentageSizingFunction(
     const StyleSizeLength& sizingFunction) {
-  return sizingFunction.isPercent();
+  return sizingFunction.hasPercentage();
 }
 
 float TrackSizing::getTotalBaseSize(Dimension dimension) {
