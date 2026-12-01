@@ -110,6 +110,7 @@ export type Node = {
   getMaxWidth(): Value;
   getMinHeight(): Value;
   getMinWidth(): Value;
+  getOrder(): number;
   getOverflow(): Overflow;
   getPadding(edge: Edge): Value;
   getParent(): Node | null;
@@ -231,6 +232,8 @@ export type Node = {
   setMinWidthMaxContent(): void;
   setMinWidthPercent(minWidth: number | undefined): void;
   setMinWidthStretch(): void;
+  /** `order` is an integer; a fraction is truncated. */
+  setOrder(order: number): void;
   setOverflow(overflow: Overflow): void;
   setPadding(edge: Edge, padding: number | `${number}%` | undefined): void;
   setPaddingPercent(edge: Edge, padding: number | undefined): void;
@@ -535,6 +538,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetMarginAuto(this._ptr, edge);
     }
 
+    setOrder(order: number): void {
+      lib._YGNodeStyleSetOrder(this._ptr, order);
+    }
+
     setOverflow(overflow: Overflow): void {
       lib._YGNodeStyleSetOverflow(this._ptr, overflow);
     }
@@ -805,6 +812,10 @@ export default function wrapAssembly(lib: any): Yoga {
     getMargin(edge: Edge): Value {
       lib._jswrap_YGNodeStyleGetMargin(this._ptr, edge);
       return readYGValue();
+    }
+
+    getOrder(): number {
+      return lib._YGNodeStyleGetOrder(this._ptr);
     }
 
     getOverflow(): Overflow {

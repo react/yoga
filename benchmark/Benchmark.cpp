@@ -145,6 +145,8 @@ void setStylesFromJson(const json& j, YGNodeRef node) {
       YGNodeStyleSetFlexShrink(node, value);
     } else if (key == "flex") {
       YGNodeStyleSetFlex(node, value);
+    } else if (key == "order") {
+      YGNodeStyleSetOrder(node, value);
     } else if (key == "flex-basis") {
       YGUnit unit = unitFromJson(value);
       if (unit == YGUnitAuto) {

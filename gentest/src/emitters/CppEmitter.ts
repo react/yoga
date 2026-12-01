@@ -257,6 +257,10 @@ export class CppEmitter extends Emitter {
     );
   }
 
+  setOrder(node: string, value: string): void {
+    this.push('YGNodeStyleSetOrder(' + node + ', ' + value + ');');
+  }
+
   setFlexBasis(node: string, value: ValueWithUnit): void {
     const suffix = toFunctionNameCpp(value);
     const v = valueWithUnitToString(value);
