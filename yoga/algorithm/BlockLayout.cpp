@@ -13,6 +13,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -195,36 +197,111 @@ struct PlacedFloat {
   FloatSide side;
 };
 
-// Floats belong to a formatting context, not to the box they are written in
-// (CSS 2.1 §9.5). A block container that shares its parent's context hands
-// the floats it placed, in the coordinates of its content box, to the parent
-// laying it out. That parent is several calls up the stack, behind
-// `calculateLayoutInternal`, so for the length of each child's layout it
-// points this at a list of its own.
-class HandedUpFloats {
- public:
-  explicit HandedUpFloats(std::vector<PlacedFloat>& floats) : outer_(current_) {
-    current_ = &floats;
+// Where the content box of a child is in the content box of the block
+// container laying it out: how far its top is below the container's, and how
+// far each side is in from the container's.
+struct ContentBoxOffset {
+  float top;
+  float left;
+  float right;
+
+  bool operator==(const ContentBoxOffset&) const = default;
+
+  // A float of the container's, as the child sees it.
+  PlacedFloat toChild(const PlacedFloat& placed) const {
+    return {
+        placed.top - top,
+        placed.bottom - top,
+        placed.extent - (placed.side == FloatSide::Left ? left : right),
+        placed.side};
   }
-  ~HandedUpFloats() {
+
+  // A float of the child's, as the container sees it.
+  PlacedFloat fromChild(const PlacedFloat& placed) const {
+    return {
+        placed.top + top,
+        placed.bottom + top,
+        placed.extent + (placed.side == FloatSide::Left ? left : right),
+        placed.side};
+  }
+};
+
+// What a block container passes down to a child that shares its formatting
+// context: where the child's content box is among the container's floats, and
+// how far below that the content box would be if nothing in the child got
+// clearance from them, which the layout with no floats found.
+struct PassedDownFloats {
+  ContentBoxOffset contentBox;
+  float hypotheticalTop;
+};
+
+// Floats belong to a formatting context, not to the box they are written in
+// (CSS 2.1 §9.5), so a block container and a child that shares its formatting
+// context exchange them. The container passes down the floats placed so far,
+// which the child's floats and boxes with `clear` avoid, and the child hands
+// up the floats it placed, in the coordinates of its content box. The two are
+// several calls apart, behind `calculateLayoutInternal`, so for the length of
+// each child's layout the container points this at itself.
+class FloatExchange {
+ public:
+  // Without `passedDown` the child is laid out as if no float had been placed.
+  FloatExchange(
+      const yoga::Node* const child,
+      const std::vector<PlacedFloat>& floats,
+      const float lastFloatTop,
+      const std::optional<PassedDownFloats> passedDown,
+      std::vector<PlacedFloat>& handedUp)
+      : child_(child),
+        floats_(floats),
+        lastFloatTop_(lastFloatTop),
+        passedDown_(passedDown),
+        handedUp_(handedUp),
+        outer_(current_) {
+    current_ = this;
+  }
+  ~FloatExchange() {
     current_ = outer_;
   }
-  HandedUpFloats(const HandedUpFloats&) = delete;
-  HandedUpFloats& operator=(const HandedUpFloats&) = delete;
+  FloatExchange(const FloatExchange&) = delete;
+  FloatExchange& operator=(const FloatExchange&) = delete;
 
-  static void set(std::vector<PlacedFloat>&& floats) {
-    if (current_ != nullptr) {
-      *current_ = std::move(floats);
+  // Starts `child`'s floats with those passed down to it, and returns their
+  // `hypotheticalTop`.
+  static float takePassedDown(
+      const yoga::Node* const child,
+      std::vector<PlacedFloat>& floats,
+      float& lastFloatTop) {
+    if (current_ == nullptr || current_->child_ != child ||
+        !current_->passedDown_.has_value()) {
+      return 0.0f;
+    }
+    const ContentBoxOffset& offset = current_->passedDown_->contentBox;
+    for (const auto& placed : current_->floats_) {
+      floats.push_back(offset.toChild(placed));
+    }
+    lastFloatTop = current_->lastFloatTop_ - offset.top;
+    return current_->passedDown_->hypotheticalTop;
+  }
+
+  static void handUp(
+      const yoga::Node* const child,
+      std::vector<PlacedFloat>&& floats) {
+    if (current_ != nullptr && current_->child_ == child) {
+      current_->handedUp_ = std::move(floats);
     }
   }
 
  private:
-  static thread_local constinit std::vector<PlacedFloat>* current_;
-  std::vector<PlacedFloat>* outer_;
+  static thread_local constinit FloatExchange* current_;
+  const yoga::Node* child_;
+  const std::vector<PlacedFloat>& floats_;
+  float lastFloatTop_;
+  std::optional<PassedDownFloats> passedDown_;
+  std::vector<PlacedFloat>& handedUp_;
+  FloatExchange* outer_;
 };
 
-thread_local constinit std::vector<PlacedFloat>* HandedUpFloats::current_ =
-    nullptr;
+thread_local constinit FloatExchange* FloatExchange::current_ = nullptr;
 
 // The physical side `inline-start` and `inline-end` stand for.
 static FloatSide resolveFloatSide(
@@ -244,7 +321,7 @@ static FloatSide resolveFloatSide(
 // The bottom of the lowest float that a box with `clear` goes below
 // (CSS 2.1 §9.5.2).
 static float clearedFloatsBottom(
-    const std::vector<PlacedFloat>& floats,
+    const std::span<const PlacedFloat> floats,
     const Clear clear,
     const Direction direction) {
   const bool isLTR = direction != Direction::RTL;
@@ -374,13 +451,13 @@ static LayoutOwnerContext blockChildOwnerContext(
 
   auto& layout = child->getLayout();
   const bool wasInBlockFlow = isBlockFlowContext(layout.lastOwnerContext);
-  const bool invalidateFloats = wasInBlockFlow && layout.handedUpFloats();
+  const bool invalidateFloats = wasInBlockFlow && layout.sharesFloats();
   if (!wasInBlockFlow || invalidateFloats) {
-    layout.setHandedUpFloats(
+    layout.setSharesFloats(
         !child->hasMeasureFunc() && child->getLayoutChildCount() != 0);
   }
   if (invalidateFloats) {
-    // The cache holds the dimensions but omits the floats handed to the owner.
+    // The cache has neither the floats passed down nor those handed back up.
     // Invalidate the cached context so this pass lays out the child again.
     layout.lastOwnerContext = invalidatedOwnerContext(layout.lastOwnerContext);
   }
@@ -485,6 +562,20 @@ void calculateBlockLayout(
   // floats line up without limit.
   std::vector<PlacedFloat> floats;
   float lastFloatTop = 0.0f;
+  // A box that shares its parent's formatting context starts with the floats
+  // placed there before it, and hands up the ones it adds.
+  const bool sharesFloatsWithParent =
+      inBlockFlow && sharesParentFormattingContext(node);
+  // While margins collapse through this box's top, a child with `clear` is
+  // judged against the floats passed down from where the box would be with no
+  // clearance (CSS 2.1 §9.5.2), this far below its content box.
+  const float hypotheticalTop = sharesFloatsWithParent
+      ? FloatExchange::takePassedDown(node, floats, lastFloatTop)
+      : 0.0f;
+  const size_t passedDownFloatCount = floats.size();
+  // Whether a float passed down could move something in this box
+  bool readsPassedDownFloats = false;
+  bool passesFloatsDownAtWidthFound = false;
   const ChildAxisSize autoFloatWidth = isWidthDefinite
       ? ChildAxisSize{availableInnerWidth, SizingMode::FitContent}
       : autoWidth;
@@ -565,31 +656,48 @@ void calculateBlockLayout(
            SizingMode::StretchFit});
     }
 
+    // A child that shares this formatting context is laid out among the
+    // floats placed so far, once `passedDown` says where its content box is.
+    const bool childSharesFloats =
+        !isFloat && sharesParentFormattingContext(child);
     std::vector<PlacedFloat> childFloats;
-    {
-      const HandedUpFloats handedUp{childFloats};
-      calculateLayoutInternal(
-          child,
-          childWidth.available,
-          childHeight.available,
-          blockChildOwnerContext(child, direction, isFloat),
-          childWidth.sizingMode,
-          childHeight.sizingMode,
-          containingBlockWidth,
-          containingBlockHeight,
-          layOutChildren,
-          layOutChildren ? LayoutPassReason::kFlexLayout
-                         : LayoutPassReason::kFlexMeasure,
-          layoutMarkerData,
-          depth,
-          generationCount);
-    }
-    const float clearedBottom =
-        clearedFloatsBottom(floats, child->style().clear(), direction);
+    const auto layOutChild =
+        [&](const std::optional<PassedDownFloats> passedDown) {
+          childFloats.clear();
+          const FloatExchange exchange{
+              child, floats, lastFloatTop, passedDown, childFloats};
+          calculateLayoutInternal(
+              child,
+              childWidth.available,
+              childHeight.available,
+              blockChildOwnerContext(child, direction, isFloat),
+              childWidth.sizingMode,
+              childHeight.sizingMode,
+              containingBlockWidth,
+              containingBlockHeight,
+              layOutChildren,
+              layOutChildren ? LayoutPassReason::kFlexLayout
+                             : LayoutPassReason::kFlexMeasure,
+              layoutMarkerData,
+              depth,
+              generationCount);
+        };
+    layOutChild(std::nullopt);
+    // The floats passed down are fixed in the formatting context. This box's
+    // own floats move with it.
+    const std::span<const PlacedFloat> placedFloats{floats};
+    const float clearedPassedDownBottom = clearedFloatsBottom(
+        placedFloats.first(passedDownFloatCount),
+        child->style().clear(),
+        direction);
+    const float clearedBottom = std::max(
+        clearedPassedDownBottom,
+        clearedFloatsBottom(
+            placedFloats.subspan(passedDownFloatCount),
+            child->style().clear(),
+            direction));
     const float childOuterWidth =
         child->getLayout().measuredDimension(Dimension::Width) + childMarginRow;
-    const float childHeightMeasured =
-        child->getLayout().measuredDimension(Dimension::Height);
     const float childMarginTop = child->getLayout().margin(PhysicalEdge::Top);
     // The top of the child's border box, and the start of its margin box from
     // the inline-start edge, both in the content box
@@ -600,8 +708,9 @@ void calculateBlockLayout(
       // A float is taken out of the flow and placed where the flow had
       // reached, to its side, as high as it fits (CSS 2.1 §9.5.1). Its
       // margins do not collapse with any other.
-      const float outerHeight = childHeightMeasured + childMarginTop +
-          child->getLayout().margin(PhysicalEdge::Bottom);
+      const float outerHeight =
+          child->getLayout().measuredDimension(Dimension::Height) +
+          childMarginTop + child->getLayout().margin(PhysicalEdge::Bottom);
       const float top = findFloatTop(
           floats,
           std::max(
@@ -628,19 +737,6 @@ void calculateBlockLayout(
       maxChildOuterWidth = yoga::maxOrDefined(
           maxChildOuterWidth, intrusion + childOuterWidth + oppositeIntrusion);
     } else {
-      margin.fold(childMarginTop);
-      foldMarginsThroughEdge(child, PhysicalEdge::Top, margin);
-      childTop =
-          blockOffset + (marginsCollapseThroughTop ? 0.0f : margin.size());
-      // A box with `clear` that its margins leave above the bottom of a float
-      // gets clearance: it moves down to that bottom, and its top margin
-      // takes no further space (CSS 2.1 §9.5.2).
-      const bool hasClearance = childTop < clearedBottom;
-      child->getLayout().setHasClearance(hasClearance);
-      if (hasClearance) {
-        childTop = clearedBottom;
-        marginsCollapseThroughTop = false;
-      }
       // The space the child leaves in the containing block goes to its auto
       // inline margins: all to one, or split between two, which centers the
       // child. A child that overflows has none to give (CSS 2.1 §10.3.3).
@@ -653,6 +749,85 @@ void calculateBlockLayout(
             ? freeSpace / 2.0f
             : freeSpace;
       }
+      const auto contentInset = [&](const PhysicalEdge edge) {
+        const float marginBoxInset = edge == inlineStartEdge
+            ? inlineOffset
+            : availableInnerWidth - inlineOffset - childOuterWidth;
+        return (yoga::isDefined(marginBoxInset) ? marginBoxInset : 0.0f) +
+            child->getLayout().margin(edge) + child->getLayout().border(edge) +
+            child->getLayout().padding(edge);
+      };
+
+      // Where the child's layout puts it: below the margins that adjoin its
+      // top, which include those that collapse through its top edge. A box
+      // with `clear` that its margins leave above the bottom of a float gets
+      // clearance: it moves down to that bottom, and its top margin takes no
+      // further space (CSS 2.1 §9.5.2).
+      CollapsedMargin marginAbove;
+      bool hasClearance = false;
+      ContentBoxOffset contentBox{};
+      const auto place = [&]() {
+        marginAbove = margin;
+        marginAbove.fold(childMarginTop);
+        foldMarginsThroughEdge(child, PhysicalEdge::Top, marginAbove);
+        childTop = blockOffset +
+            (marginsCollapseThroughTop ? 0.0f : marginAbove.size());
+        hasClearance = childTop < clearedBottom ||
+            (marginsCollapseThroughTop &&
+             childTop + hypotheticalTop < clearedPassedDownBottom);
+        if (hasClearance) {
+          childTop = clearedBottom;
+        }
+        contentBox = {
+            childTop + child->getLayout().border(PhysicalEdge::Top) +
+                child->getLayout().padding(PhysicalEdge::Top),
+            contentInset(PhysicalEdge::Left),
+            contentInset(PhysicalEdge::Right)};
+      };
+      place();
+
+      // The first layout placed the child as if no float came before it,
+      // which is where `clear` at its top is judged from (CSS 2.1 §9.5.2). If a
+      // float could move something in the child, lay it out again among the
+      // floats, now that its position says where they are. That can move the
+      // child, because clearance on a box at its top keeps that box's margin
+      // from collapsing through the top. One more layout then puts the floats
+      // where the child is. It gives the same clearance, being judged from the
+      // same position, so the child does not move again.
+      //
+      // While this container's width is being found the child keeps its first
+      // layout, because floats outside a box do not add to its max-content
+      // width in Chrome. The layout at the width found passes them down.
+      if (childSharesFloats && child->getLayout().sharesFloats()) {
+        readsPassedDownFloats = true;
+        if (!isWidthDefinite) {
+          passesFloatsDownAtWidthFound = !floats.empty();
+        }
+        const float floatlessContentTop = contentBox.top;
+        for (int pass = 0; pass < 2 && isWidthDefinite && !floats.empty();
+             pass++) {
+          const ContentBoxOffset passedDown = contentBox;
+          // If margins still collapse through this box's top, the child's top
+          // is as far from where no clearance would put it as this box's is.
+          layOutChild(
+              PassedDownFloats{
+                  passedDown,
+                  floatlessContentTop - passedDown.top +
+                      (marginsCollapseThroughTop ? hypotheticalTop : 0.0f)});
+          place();
+          if (contentBox == passedDown) {
+            break;
+          }
+        }
+      }
+      readsPassedDownFloats =
+          readsPassedDownFloats || child->style().clear() != Clear::None;
+
+      margin = marginAbove;
+      child->getLayout().setHasClearance(hasClearance);
+      if (hasClearance) {
+        marginsCollapseThroughTop = false;
+      }
       if (isSelfCollapsing(child)) {
         if (hasClearance) {
           // The flow goes on from the top of the empty box's margins, which
@@ -663,7 +838,8 @@ void calculateBlockLayout(
         }
         foldMarginsOfSelfCollapsing(child, margin);
       } else {
-        blockOffset = childTop + childHeightMeasured;
+        blockOffset =
+            childTop + child->getLayout().measuredDimension(Dimension::Height);
         marginsCollapseThroughTop = false;
         margin = {};
         margin.fold(child->getLayout().margin(PhysicalEdge::Bottom));
@@ -673,29 +849,10 @@ void calculateBlockLayout(
           yoga::maxOrDefined(maxChildOuterWidth, childOuterWidth);
 
       // Take over the floats the child handed up, in this content box's
-      // coordinates. They reach in from each side by the distance between the
-      // two content boxes more.
-      const auto contentInset = [&](const PhysicalEdge edge) {
-        const float marginBoxInset = edge == inlineStartEdge
-            ? inlineOffset
-            : availableInnerWidth - inlineOffset - childOuterWidth;
-        return (yoga::isDefined(marginBoxInset) ? marginBoxInset : 0.0f) +
-            child->getLayout().margin(edge) + child->getLayout().border(edge) +
-            child->getLayout().padding(edge);
-      };
-      const float contentTop = childTop +
-          child->getLayout().border(PhysicalEdge::Top) +
-          child->getLayout().padding(PhysicalEdge::Top);
+      // coordinates.
       for (const auto& placed : childFloats) {
-        floats.push_back(
-            {placed.top + contentTop,
-             placed.bottom + contentTop,
-             placed.extent +
-                 contentInset(
-                     placed.side == FloatSide::Left ? PhysicalEdge::Left
-                                                    : PhysicalEdge::Right),
-             placed.side});
-        lastFloatTop = std::max(lastFloatTop, placed.top + contentTop);
+        floats.push_back(contentBox.fromChild(placed));
+        lastFloatTop = std::max(lastFloatTop, floats.back().top);
       }
     }
 
@@ -728,7 +885,7 @@ void calculateBlockLayout(
             ownerWidth,
             ownerWidth),
         Dimension::Width);
-    if (performLayout) {
+    if (performLayout || passesFloatsDownAtWidthFound) {
       calculateBlockLayout(
           node,
           node->getLayout().measuredDimension(Dimension::Width) + marginAxisRow,
@@ -753,13 +910,16 @@ void calculateBlockLayout(
       (marginsCollapseThroughTop || marginsLeaveThroughBottom ? 0.0f
                                                               : margin.size());
   // A box that establishes a formatting context grows to contain its floats
-  // (CSS 2.1 §10.6.7). One that shares its parent's hands them up instead.
-  const bool handsUpFloats =
-      inBlockFlow && sharesParentFormattingContext(node) && !floats.empty();
-  node->getLayout().setHandedUpFloats(handsUpFloats);
-  if (handsUpFloats) {
-    HandedUpFloats::set(std::move(floats));
+  // (CSS 2.1 §10.6.7). One that shares its parent's hands up the ones it
+  // added instead.
+  if (sharesFloatsWithParent) {
+    floats.erase(
+        floats.begin(),
+        floats.begin() + static_cast<std::ptrdiff_t>(passedDownFloatCount));
+    node->getLayout().setSharesFloats(!floats.empty() || readsPassedDownFloats);
+    FloatExchange::handUp(node, std::move(floats));
   } else {
+    node->getLayout().setSharesFloats(false);
     for (const auto& placed : floats) {
       contentHeight = yoga::maxOrDefined(contentHeight, placed.bottom);
     }
