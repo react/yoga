@@ -111,6 +111,13 @@ ENUMS = {
         # shrink its items to fit (CSS Sizing 3 §2.1). A row that is an item of
         # a row then has its max-content width as its flex base size.
         ("FitContentRowKeepsMaxContentWidth", 1 << 5),
+        # Grow and shrink every flex item from its flex basis clamped by its
+        # minimum and maximum main sizes, where CSS starts an item that can
+        # flex from its unclamped flex base size and applies the minimum and
+        # maximum to the result (css-flexbox-1 §9.7). Set by default on new
+        # configs to preserve the previous geometry. Clear this bit to flex
+        # from the flex base size.
+        ("FlexFromClampedFlexBasis", 1 << 8),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
