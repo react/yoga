@@ -115,7 +115,7 @@ point value when the expression has no percentage.
 
 - **The setters take numbers, not strings.** In JavaScript,
   `node.setWidth('calc(100% - 20px)')` throws.
-- **Grid track sizes** do not take a calc length.
+- **The limit of a grid track's `fit-content()`** does not take a calc length.
 - **Where Yoga resolves a percentage differently from a web browser, it resolves
   a calc length differently in the same way.** It can differ in these layouts:
   - A percentage height in a container of automatic height that is not
