@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <thread>
 
 #include <benchmark/Benchmark.h>
@@ -21,9 +22,15 @@ namespace facebook::yoga {
 using namespace nlohmann;
 using namespace std::chrono;
 
-constexpr uint32_t kNumRepetitions = 100;
-using SteadyClockDurations =
-    std::array<steady_clock::duration, kNumRepetitions>;
+using SteadyClockDurations = std::vector<steady_clock::duration>;
+
+struct BenchmarkOptions {
+  uint32_t repetitions = 100;
+  // Replaces the errata each capture was recorded with.
+  std::optional<YGErrata> errata;
+};
+
+static BenchmarkOptions gOptions;
 
 static bool inputsMatch(
     float actualWidth,
@@ -46,8 +53,12 @@ static bool inputsMatch(
       actualHeightMode == expectedHeightMode;
 }
 
+// Measure calls that the capture did not record. They are counted rather than
+// printed, so that printing does not add to the measured layout time.
+static uint32_t gUnrecordedMeasureCalls = 0;
+
 YGSize defaultMeasureFunctionResult() {
-  std::cout << "Trying to measure a node that wasn't serialized" << std::endl;
+  gUnrecordedMeasureCalls++;
   return {10.0, 10.0};
 }
 
@@ -107,6 +118,10 @@ std::shared_ptr<const YGConfig> buildConfigFromJson(const json& j) {
             config.get(), experimentalFeatureFromString(efIt.value()), true);
       }
     }
+  }
+
+  if (gOptions.errata.has_value()) {
+    YGConfigSetErrata(config.get(), *gOptions.errata);
   }
 
   return config;
@@ -335,67 +350,103 @@ BenchmarkResult generateBenchmark(json& capture) {
 static void printBenchmarkResult(
     const std::string& name,
     SteadyClockDurations& durations) {
-  std::array<double, kNumRepetitions> timesInMs{};
+  const size_t count = durations.size();
+  std::vector<double> timesInMs(count);
   double mean = 0;
-  for (uint32_t i = 0; i < kNumRepetitions; i++) {
+  for (size_t i = 0; i < count; i++) {
     auto ms = duration<double, std::milli>(durations[i]).count();
     timesInMs[i] = ms;
     mean += ms;
   }
-  mean /= kNumRepetitions;
+  mean /= count;
 
   std::sort(timesInMs.begin(), timesInMs.end());
-  double median = timesInMs[kNumRepetitions / 2];
+  double median = timesInMs[count / 2];
 
   double variance = 0;
-  for (uint32_t i = 0; i < kNumRepetitions; i++) {
+  for (size_t i = 0; i < count; i++) {
     variance += std::pow(timesInMs[i] - mean, 2);
   }
-  variance /= kNumRepetitions;
+  variance /= count;
   double stddev = std::sqrt(variance);
 
   printf("%s: median: %lf ms, stddev: %lf ms\n", name.c_str(), median, stddev);
 }
 
-void benchmark(std::filesystem::path& capturesDir) {
-  for (auto& capture : std::filesystem::directory_iterator(capturesDir)) {
+static void benchmarkCapture(const std::filesystem::path& capturePath) {
+  const uint32_t repetitions = gOptions.repetitions;
+  SteadyClockDurations treeCreationDurations(repetitions);
+  SteadyClockDurations layoutDurations(repetitions);
+  SteadyClockDurations totalDurations(repetitions);
+
+  std::ifstream captureFile(capturePath);
+  json j = json::parse(captureFile);
+  std::string captureName = capturePath.stem().string();
+
+  std::cout << "Starting benchmark for " << captureName << std::endl;
+  for (uint32_t i = 0; i < repetitions; i++) {
+    BenchmarkResult result = generateBenchmark(j);
+    treeCreationDurations[i] = result.treeCreationDuration;
+    layoutDurations[i] = result.layoutDuration;
+    totalDurations[i] = result.treeCreationDuration + result.layoutDuration;
+  }
+
+  printBenchmarkResult(captureName + " tree creation", treeCreationDurations);
+  printBenchmarkResult(captureName + " layout", layoutDurations);
+  printBenchmarkResult(captureName + " total", totalDurations);
+
+  if (gUnrecordedMeasureCalls > 0) {
+    std::cout << "Measure calls not in the capture: "
+              << gUnrecordedMeasureCalls / repetitions
+              << " per run (they return 10x10)" << std::endl;
+    gUnrecordedMeasureCalls = 0;
+  }
+
+  std::cout << std::endl;
+}
+
+// Benchmarks a single capture, or every capture in a directory.
+void benchmark(const std::filesystem::path& path) {
+  if (!std::filesystem::is_directory(path)) {
+    benchmarkCapture(path);
+    return;
+  }
+  for (auto& capture : std::filesystem::directory_iterator(path)) {
     if (capture.is_directory() || capture.path().extension() != ".json") {
       continue;
     }
-
-    SteadyClockDurations treeCreationDurations;
-    SteadyClockDurations layoutDurations;
-    SteadyClockDurations totalDurations;
-
-    std::ifstream captureFile(capture.path());
-    json j = json::parse(captureFile);
-    std::string captureName = capture.path().stem().string();
-
-    std::cout << "Starting benchmark for " << captureName << std::endl;
-    for (uint32_t i = 0; i < kNumRepetitions; i++) {
-      BenchmarkResult result = generateBenchmark(j);
-      treeCreationDurations[i] = result.treeCreationDuration;
-      layoutDurations[i] = result.layoutDuration;
-      totalDurations[i] = result.treeCreationDuration + result.layoutDuration;
-    }
-
-    printBenchmarkResult(captureName + " tree creation", treeCreationDurations);
-    printBenchmarkResult(captureName + " layout", layoutDurations);
-    printBenchmarkResult(captureName + " total", totalDurations);
-
-    std::cout << std::endl;
+    benchmarkCapture(capture.path());
   }
 }
 
 } // namespace facebook::yoga
 
+// Usage: benchmark [--errata none|all|classic] [--repetitions N] <path>
+//
+// <path> is a capture, or a directory of captures.
 int main(int argc, char* argv[]) {
-  if (argc == 2) {
-    std::filesystem::path capturesDir = argv[argc - 1];
-    facebook::yoga::benchmark(capturesDir);
-  } else {
-    throw std::invalid_argument("Expecting a path as an argument");
+  using namespace facebook::yoga;
+
+  std::optional<std::filesystem::path> path;
+  for (int i = 1; i < argc; i++) {
+    const std::string arg = argv[i];
+    if (arg == "--errata" && i + 1 < argc) {
+      gOptions.errata = errataFromString(argv[++i]);
+    } else if (arg == "--repetitions" && i + 1 < argc) {
+      gOptions.repetitions = static_cast<uint32_t>(std::stoul(argv[++i]));
+    } else if (!path.has_value()) {
+      path = arg;
+    } else {
+      throw std::invalid_argument("Unexpected argument: " + arg);
+    }
   }
 
+  if (!path.has_value() || gOptions.repetitions == 0) {
+    throw std::invalid_argument(
+        "Usage: benchmark [--errata none|all|classic] [--repetitions N] "
+        "<path>");
+  }
+
+  benchmark(*path);
   return 0;
 }
