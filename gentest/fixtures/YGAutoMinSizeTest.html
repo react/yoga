@@ -170,3 +170,48 @@
   </div>
   <div style="width: 40px; height: 10px;"></div>
 </div>
+
+<!-- A flex container's min-content size includes the gaps between its items
+     along its main axis. -->
+<div id="auto_min_size_counts_column_gaps" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; gap: 20px;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_counts_row_gaps" data-errata="None"
+     style="width: 50px; height: 200px;">
+  <div style="flex-shrink: 1; row-gap: 20px; column-gap: 5px;">
+    <div style="height: 30px;"></div>
+    <div style="height: 30px;"></div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
+
+<!-- A gap runs along the main axis only, and an absolutely positioned child
+     takes none. -->
+<div id="auto_min_size_gaps_skip_cross_axis_and_absolute_children" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-shrink: 1; gap: 20px;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 50px; height: 10px;"></div>
+  </div>
+  <div style="flex-direction: row; flex-shrink: 1; gap: 20px;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_percent_gap_counts_as_zero" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; column-gap: 10%;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
