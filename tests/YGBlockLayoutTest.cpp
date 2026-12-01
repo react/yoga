@@ -315,3 +315,32 @@ TEST(YogaTest, float_handed_up_after_the_owner_becomes_a_block) {
 
   YGNodeFreeRecursive(root);
 }
+
+// A box with `clear` two blocks down reads the floats passed down to it, which
+// are not among the constraints the layout cache keys on: the blocks are laid
+// out again when only the float changed.
+TEST(YogaTest, floats_passed_down_again_when_only_the_float_changes) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef floated = newBox(root, YGDisplayFlex);
+  YGNodeStyleSetFloatSide(floated, YGFloatSideLeft);
+  YGNodeStyleSetWidth(floated, 50);
+  YGNodeStyleSetHeight(floated, 20);
+  YGNodeRef outer = newBox(root, YGDisplayBlock);
+  YGNodeRef inner = newBox(outer, YGDisplayBlock);
+  YGNodeRef cleared = newBox(inner, YGDisplayBlock);
+  YGNodeStyleSetClear(cleared, YGClearLeft);
+  YGNodeStyleSetHeight(cleared, 10);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(cleared));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root));
+
+  YGNodeStyleSetHeight(floated, 40);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetTop(cleared));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetHeight(root));
+
+  YGNodeFreeRecursive(root);
+}

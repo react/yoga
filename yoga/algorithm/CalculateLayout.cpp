@@ -2066,7 +2066,7 @@ std::optional<float> calculateLayoutImpl(
     if (isFixedSize(width, widthSizingMode) &&
         isFixedSize(height, heightSizingMode) &&
         !(isBlockFlowContext(ownerContext) &&
-          (node->getLayout().handedUpFloats() || node->isDirty()))) {
+          (node->getLayout().sharesFloats() || node->isDirty()))) {
       measureNodeWithFixedSize(
           node,
           direction,
