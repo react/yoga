@@ -103,6 +103,14 @@ ENUMS = {
         # default on new configs to preserve the pre-fix geometry. Clear this
         # bit to opt into the spec-correct single distribution.
         ("FlexFirstPassUsesRunningTotals", 1 << 4),
+        # Keep a row that is sized to fit its content at its max-content
+        # width when that is wider than the space available, so its items
+        # overflow instead of shrinking. Set by default on new configs to
+        # preserve existing layouts. Clear this bit to give the row the
+        # available width, or its min-content width if that is larger, and
+        # shrink its items to fit (CSS Sizing 3 §2.1). A row that is an item of
+        # a row then has its max-content width as its flex base size.
+        ("FitContentRowKeepsMaxContentWidth", 1 << 5),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
