@@ -136,16 +136,17 @@ struct LayoutResults {
     hasClearance_ = hasClearance;
   }
 
-  // Whether a block container hands floats up to the formatting context it
-  // shares with its parent, as of its last layout, or may do so because it
-  // has just entered a flow and has not been laid out there. Its cached size
-  // does not carry them, so it is laid out again each time.
-  bool handedUpFloats() const {
-    return handedUpFloats_;
+  // Whether a block container shares floats with the formatting context it
+  // shares with its parent, as of its last layout: it handed floats up, or
+  // floats passed down to it could move something in it. It is also set when
+  // the box has just entered a flow and has not been laid out there. The
+  // layout cache keys on neither, so the box is laid out again each time.
+  bool sharesFloats() const {
+    return sharesFloats_;
   }
 
-  void setHandedUpFloats(bool handedUpFloats) {
-    handedUpFloats_ = handedUpFloats;
+  void setSharesFloats(bool sharesFloats) {
+    sharesFloats_ = sharesFloats;
   }
 
   void setHadOverflow(bool hadOverflow) {
@@ -250,7 +251,7 @@ struct LayoutResults {
   FlexFreeze flexFreeze_ : 2 = FlexFreeze::None;
   bool marginsCollapseThroughBottom_ : 1 = false;
   bool hasClearance_ : 1 = false;
-  bool handedUpFloats_ : 1 = false;
+  bool sharesFloats_ : 1 = false;
 
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};
