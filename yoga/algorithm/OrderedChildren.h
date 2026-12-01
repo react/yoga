@@ -21,8 +21,9 @@ namespace facebook::yoga {
  * container places its items in.
  *
  * It is a view of the node's own child vector, and so costs one pass over it,
- * unless `display: contents` children have to be flattened into the list or a
- * child sets `order`: both copy the children, and the second sorts the copy.
+ * unless `display: contents` children have to be flattened into the list or
+ * children are out of `order`: both copy the children, and the second sorts the
+ * copy.
  */
 class OrderedChildren {
  public:
@@ -39,9 +40,7 @@ class OrderedChildren {
     const auto order = [](const yoga::Node* child) {
       return child->style().order();
     };
-    if (std::ranges::any_of(children_, [&](const yoga::Node* child) {
-          return order(child) != 0;
-        })) [[unlikely]] {
+    if (!std::ranges::is_sorted(children_, {}, order)) [[unlikely]] {
       if (copy_.empty()) {
         copy_.assign(children_.begin(), children_.end());
       }
