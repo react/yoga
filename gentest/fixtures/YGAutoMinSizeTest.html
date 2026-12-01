@@ -290,6 +290,17 @@
   <div style="height: 10px;"></div>
 </div>
 
+<!-- A percentage margin below the item resolves against the width of the box
+     around it: the item's content is 150 wide, so the margin is 15. -->
+<div id="auto_min_size_percent_margin_resolves_against_parent_content_width" data-errata="None"
+     data-experiments="MinContentHeightAtGivenWidth"
+     style="width: 200px; height: 50px;">
+  <div style="flex-shrink: 1; padding-left: 50px;">
+    <div style="height: 10px; margin-top: 10%;"></div>
+  </div>
+  <div style="height: 40px;"></div>
+</div>
+
 <div id="auto_min_size_text_fits_wider_parent" data-errata="None"
      data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 15px;">

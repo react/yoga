@@ -1111,8 +1111,8 @@ static MinContentSize measureOrWalkMinContentMainSize(
         childOwnerWidth,
         ownerHeight,
         generationCount);
-    const float childSize =
-        child.size + childStyle.computeMarginForAxis(requestedAxis, ownerWidth);
+    const float childSize = child.size +
+        childStyle.computeMarginForAxis(requestedAxis, childOwnerWidth);
     minContent = childrenAddUp ? minContent + childSize
                                : std::max(minContent, childSize);
     resolvesAgainstOwnerWidth = resolvesAgainstOwnerWidth ||
