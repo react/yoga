@@ -31,6 +31,61 @@ TEST(YogaTest, dont_cache_computed_flex_basis_between_layouts) {
   YGConfigFree(config);
 }
 
+// The second layout of each tree is answered from the root's cached layout
+TEST(YogaTest, relayout_of_unchanged_tree_keeps_rounded_root_size) {
+  for (const float pointScaleFactor : {1.0f, 2.0f}) {
+    YGConfigRef config = YGConfigNew();
+    YGConfigSetPointScaleFactor(config, pointScaleFactor);
+
+    YGNodeRef root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetMargin(root, YGEdgeLeft, 0.4f);
+
+    YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(root_child0, 80.4f);
+    YGNodeStyleSetHeight(root_child0, 33.4f);
+    YGNodeInsertChild(root, root_child0, 0);
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    const float width = YGNodeLayoutGetWidth(root);
+    const float height = YGNodeLayoutGetHeight(root);
+    const float left = YGNodeLayoutGetLeft(root);
+    // A size on the pixel grid, unlike the child's 80.4 by 33.4
+    ASSERT_FLOAT_EQ(pointScaleFactor == 1.0f ? 33.0f : 33.5f, height);
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    ASSERT_FLOAT_EQ(width, YGNodeLayoutGetWidth(root));
+    ASSERT_FLOAT_EQ(height, YGNodeLayoutGetHeight(root));
+    ASSERT_FLOAT_EQ(left, YGNodeLayoutGetLeft(root));
+    ASSERT_FLOAT_EQ(height, YGNodeLayoutGetHeight(root_child0));
+
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+}
+
+TEST(YogaTest, layout_of_unchanged_child_keeps_its_position_in_owner) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetPadding(root, YGEdgeLeft, 50.3f);
+  YGNodeStyleSetPadding(root, YGEdgeTop, 20.4f);
+
+  YGNodeRef root_child0 = YGNodeNew();
+  YGNodeStyleSetWidth(root_child0, 40.4f);
+  YGNodeStyleSetHeight(root_child0, 30.3f);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+
+  // Neither call has anything to lay out
+  YGNodeCalculateLayout(root_child0, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+
+  YGNodeFreeRecursive(root);
+}
+
 TEST(YogaTest, recalculate_resolvedDimension_onchange) {
   YGNodeRef root = YGNodeNew();
 
