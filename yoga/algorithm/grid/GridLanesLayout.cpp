@@ -10,6 +10,7 @@
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/algorithm/grid/LinePlacement.h>
 #include <yoga/algorithm/grid/TrackSizing.h>
@@ -119,7 +120,8 @@ void calculateGridLanesLayoutInternal(
   int32_t minStart = 0;
   auto maxEnd = explicitLineCount - 1;
   int32_t largestAutoPlacedSpan = 1;
-  for (auto child : node->getLayoutChildren()) {
+  // Items are placed in order-modified document order (css-grid-3 §4.4)
+  for (auto child : OrderedChildren{node}) {
     child->processDimensions();
     const auto& childStyle = child->style();
     if (childStyle.display() == Display::None ||
