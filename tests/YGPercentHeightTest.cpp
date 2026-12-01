@@ -97,13 +97,17 @@ TEST(YogaTest, percent_max_height_of_growing_item_by_default) {
   YGConfigFree(config);
 }
 
-// Keep the legacy flex start sizes to exercise the zero-grow-total fallback.
-// The column's owner height is unknown, so neither percentage bound affects
-// the flex bases. The first pass freezes one item at its maximum and the
-// other at its minimum, leaving free space and no grow factor to divide by.
+// Keep the legacy flex start sizes and resolve the bounds against the column
+// owner, whose height is unknown. Neither percentage bound affects the bases.
+// The first pass freezes one item at its maximum and the other at its
+// minimum, leaving free space and no grow factor to divide by.
 TEST(YogaTest, percent_bounds_freeze_every_growing_item) {
   YGConfigRef config = YGConfigNew();
-  YGConfigSetErrata(config, YGErrataFlexFromClampedFlexBasis);
+  YGConfigSetErrata(
+      config,
+      static_cast<YGErrata>(
+          YGErrataFlexFromClampedFlexBasis |
+          YGErrataFlexItemPercentMinMaxAgainstContainerOwner));
 
   YGNodeRef root = YGNodeNewWithConfig(config);
   YGNodeStyleSetWidth(root, 100);
@@ -136,7 +140,7 @@ TEST(YogaTest, percent_bounds_freeze_every_growing_item) {
 
 TEST(YogaTest, percent_max_height_keeps_initially_frozen_grower) {
   YGConfigRef config = YGConfigNew();
-  YGConfigSetErrata(config, YGErrataNone);
+  YGConfigSetErrata(config, YGErrataFlexItemPercentMinMaxAgainstContainerOwner);
 
   YGNodeRef root = YGNodeNewWithConfig(config);
   YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);

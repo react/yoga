@@ -83,4 +83,5 @@ With the errata cleared, Yoga still differs from a browser in these cases:
    their percentage heights against the node's content height. A browser treats
    them as `auto`.
 3. A percentage `min-height` or `max-height` on a child of a column is also
-   bounded against the height of the column's own parent.
+   bounded against the height of the column's own parent, unless the errata
+   `FlexItemPercentMinMaxAgainstContainerOwner` is cleared too.
