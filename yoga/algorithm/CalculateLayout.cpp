@@ -46,30 +46,6 @@ namespace facebook::yoga {
 
 constinit std::atomic<uint32_t> gCurrentGenerationCount(0);
 
-// Whether the exact height `node` is laid out at is the main size of an item
-// that is not definite: the container is a column whose own height is
-// indefinite, and the item has no definite height, no definite flex basis
-// (css-flexbox-1 §9.8) and no aspect ratio to take a height from its width.
-// Yoga's `flex: <number>` is not a definite flex basis here: it stands for the
-// web's, whose basis is `0%`, which an indefinite container cannot resolve.
-static bool isIndefiniteMainSizeOfColumnItem(
-    const yoga::Node* const node,
-    const float ownerHeight) {
-  if (yoga::isDefined(ownerHeight)) {
-    return false;
-  }
-  auto owner = node->getOwner();
-  while (owner != nullptr && owner->style().display() == Display::Contents) {
-    owner = owner->getOwner();
-  }
-  return owner != nullptr && isColumn(owner->style().flexDirection()) &&
-      node->getProcessedDimension(Dimension::Height)
-          .resolve(ownerHeight)
-          .isUndefined() &&
-      node->style().flexBasis().resolve(ownerHeight).isUndefined() &&
-      node->style().aspectRatio().isUndefined();
-}
-
 void constrainMaxSizeForMode(
     const yoga::Node* node,
     Direction direction,
