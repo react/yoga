@@ -160,6 +160,15 @@ void roundLayoutResults(
 
 } // namespace
 
+double roundValueToPixelGridD(
+    double value,
+    double pointScaleFactor,
+    bool forceCeil,
+    bool forceFloor) {
+  return roundValueToPixelGridDouble(
+      value, pointScaleFactor, forceCeil, forceFloor);
+}
+
 float roundValueToPixelGrid(
     const double value,
     const double pointScaleFactor,
