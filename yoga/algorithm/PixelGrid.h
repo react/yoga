@@ -20,6 +20,13 @@ float roundValueToPixelGrid(
     bool forceCeil,
     bool forceFloor);
 
+// Same as roundValueToPixelGrid, in double precision.
+double roundValueToPixelGridD(
+    double value,
+    double pointScaleFactor,
+    bool forceCeil,
+    bool forceFloor);
+
 // Round the layout results of a node and its subtree to the pixel grid.
 void roundLayoutResultsToPixelGrid(
     yoga::Node* node,

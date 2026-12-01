@@ -9,6 +9,7 @@
 
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/FastPath.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
 #include <yoga/event/event.h>
@@ -55,6 +56,7 @@ void YGNodeFree(const YGNodeRef nodeRef) {
 
   node->clearChildren();
 
+  fastPathNoteNodeFreed(node);
   Event::publish<Event::NodeDeallocation>(node, {YGNodeGetConfig(node)});
   delete resolveRef(node);
 }
@@ -77,6 +79,7 @@ void YGNodeFreeRecursive(YGNodeRef rootRef) {
 }
 
 void YGNodeFinalize(const YGNodeRef node) {
+  fastPathNoteNodeFreed(resolveRef(node));
   Event::publish<Event::NodeDeallocation>(node, {YGNodeGetConfig(node)});
   delete resolveRef(node);
 }

@@ -396,6 +396,36 @@ class YG_EXPORT Style {
     boxSizing_ = value;
   }
 
+  // Used by the two-sweep fast path: true if all length/size values are points,
+  // undefined or (for sizes / flex-basis) auto, and there are no insets and no
+  // aspect ratio. Reads only the handle type bits (no value-pool resolution).
+  bool fastPathLengthsEligible() const {
+    auto pt = [](const StyleValueHandle& h) {
+      return h.isUndefined() || h.isPoint();
+    };
+    auto ptAuto = [](const StyleValueHandle& h) {
+      return h.isUndefined() || h.isPoint() || h.isAuto();
+    };
+    for (size_t i = 0; i < margin_.size(); ++i) {
+      if (!pt(margin_[i]) || !pt(padding_[i]) || !pt(border_[i]) ||
+          position_[i].isDefined()) {
+        return false;
+      }
+    }
+    for (const auto& g : gap_) {
+      if (!pt(g)) {
+        return false;
+      }
+    }
+    for (size_t i = 0; i < dimensions_.size(); ++i) {
+      if (!ptAuto(dimensions_[i]) || !pt(minDimensions_[i]) ||
+          !pt(maxDimensions_[i])) {
+        return false;
+      }
+    }
+    return ptAuto(flexBasis_) && aspectRatio_.isUndefined();
+  }
+
   bool horizontalInsetsDefined() const {
     return position_[yoga::to_underlying(Edge::Left)].isDefined() ||
         position_[yoga::to_underlying(Edge::Right)].isDefined() ||
