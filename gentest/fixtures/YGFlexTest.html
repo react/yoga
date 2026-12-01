@@ -269,3 +269,44 @@
   <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 100px;"></div>
 </div>
 
+<div id="flex_basis_percent_below_item_of_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 100px; flex-direction: row; overflow: scroll;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 50px; flex-direction: row;">
+      <div style="flex-direction: row;">
+        <div style="flex-basis: 50%; flex-grow: 1;">
+          <div style="width: 10px; height: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_item_in_baseline_row_of_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 100px; flex-direction: row; overflow: scroll; align-items: flex-start;">
+  <div>
+    <div style="flex-direction: row; align-items: baseline;">
+      <div style="flex-basis: 100px; height: 20px;">
+        <div style="flex-grow: 1;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_items_beside_baseline_item_in_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 800px;">
+  <div style="flex-direction: row; overflow: scroll;">
+    <div style="flex-direction: row;">
+      <div style="align-self: baseline; width: 120px; height: 20px;"></div>
+      <div style="flex-basis: 160px;">
+        <div style="height: 100px;"></div>
+        <div style="height: 20px;"></div>
+      </div>
+      <div style="flex-basis: 160px;">
+        <div style="height: 100px;"></div>
+        <div style="height: 20px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>

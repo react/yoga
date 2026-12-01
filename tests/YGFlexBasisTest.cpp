@@ -8,6 +8,16 @@
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
 
+static YGSize measureAndCount(
+    YGNodeConstRef node,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  (*static_cast<int*>(YGNodeGetContext(node)))++;
+  return YGSize{.width = 100, .height = 10};
+}
+
 TEST(YogaTest, flex_basis_in_content_sized_row_needs_web_flex_basis) {
   YGConfigRef config = YGConfigNew();
 
@@ -145,6 +155,37 @@ TEST(YogaTest, flex_from_infinite_flex_basis_is_not_nan) {
 
   ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child1));
   ASSERT_FLOAT_EQ(300, YGNodeLayoutGetWidth(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// An item that can neither grow nor shrink takes its flex basis whatever its
+// content size, so its content is measured once, at that size, and not also
+// for its max-content size.
+TEST(YogaTest, flex_basis_in_content_sized_row_skips_inflexible_item_measure) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0, 300);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  int measureCount = 0;
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeSetContext(root_child0_child0, &measureCount);
+  YGNodeSetMeasureFunc(root_child0_child0, measureAndCount);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(300, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_EQ(1, measureCount);
 
   YGNodeFreeRecursive(root);
 
