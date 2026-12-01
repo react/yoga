@@ -426,9 +426,12 @@ void calculateBlockLayout(
       ownerHeight,
       ownerWidth);
 
-  // A child's percentage height resolves only against a height that does not
-  // depend on the content (CSS 2.1 §10.5).
-  const float containingBlockHeight = heightSizingMode == SizingMode::StretchFit
+  // StretchFit supplies a used height. Percentage children need that
+  // height to be definite (CSS 2.1 §10.5).
+  const float containingBlockHeight =
+      heightSizingMode == SizingMode::StretchFit &&
+          (node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
+           !isIndefiniteMainSizeOfColumnItem(node, ownerHeight))
       ? availableInnerHeight
       : YGUndefined;
 
