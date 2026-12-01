@@ -620,7 +620,8 @@ static MinContentSize measureOrWalkMinContentMainSize(
   // children along the block axis whatever its `flex-direction` and
   // `flex-wrap`. Their margins add up here without collapsing.
   const auto& style = node->style();
-  const bool row = isRow(style.flexDirection()) && !isBlockContainer(node);
+  const bool blockContainer = isBlockContainer(node);
+  const bool row = isRow(style.flexDirection()) && !blockContainer;
   const bool childrenAddUp =
       row == wantRow && (style.flexWrap() == Wrap::NoWrap || !wantRow);
 
@@ -665,9 +666,10 @@ static MinContentSize measureOrWalkMinContentMainSize(
   }
 
   // A percentage gap resolves against the size being found, so it counts as
-  // zero (css-sizing-3 §5.2.1).
-  if (childrenAddUp && itemCount > 1) {
-    minContent += node->style().computeGapForAxis(requestedAxis, 0.0f) *
+  // zero (css-sizing-3 §5.2.1). A block container has no gaps between its
+  // children (css-align-3 §8).
+  if (childrenAddUp && itemCount > 1 && !blockContainer) {
+    minContent += style.computeGapForAxis(requestedAxis, 0.0f) *
         static_cast<float>(itemCount - 1);
   }
 
