@@ -53,6 +53,18 @@ float calculateAvailableInnerDimension(
     const float ownerDim,
     const float ownerWidth);
 
+// The min-content contribution of `node` along `axis`, without its margins
+// (css-sizing-3 §5.2): the size it states on that axis, else the min-content
+// size of its content, within the minimum and maximum it states. The tree being
+// laid out owns `node`, which this measures or walks and writes a memo to.
+float calculateMinContentContribution(
+    yoga::Node* node,
+    FlexDirection axis,
+    Direction direction,
+    float ownerWidth,
+    float ownerHeight,
+    uint32_t generationCount);
+
 void zeroOutLayoutRecursively(yoga::Node* const node);
 
 void cleanupContentsNodesRecursively(yoga::Node* node, bool didPerformLayout);

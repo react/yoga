@@ -38,6 +38,15 @@ YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMaxContent, 0);
 YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFitContent, 200);
 ```
 
+An `auto` or `fr` column is at least as wide as the min-content width of its
+items and grows from there as far as the container has room, so text in it wraps
+when the grid is narrow. An item's min-content width is the width it sets, or
+else that of its content. For a node with a measure function, Yoga asks the
+function for its size at a width of at most 0, which a text answers with the
+width of its longest word, unless the node has a min-content measure function
+(`YGNodeSetMinContentMeasureFunc`) or a min-content width
+(`YGNodeSetMinContentWidth`).
+
 ## Repeating tracks
 
 `repeat(<integer>, ...)` has no API of its own: write the tracks out as many
@@ -143,10 +152,12 @@ their `grid-column` or `grid-row` lines, as in a grid.
 Yoga's grid leaves these parts of the specifications out, or differs from
 browsers in them:
 
-- **Content that can wrap does not shrink a track.** An item's min-content size
-  is measured as its max-content size, so a column of text is as wide as the
-  text on one line if the grid's tracks allow it, where a browser wraps the text
-  to fit the grid.
+- **A grid inside a grid item, or inside a flex item, counts at its max-content
+  size** when the item's min-content size is found, so text in the inner grid
+  does not let the outer track shrink.
+- **A grid in a row wraps its text at the row's width**, as a flex container
+  there does, where a browser keeps a flex item that does not shrink at its
+  max-content width.
 - **Absolutely positioned children** are positioned against the grid container,
   not against the grid area their lines name.
 - There are no named lines and no subgrid.
