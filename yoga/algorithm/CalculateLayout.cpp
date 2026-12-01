@@ -1028,9 +1028,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
   const Direction direction = node->resolveDirection(ownerDirection);
   // Children add up along the container's main axis; across it the largest
   // counts.
-  const bool alongMainAxis =
-      isRow(resolveDirection(node->style().flexDirection(), direction)) ==
-      wantRow;
+  const bool alongMainAxis = isRow(node->style().flexDirection()) == wantRow;
 
   float minContent = 0.0f;
   bool resolvesAgainstOwnerWidth = node->style().hasPercentPadding();

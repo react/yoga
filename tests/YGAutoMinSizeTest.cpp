@@ -570,9 +570,27 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
     YGNodeInsertChild(parent, container, 0);
     parent = container;
   }
+  struct Probe {
+    int calls = 0;
+    YGMeasureMode widthMode = YGMeasureModeUndefined;
+    YGMeasureMode heightMode = YGMeasureModeUndefined;
+  } probe;
   YGNodeRef leaf = YGNodeNewWithConfig(config);
+  YGNodeSetContext(leaf, &probe);
   YGNodeSetMeasureFunc(leaf, measureWordWrappingText);
-  YGNodeSetMinContentMeasureFunc(leaf, measureMinContentWord);
+  YGNodeSetMinContentMeasureFunc(
+      leaf,
+      [](YGNodeConstRef node,
+         float /*width*/,
+         YGMeasureMode widthMode,
+         float /*height*/,
+         YGMeasureMode heightMode) {
+        auto* p = static_cast<Probe*>(YGNodeGetContext(node));
+        ++p->calls;
+        p->widthMode = widthMode;
+        p->heightMode = heightMode;
+        return YGSize{kWordWidth, kLineHeight};
+      });
   YGNodeInsertChild(parent, leaf, 0);
 
   YGNodeRef spacer = YGNodeNewWithConfig(config);
@@ -580,10 +598,11 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   YGNodeStyleSetFlexShrink(spacer, 0);
   YGNodeInsertChild(root, spacer, 1);
 
-  gMinContentCalls = 0;
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
 
-  EXPECT_EQ(gMinContentCalls, 1);
+  EXPECT_EQ(probe.calls, 1);
+  EXPECT_EQ(probe.widthMode, YGMeasureModeAtMost);
+  EXPECT_EQ(probe.heightMode, YGMeasureModeUndefined);
   // The memoized floor still reaches the outermost item.
   EXPECT_FLOAT_EQ(kWordWidth, YGNodeLayoutGetWidth(item));
 
