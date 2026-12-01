@@ -640,6 +640,8 @@ GridTrackSize gridTrackSizeFromTypeAndValue(YGGridTrackType type, float value) {
       return GridTrackSize::auto_();
     case YGGridTrackTypeMaxContent:
       return GridTrackSize::maxContent();
+    case YGGridTrackTypeMinContent:
+      return GridTrackSize::minContent();
     case YGGridTrackTypeFitContent:
       // A limit is a length of zero or more
       return value >= 0.0f && !yoga::isinf(value)
@@ -666,6 +668,8 @@ StyleSizeLength styleSizeLengthFromTypeAndValue(
       return StyleSizeLength::ofAuto();
     case YGGridTrackTypeMaxContent:
       return StyleSizeLength::ofMaxContent();
+    case YGGridTrackTypeMinContent:
+      return StyleSizeLength::ofMinContent();
   }
   fatalWithMessage("Unknown YGGridTrackType");
 }
