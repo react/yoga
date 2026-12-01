@@ -328,10 +328,24 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
             track.baseSize,
             maxContentContribution(item, dimension, itemConstraints));
       }
+      // For min-content minimums:
+      else if (track.trackSize.minSizingFunction.isMinContent()) {
+        track.baseSize = std::max(
+            track.baseSize,
+            minContentContribution(item, dimension, itemConstraints));
+      }
 
+      // For min-content maximums:
+      if (track.trackSize.maxSizingFunction.isMinContent()) {
+        float contribution =
+            minContentContribution(item, dimension, itemConstraints);
+        track.growthLimit = track.growthLimit == INFINITY
+            ? contribution
+            : std::max(track.growthLimit, contribution);
+      }
       // For max-content maximums:
-      if (isMaxContentMaximum(
-              track.trackSize.maxSizingFunction, containerSize)) {
+      else if (isMaxContentMaximum(
+                   track.trackSize.maxSizingFunction, containerSize)) {
         float contribution =
             maxContentContribution(item, dimension, itemConstraints);
         if (track.growthLimit == INFINITY) {
@@ -371,10 +385,12 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
 
   size_t previousSpan = 1;
   std::vector<ItemSizeContribution> itemsForIntrinsicMin;
+  std::vector<ItemSizeContribution> itemsForContentBasedMin;
   std::vector<ItemSizeContribution> itemsForMaxContentMin;
   std::vector<ItemSizeContribution> itemsForIntrinsicMax;
   std::vector<ItemSizeContribution> itemsForMaxContentMax;
   itemsForIntrinsicMin.reserve(spanningItemIndices.size());
+  itemsForContentBasedMin.reserve(spanningItemIndices.size());
   itemsForMaxContentMin.reserve(spanningItemIndices.size());
   itemsForIntrinsicMax.reserve(spanningItemIndices.size());
   itemsForMaxContentMax.reserve(spanningItemIndices.size());
@@ -390,8 +406,15 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
       itemsForIntrinsicMin.clear();
     }
 
-    // Skip the step for content-based minimums, which needs min-content track
-    // sizes
+    // Step 2: For content-based minimums
+    if (!itemsForContentBasedMin.empty()) {
+      distributeExtraSpaceAcrossSpannedTracks(
+          dimension,
+          itemsForContentBasedMin,
+          AffectedSize::BaseSize,
+          AffectedTracks::ContentBased);
+      itemsForContentBasedMin.clear();
+    }
 
     // Step 3: For max-content minimums
     if (!itemsForMaxContentMin.empty()) {
@@ -464,6 +487,7 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
     }
 
     bool spansIntrinsicMinimum = false;
+    bool spansContentBasedMinimum = false;
     bool spansMaxContentMinimum = false;
     bool spansIntrinsicMaximum = false;
     bool spansMaxContentMaximum = false;
@@ -472,6 +496,9 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
           spansIntrinsicMinimum ||
           isIntrinsicSizingFunction(
               tracks[i].trackSize.minSizingFunction, containerSize);
+      spansContentBasedMinimum = spansContentBasedMinimum ||
+          tracks[i].trackSize.minSizingFunction.isMinContent() ||
+          tracks[i].trackSize.minSizingFunction.isMaxContent();
       spansMaxContentMinimum = spansMaxContentMinimum ||
           tracks[i].trackSize.minSizingFunction.isMaxContent();
       spansIntrinsicMaximum =
@@ -492,11 +519,17 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
           {.item = &item, .sizeContribution = minContribution});
     }
 
-    if (spansIntrinsicMaximum) {
-      itemsForIntrinsicMax.push_back(
-          {.item = &item,
-           .sizeContribution =
-               minContentContribution(item, dimension, itemConstraints)});
+    if (spansContentBasedMinimum || spansIntrinsicMaximum) {
+      const float minContent =
+          minContentContribution(item, dimension, itemConstraints);
+      if (spansContentBasedMinimum) {
+        itemsForContentBasedMin.push_back(
+            {.item = &item, .sizeContribution = minContent});
+      }
+      if (spansIntrinsicMaximum) {
+        itemsForIntrinsicMax.push_back(
+            {.item = &item, .sizeContribution = minContent});
+      }
     }
 
     if (spansMaxContentMinimum || spansMaxContentMaximum) {
@@ -525,12 +558,35 @@ void TrackSizing::accommodateSpanningItemsCrossingFlexibleTracks(
     return;
   }
 
+  const auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto startIndexKey = dimension == Dimension::Width ? &GridItem::columnStart
+                                                     : &GridItem::rowStart;
+  auto endIndexKey =
+      dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
+
   std::vector<ItemSizeContribution> itemsSpanningFlexible;
+  std::vector<ItemSizeContribution> itemsForContentBasedMin;
+  std::vector<ItemSizeContribution> itemsForMaxContentMin;
   itemsSpanningFlexible.reserve(gridItems.size());
 
   for (const auto& item : gridItems) {
     if (!item.crossesFlexibleTrack(dimension)) {
       continue;
+    }
+
+    bool crossesContentBasedMinimum = false;
+    bool crossesMaxContentMinimum = false;
+    for (size_t i = item.*startIndexKey;
+         i < item.*endIndexKey && i < tracks.size();
+         i++) {
+      const auto& trackSize = tracks[i].trackSize;
+      if (isFlexibleSizingFunction(trackSize.maxSizingFunction)) {
+        crossesContentBasedMinimum = crossesContentBasedMinimum ||
+            trackSize.minSizingFunction.isMinContent() ||
+            trackSize.minSizingFunction.isMaxContent();
+        crossesMaxContentMinimum = crossesMaxContentMinimum ||
+            trackSize.minSizingFunction.isMaxContent();
+      }
     }
 
     auto itemConstraints = calculateItemConstraints(item, dimension);
@@ -542,10 +598,35 @@ void TrackSizing::accommodateSpanningItemsCrossingFlexibleTracks(
         minimumContribution(item, dimension, itemConstraints);
     itemsSpanningFlexible.push_back(
         {.item = &item, .sizeContribution = minContribution});
+
+    if (crossesContentBasedMinimum) {
+      itemsForContentBasedMin.push_back(
+          {.item = &item,
+           .sizeContribution =
+               minContentContribution(item, dimension, itemConstraints)});
+    }
+    if (crossesMaxContentMinimum) {
+      itemsForMaxContentMin.push_back(
+          {.item = &item,
+           .sizeContribution =
+               maxContentContribution(item, dimension, itemConstraints)});
+    }
   }
 
+  // The steps for intrinsic, content-based and max-content minimums, as for
+  // the items that cross no flexible track, with the space going to the
+  // flexible tracks only
   if (!itemsSpanningFlexible.empty()) {
-    distributeSpaceToFlexibleTracksForItems(dimension, itemsSpanningFlexible);
+    distributeSpaceToFlexibleTracksForItems(
+        dimension, itemsSpanningFlexible, AffectedTracks::Intrinsic);
+  }
+  if (!itemsForContentBasedMin.empty()) {
+    distributeSpaceToFlexibleTracksForItems(
+        dimension, itemsForContentBasedMin, AffectedTracks::ContentBased);
+  }
+  if (!itemsForMaxContentMin.empty()) {
+    distributeSpaceToFlexibleTracksForItems(
+        dimension, itemsForMaxContentMin, AffectedTracks::MaxContent);
   }
 }
 
@@ -569,13 +650,22 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
   const auto isAffected = [&](const GridTrack& track) {
     if (affectedSizeType == AffectedSize::BaseSize) {
       const auto& minSizingFunction = track.trackSize.minSizingFunction;
-      return affectedTracks == AffectedTracks::Intrinsic
-          ? isIntrinsicSizingFunction(minSizingFunction, containerSize)
-          : minSizingFunction.isMaxContent();
+      switch (affectedTracks) {
+        case AffectedTracks::Intrinsic:
+          return isIntrinsicSizingFunction(minSizingFunction, containerSize);
+        case AffectedTracks::ContentBased:
+          return minSizingFunction.isMinContent() ||
+              minSizingFunction.isMaxContent();
+        case AffectedTracks::MaxContent:
+        case AffectedTracks::MaxContentBelowFitContentLimit:
+          return minSizingFunction.isMaxContent();
+      }
+      return false;
     }
     const auto& maxSizingFunction = track.trackSize.maxSizingFunction;
     switch (affectedTracks) {
       case AffectedTracks::Intrinsic:
+      case AffectedTracks::ContentBased:
         return isIntrinsicSizingFunction(maxSizingFunction, containerSize);
       case AffectedTracks::MaxContent:
         return isMaxContentMaximum(maxSizingFunction, containerSize);
@@ -585,6 +675,19 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
               track.growthLimit >= maxSizingFunction.value().unwrap());
     }
     return false;
+  };
+  // The affected tracks that take the space an item needs beyond their growth
+  // limits: max-content contributions into base sizes go to the tracks with a
+  // max-content maximum, and all other contributions to the tracks with an
+  // intrinsic one (css-grid-1 §11.5.1)
+  const bool areMaxContentContributions =
+      affectedSizeType == AffectedSize::BaseSize &&
+      affectedTracks == AffectedTracks::MaxContent;
+  const auto growsBeyondLimits = [&](const GridTrack& track) {
+    const auto& maxSizingFunction = track.trackSize.maxSizingFunction;
+    return areMaxContentContributions
+        ? isMaxContentMaximum(maxSizingFunction, containerSize)
+        : isIntrinsicSizingFunction(maxSizingFunction, containerSize);
   };
   // Undefined for a track that no item affects
   std::vector<float> plannedIncrease(tracks.size(), YGUndefined);
@@ -597,16 +700,15 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
     auto end = std::min<size_t>(
         itemSizeContribution.item->*endIndexKey, tracks.size());
     size_t affectedCount = 0;
-    size_t affectedWithIntrinsicMaximum = 0;
+    size_t affectedGrowingBeyondLimits = 0;
     // 2.1 Find the space to distribute
     float totalSpannedTracksSize = 0.0f;
     for (size_t i = start; i < end; i++) {
       auto& track = tracks[i];
       if (isAffected(track)) {
         affectedCount++;
-        if (isIntrinsicSizingFunction(
-                track.trackSize.maxSizingFunction, containerSize)) {
-          affectedWithIntrinsicMaximum++;
+        if (growsBeyondLimits(track)) {
+          affectedGrowingBeyondLimits++;
         }
         // 1. Maintain separately for each affected track a planned increase,
         // initially set to 0.
@@ -684,18 +786,16 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
 
     // 2.4. Distribute space beyond limits, to the affected tracks with an
     // intrinsic maximum, or to all affected tracks if there are none
-    const bool onlyIntrinsicMaximum = affectedWithIntrinsicMaximum > 0;
+    const bool onlyGrowingBeyondLimits = affectedGrowingBeyondLimits > 0;
     const size_t growingCount =
-        onlyIntrinsicMaximum ? affectedWithIntrinsicMaximum : affectedCount;
+        onlyGrowingBeyondLimits ? affectedGrowingBeyondLimits : affectedCount;
     while (spaceToDistribute > 0.0f &&
            !yoga::inexactEquals(spaceToDistribute, 0.0f) && growingCount > 0) {
       auto distributionPerTrack =
           spaceToDistribute / static_cast<float>(growingCount);
       for (size_t i = start; i < end; i++) {
         if (!isAffected(tracks[i]) ||
-            (onlyIntrinsicMaximum &&
-             !isIntrinsicSizingFunction(
-                 tracks[i].trackSize.maxSizingFunction, containerSize))) {
+            (onlyGrowingBeyondLimits && !growsBeyondLimits(tracks[i]))) {
           continue;
         }
         itemIncurredIncrease[i] += distributionPerTrack;
@@ -740,7 +840,8 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
 
 void TrackSizing::distributeSpaceToFlexibleTracksForItems(
     Dimension dimension,
-    const std::vector<ItemSizeContribution>& gridItemSizeContributions) {
+    const std::vector<ItemSizeContribution>& gridItemSizeContributions,
+    AffectedTracks affectedTracks) {
   auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
   auto containerSize = dimension == Dimension::Width ? containerInnerWidth
                                                      : containerInnerHeight;
@@ -749,12 +850,15 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
                                                      : &GridItem::rowStart;
   auto endIndexKey =
       dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
-
+  // The flex factor of a flexible track that takes the space, or undefined
   const auto affectedFlexFactor = [&](const GridTrack& track) {
-    return isIntrinsicSizingFunction(
-               track.trackSize.minSizingFunction, containerSize)
-        ? flexFactor(track)
-        : YGUndefined;
+    const auto& minSizingFunction = track.trackSize.minSizingFunction;
+    const bool isAffected = affectedTracks == AffectedTracks::Intrinsic
+        ? isIntrinsicSizingFunction(minSizingFunction, containerSize)
+        : minSizingFunction.isMaxContent() ||
+            (affectedTracks == AffectedTracks::ContentBased &&
+             minSizingFunction.isMinContent());
+    return isAffected ? flexFactor(track) : YGUndefined;
   };
 
   // Zero for a track that no item affects
@@ -1086,13 +1190,41 @@ float TrackSizing::measureItem(
 // 4. limitedMinContentContribution - min-content clamped by fixed track
 // limits
 
-// Yoga cannot measure an item under a min-content constraint, so this is the
-// max-content contribution
+float TrackSizing::itemMinContentWidth(
+    const GridItem& item,
+    const ItemConstraint& itemConstraints) {
+  return calculateMinContentContribution(
+      item.node,
+      FlexDirection::Row,
+      direction,
+      itemConstraints.containingBlockWidth,
+      itemConstraints.containingBlockHeight,
+      generationCount);
+}
+
+// In the inline axis, the contribution is the width the item states or else
+// the min-content width of its content. An item with a max-content width is
+// measured instead, and so is every item in the block axis, where a height
+// follows from the width the item is given.
 float TrackSizing::minContentContribution(
     const GridItem& item,
     Dimension dimension,
     const ItemConstraint& itemConstraints) {
-  return maxContentContribution(item, dimension, itemConstraints);
+  auto marginForAxis = item.node->style().computeMarginForAxis(
+      dimension == Dimension::Width ? FlexDirection::Row
+                                    : FlexDirection::Column,
+      itemConstraints.containingBlockWidth);
+
+  const bool walk = dimension == Dimension::Width &&
+      !item.node->style().dimension(Dimension::Width).isMaxContent();
+  float contribution = marginForAxis +
+      (walk ? itemMinContentWidth(item, itemConstraints)
+            : measureItem(item, dimension, itemConstraints));
+
+  if (dimension == Dimension::Height) {
+    contribution += item.baselineShim;
+  }
+  return contribution;
 }
 
 float TrackSizing::maxContentContribution(
@@ -1222,13 +1354,7 @@ float TrackSizing::contentBasedMinimum(
   // word of a text. In the block axis the item is measured, because its height
   // follows from the width it is given.
   float result = dimension == Dimension::Width
-      ? calculateMinContentContribution(
-            item.node,
-            FlexDirection::Row,
-            direction,
-            itemConstraints.containingBlockWidth,
-            itemConstraints.containingBlockHeight,
-            generationCount)
+      ? itemMinContentWidth(item, itemConstraints)
       : measureItem(item, dimension, itemConstraints);
   auto fixedLimit = computeFixedTracksLimit(item, dimension);
   if (yoga::isDefined(fixedLimit)) {
@@ -1310,13 +1436,15 @@ bool TrackSizing::isIntrinsicSizingFunction(
     const StyleSizeLength& sizingFunction,
     float referenceLength) {
   return isAutoSizingFunction(sizingFunction, referenceLength) ||
-      sizingFunction.isMaxContent() || sizingFunction.isFitContent();
+      sizingFunction.isMinContent() || sizingFunction.isMaxContent() ||
+      sizingFunction.isFitContent();
 }
 
 bool TrackSizing::isMaxContentMaximum(
     const StyleSizeLength& sizingFunction,
     float referenceLength) {
-  return isIntrinsicSizingFunction(sizingFunction, referenceLength);
+  return isIntrinsicSizingFunction(sizingFunction, referenceLength) &&
+      !sizingFunction.isMinContent();
 }
 
 void TrackSizing::clampGrowthLimitToFitContent(GridTrack& track) {
@@ -1740,6 +1868,9 @@ bool TrackSizing::contributionsChanged(
       continue;
     }
 
+    // Compare the sizes the item is measured at. Its min-content width comes
+    // from a walk of its content, which does not see a size that its aspect
+    // ratio transfers from the height of its grid area.
     float containingBlockWidth =
         dimension == Dimension::Width ? YGUndefined : crossDimBefore;
     float containingBlockHeight =
@@ -1747,7 +1878,7 @@ bool TrackSizing::contributionsChanged(
     auto constraintsBefore = calculateItemConstraints(
         item, containingBlockWidth, containingBlockHeight);
     float contributionBefore =
-        minContentContribution(item, dimension, constraintsBefore);
+        maxContentContribution(item, dimension, constraintsBefore);
 
     containingBlockWidth =
         dimension == Dimension::Width ? YGUndefined : crossDimAfter;
@@ -1756,7 +1887,7 @@ bool TrackSizing::contributionsChanged(
     auto constraintsAfter = calculateItemConstraints(
         item, containingBlockWidth, containingBlockHeight);
     float contributionAfter =
-        minContentContribution(item, dimension, constraintsAfter);
+        maxContentContribution(item, dimension, constraintsAfter);
 
     if (!yoga::inexactEquals(contributionBefore, contributionAfter)) {
       return true;
