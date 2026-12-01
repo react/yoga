@@ -267,3 +267,29 @@
     <div style="height: 20px;"></div>
   </div>
 </div>
+
+<div id="block_percentage_height_in_grown_flex_item" data-errata="None" style="width: 200px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px; min-height: 200px;">
+    <div style="display: block; flex-grow: 1;">
+      <div style="height: 50%;">
+        <div style="height: 40px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="width: 100px; height: 200px;">
+    <div style="display: block; flex-grow: 1;">
+      <div style="height: 50%;">
+        <div style="height: 40px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_sizes_of_grown_block_in_content_sized_root" data-errata="None" style="min-height: 200px;">
+  <div style="display: block; flex-grow: 1; width: 50%;">
+    <div style="height: 50%;">
+      <div style="width: 20px; height: 40px;"></div>
+    </div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
