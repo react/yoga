@@ -388,3 +388,37 @@
   <div style="flex-grow: 1; max-width: 25%; height: 20px;"></div>
   <div style="flex-grow: 1; height: 20px;"></div>
 </div>
+
+<div id="percent_height_of_item_in_row_with_no_available_height" data-errata="None"
+  style="width: 200px; flex-direction: row;">
+  <div style="width: 50px; height: 100px;"></div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; max-height: 10%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; min-height: 50%; max-height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_measured_in_row_of_indefinite_height" data-errata="None"
+  style="width: 200px;">
+  <div style="flex-direction: row; flex-grow: 1;">
+    <div style="width: 50px; height: 100px;"></div>
+    <div style="height: 50%; aspect-ratio: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_wrapping_row_with_no_available_height" data-errata="None"
+  style="width: 100px; flex-direction: row; flex-wrap: wrap;">
+  <div style="width: 50px; height: 100px;"></div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; height: 30px;"></div>
+</div>

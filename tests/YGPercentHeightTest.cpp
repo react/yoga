@@ -42,6 +42,34 @@ TEST(YogaTest, percent_height_of_flex_number_item_in_auto_height_column) {
   YGConfigFree(config);
 }
 
+// With the errata, an item whose percentage height cannot resolve is stretched
+// like an item with no height.
+TEST(YogaTest, percent_height_of_item_in_row_of_unknown_height_by_default) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 200);
+
+  YGNodeRef tall = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(tall, 50);
+  YGNodeStyleSetHeight(tall, 100);
+  YGNodeInsertChild(root, tall, 0);
+
+  YGNodeRef half = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(half, 50);
+  YGNodeStyleSetHeightPercent(half, 50);
+  YGNodeInsertChild(root, half, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(half));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
 // With the errata, a percentage `max-height` in the main axis resolves against
 // the size the column's items consume, when the column's height is not known.
 TEST(YogaTest, percent_max_height_of_growing_item_by_default) {
@@ -146,6 +174,49 @@ TEST(YogaTest, percent_max_height_keeps_initially_frozen_grower) {
   ASSERT_FLOAT_EQ(75, YGNodeLayoutGetHeight(capped));
 
   YGNodeFree(sibling);
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, content_sized_root_resolves_width_and_height_independently) {
+  YGConfigRef config = YGConfigNew();
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetMaxHeight(root, 200);
+
+  YGNodeRef half = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidthPercent(half, 50);
+  YGNodeStyleSetHeightPercent(half, 50);
+  YGNodeInsertChild(root, half, 0);
+
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(content, 20);
+  YGNodeStyleSetHeight(content, 40);
+  YGNodeInsertChild(half, content, 0);
+
+  YGNodeRef sibling = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(sibling, 100);
+  YGNodeStyleSetHeight(sibling, 50);
+  YGNodeInsertChild(root, sibling, 1);
+
+  for (auto widthErrata :
+       {YGErrataNone, YGErrataContentSizedPercentWidthUnresolved}) {
+    for (auto heightErrata :
+         {YGErrataNone, YGErrataPercentHeightAgainstIndefiniteOwner}) {
+      const auto errata = widthErrata | heightErrata;
+      SCOPED_TRACE(errata);
+      YGConfigSetErrata(config, errata);
+      YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+      // The maximum bounds the root's height without making it definite
+      const float height = heightErrata == YGErrataNone ? 40 : 100;
+      EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root));
+      EXPECT_FLOAT_EQ(height + 50, YGNodeLayoutGetHeight(root));
+      EXPECT_FLOAT_EQ(
+          widthErrata == YGErrataNone ? 50 : 100, YGNodeLayoutGetWidth(half));
+      EXPECT_FLOAT_EQ(height, YGNodeLayoutGetHeight(half));
+    }
+  }
+
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
