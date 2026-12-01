@@ -326,6 +326,16 @@
   <div style="height: 10px;"></div>
 </div>
 
+<!-- Below a row the width is unknown, but text still wraps at its max-width. -->
+<div id="auto_min_size_text_below_row_wraps_at_max_width" data-errata="None"
+     data-experiments="MinContentHeightAtGivenWidth"
+     style="width: 200px; height: 20px;">
+  <div style="flex-shrink: 1; flex-direction: row;">
+    <div style="max-width: 50px;">aaaa aaaa aaaa</div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
 <!-- A row's children can be wider than the row, so text below one is not
      taken to wrap. -->
 <div id="auto_min_size_text_below_row_is_not_wrapped" data-errata="None"

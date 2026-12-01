@@ -1018,6 +1018,17 @@ static float contentWidthUnderOwner(
       ownerWidth,
       ownerWidth);
   if (borderBoxWidth.isUndefined()) {
+    // With no width to fill, the box is still no wider than its maximum.
+    borderBoxWidth = boundAxisWithinMinAndMax(
+        node,
+        direction,
+        FlexDirection::Row,
+        style.resolvedMaxDimension(
+            direction, Dimension::Width, ownerWidth, ownerWidth),
+        ownerWidth,
+        ownerWidth);
+  }
+  if (borderBoxWidth.isUndefined()) {
     return YGUndefined;
   }
   return yoga::maxOrDefined(borderBoxWidth.unwrap() - paddingAndBorder, 0.0f);
