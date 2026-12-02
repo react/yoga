@@ -125,3 +125,80 @@
     </div>
   </div>
 </div>
+
+<div id="flex_grow_from_flex_base_size" data-errata="None"
+  style="width: 200px; height: 200px; flex-direction: row;">
+  <div style="width: 50px;">
+    <div style="flex-grow: 1; flex-basis: 0px; min-height: 50px; max-height: 120px;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+  <div style="width: 50px;">
+    <div style="flex-grow: 1; flex-basis: 0px; min-height: 150px;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+  <div style="width: 50px;">
+    <div style="flex-grow: 1; height: 300px; max-height: 100px;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+  <div style="width: 50px;">
+    <div style="flex-basis: 0px; min-height: 50px;"></div>
+    <div style="flex-grow: 1; flex-basis: 0px;"></div>
+  </div>
+</div>
+
+<div id="flex_grow_with_minimum_beside_maximum" data-errata="None"
+  style="width: 110px; height: 50px; flex-direction: row;">
+  <div style="flex-grow: 1; flex-basis: 0px; min-width: 60px;"></div>
+  <div style="flex-grow: 1; flex-basis: 0px; max-width: 20px;"></div>
+</div>
+
+<!-- A minimum and a maximum violation that cancel out: each item is held at
+     its bound, and no free space is redistributed. -->
+<div id="flex_grow_with_cancelling_violations" data-errata="None"
+  style="width: 100px; height: 10px; flex-direction: row;">
+  <div style="flex-grow: 1; flex-basis: 0px; min-width: 60px;"></div>
+  <div style="flex-grow: 1; flex-basis: 0px; max-width: 40px;"></div>
+</div>
+
+<div id="flex_shrink_with_cancelling_violations" data-errata="None"
+  style="width: 100px; height: 10px; flex-direction: row;">
+  <div style="flex-shrink: 1; width: 100px; max-width: 40px;"></div>
+  <div style="flex-shrink: 1; width: 100px; min-width: 60px;"></div>
+</div>
+
+<div id="flex_shrink_with_maximum_beside_minimum" data-errata="None"
+  style="width: 100px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1; width: 200px; max-width: 60px;"></div>
+  <div style="flex-shrink: 1; width: 100px; min-width: 50px;"></div>
+</div>
+
+<div id="flex_shrink_from_flex_base_size" data-errata="None"
+  style="width: 200px; height: 200px;">
+  <div style="height: 50px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 150px; max-width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 150px;"></div>
+  </div>
+  <div style="height: 50px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 50px; min-width: 180px;"></div>
+    <div style="flex-shrink: 1; width: 100px;"></div>
+  </div>
+  <div style="height: 50px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 150px; max-width: 100px;"></div>
+    <div style="width: 150px;"></div>
+  </div>
+</div>
+
+<div id="flex_grow_beside_item_frozen_at_maximum" data-errata="None"
+  style="width: 200px; height: 10px; flex-direction: row;">
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 150px; max-width: 50px;"></div>
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-width: 110px;"></div>
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 0px;"></div>
+</div>
+
+<div id="flex_shrink_beside_item_frozen_at_minimum" data-errata="None"
+  style="width: 200px; height: 10px; flex-direction: row;">
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 20px; min-width: 120px;"></div>
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 100px; max-width: 30px;"></div>
+  <div style="flex-grow: 1; flex-shrink: 1; flex-basis: 100px;"></div>
+</div>
+

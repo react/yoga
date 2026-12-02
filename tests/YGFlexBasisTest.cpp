@@ -35,3 +35,118 @@ TEST(YogaTest, flex_basis_in_content_sized_row_needs_web_flex_basis) {
 
   YGConfigFree(config);
 }
+
+TEST(YogaTest, flex_from_clamped_flex_basis_by_default) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 200);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexGrow(root_child0, 1);
+  YGNodeStyleSetFlexBasis(root_child0, 0);
+  YGNodeStyleSetMinHeight(root_child0, 50);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexGrow(root_child1, 1);
+  YGNodeStyleSetFlexBasis(root_child1, 0);
+  YGNodeInsertChild(root, root_child1, 1);
+
+  // The first item grows from its minimum height
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(125, YGNodeLayoutGetHeight(root_child0));
+  ASSERT_FLOAT_EQ(75, YGNodeLayoutGetHeight(root_child1));
+
+  // It grows from its flex basis
+  YGConfigSetErrata(
+      config,
+      static_cast<YGErrata>(
+          YGConfigGetErrata(config) & ~YGErrataFlexFromClampedFlexBasis));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(root_child0));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// With a default config, the running shrink total reaches zero while the last
+// item still has a shrink factor of its own, so its share is infinite before
+// and after its bounds are applied. Two infinite sizes are no violation.
+TEST(YogaTest, flex_shrink_with_infinite_share_by_default) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 40);
+  YGNodeStyleSetHeight(root, 10);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0, 75);
+  YGNodeStyleSetFlexGrow(root_child0, 1);
+  YGNodeStyleSetFlexShrink(root_child0, 2);
+  YGNodeStyleSetMinWidth(root_child0, 10);
+  YGNodeStyleSetMaxWidth(root_child0, 50);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child1, 75);
+  YGNodeStyleSetFlexShrink(root_child1, 1);
+  YGNodeInsertChild(root, root_child1, 1);
+
+  YGNodeRef root_child2 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child2, 0);
+  YGNodeStyleSetFlexGrow(root_child2, 2);
+  YGNodeStyleSetFlexShrink(root_child2, 2);
+  YGNodeStyleSetMinWidth(root_child2, 25);
+  YGNodeInsertChild(root, root_child2, 2);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(75, YGNodeLayoutGetWidth(root_child1));
+  ASSERT_FLOAT_EQ(28, YGNodeLayoutGetWidth(root_child2));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// The second item's flex basis is infinite: it is a row sized by its content
+// whose only child is absolute, under `justify-content: space-around`. The
+// free space must not count the difference of two infinite sizes, which is NaN.
+TEST(YogaTest, flex_from_infinite_flex_basis_is_not_nan) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(config, YGErrataNone);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexShrink(root_child0, 1);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root_child1, YGFlexDirectionRow);
+  YGNodeStyleSetJustifyContent(root_child1, YGJustifySpaceAround);
+  YGNodeStyleSetMinWidthPercent(root_child1, 90);
+  YGNodeStyleSetFlexGrow(root_child1, 3);
+  YGNodeStyleSetFlexShrink(root_child1, 1);
+  YGNodeInsertChild(root, root_child1, 1);
+
+  YGNodeRef root_child1_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetPositionType(root_child1_child0, YGPositionTypeAbsolute);
+  YGNodeInsertChild(root_child1, root_child1_child0, 0);
+
+  YGNodeCalculateLayout(root, 333.3f, 200, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child1));
+  ASSERT_FLOAT_EQ(300, YGNodeLayoutGetWidth(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}

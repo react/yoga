@@ -64,6 +64,7 @@ export enum Errata {
   MinSizeUndefinedInsteadOfAuto = 8,
   FlexFirstPassUsesRunningTotals = 16,
   FitContentRowKeepsMaxContentWidth = 32,
+  FlexFromClampedFlexBasis = 256,
   All = 2147483647,
   Classic = 2147483646,
 }
@@ -196,6 +197,7 @@ const constants = {
   ERRATA_MIN_SIZE_UNDEFINED_INSTEAD_OF_AUTO: Errata.MinSizeUndefinedInsteadOfAuto,
   ERRATA_FLEX_FIRST_PASS_USES_RUNNING_TOTALS: Errata.FlexFirstPassUsesRunningTotals,
   ERRATA_FIT_CONTENT_ROW_KEEPS_MAX_CONTENT_WIDTH: Errata.FitContentRowKeepsMaxContentWidth,
+  ERRATA_FLEX_FROM_CLAMPED_FLEX_BASIS: Errata.FlexFromClampedFlexBasis,
   ERRATA_ALL: Errata.All,
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
