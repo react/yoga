@@ -121,6 +121,9 @@ class StyleValuePool {
     }
   }
 
+  FloatOptional resolveLength(StyleValueHandle handle, float referenceLength)
+      const;
+
   float getStoredValue(StyleValueHandle handle) const {
     assert(
         handle.type() == StyleValueHandle::Type::Point ||
