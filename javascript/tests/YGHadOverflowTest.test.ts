@@ -6,7 +6,7 @@
  */
 
 import Yoga from 'yoga-layout';
-import {Direction, FlexDirection, Wrap} from 'yoga-layout';
+import {Direction, ExperimentalFeature, FlexDirection, Wrap} from 'yoga-layout';
 
 test('children_overflow_no_wrap_and_no_flex_children', () => {
   const root = Yoga.Node.create();
@@ -107,4 +107,27 @@ test('hadOverflow_included_in_getComputedLayout', () => {
 
   const layout = root.getComputedLayout();
   expect(layout.hadOverflow).toBe(true);
+});
+
+test('flex_overflow_tolerance_is_opt_in', () => {
+  const config = Yoga.Config.create();
+  const root = Yoga.Node.create(config);
+  root.setFlexDirection(FlexDirection.Row);
+  root.setWidth(2999.7);
+
+  for (let index = 0; index < 9; ++index) {
+    const child = Yoga.Node.create(config);
+    child.setWidth(333.3);
+    root.insertChild(child, index);
+  }
+
+  root.calculateLayout(undefined, undefined);
+  expect(root.getComputedHadOverflow()).toBe(true);
+
+  config.setExperimentalFeatureEnabled(
+    ExperimentalFeature.FlexOverflowTolerance,
+    true,
+  );
+  root.calculateLayout(undefined, undefined);
+  expect(root.getComputedHadOverflow()).toBe(false);
 });

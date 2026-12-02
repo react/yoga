@@ -5,6 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <cmath>
+
 #include <yoga/Yoga.h>
 
 #include <yoga/algorithm/BoundAxis.h>
@@ -134,6 +137,38 @@ FlexLine calculateFlexLine(
           totalFlexGrowFactors,
           totalFlexShrinkScaledFactors,
       }};
+}
+
+bool flexLineOverflows(
+    const yoga::Node* node,
+    const FlexLine& line,
+    FlexDirection mainAxis,
+    float innerMainSize,
+    float innerWidth) {
+  if (!node->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::FlexOverflowTolerance) ||
+      !std::isfinite(line.layout.remainingFreeSpace) ||
+      !std::isfinite(innerMainSize)) {
+    return true;
+  }
+
+  // Add unrounded item sizes in double to avoid accumulating float error
+  double used = 0.0;
+  if (line.itemsInFlow.size() > 1) {
+    const float gap = node->style().computeGapForAxis(mainAxis, innerMainSize);
+    used = static_cast<double>(gap) *
+        static_cast<double>(line.itemsInFlow.size() - 1);
+  }
+
+  for (const auto* child : line.itemsInFlow) {
+    used += child->getLayout().measuredDimension(dimension(mainAxis));
+    used += child->style().computeMarginForAxis(mainAxis, innerWidth);
+  }
+
+  // Allow one float step for rounding when resolving the inputs
+  const float scale = std::max(1.0f, innerMainSize);
+  const float tolerance = scale - std::nextafter(scale, 0.0f);
+  return !std::isfinite(used) || used - innerMainSize > tolerance;
 }
 
 } // namespace facebook::yoga
