@@ -57,3 +57,19 @@ TEST(YogaTest, grid_auto_repeat_outside_the_track_list_is_ignored) {
 
   YGNodeFreeRecursive(root);
 }
+
+TEST(YogaTest, grid_auto_fit_outside_the_track_list_collapses_nothing) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 2);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumn(root, 1, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumnsAutoRepeat(
+      root, YGGridAutoRepeatAutoFit, 1, 2);
+  YGNodeInsertChild(root, YGNodeNew(), 0);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(200, YGNodeLayoutGetWidth(root));
+
+  YGNodeFreeRecursive(root);
+}

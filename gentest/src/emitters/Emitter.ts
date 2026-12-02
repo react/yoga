@@ -157,12 +157,10 @@ export default abstract class Emitter {
     _node: string,
     _repeat: GridAutoRepeat,
   ): void {
-    throw new UnsupportedStyleError(
-      'repeat(auto-fill) in grid-template-columns',
-    );
+    throw new UnsupportedStyleError('an auto-repeat in grid-template-columns');
   }
   setGridTemplateRowsAutoRepeat(_node: string, _repeat: GridAutoRepeat): void {
-    throw new UnsupportedStyleError('repeat(auto-fill) in grid-template-rows');
+    throw new UnsupportedStyleError('an auto-repeat in grid-template-rows');
   }
 
   /**

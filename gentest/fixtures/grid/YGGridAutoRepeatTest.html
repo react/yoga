@@ -166,3 +166,67 @@
     <div style="height: 20px"></div>
   </div>
 </div>
+
+<div
+  id="grid_auto_fit_columns_space_between"
+  style="display: grid; width: 350px; justify-content: space-between; grid-template-columns: repeat(auto-fit, 100px)">
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+</div>
+
+<div
+  id="grid_auto_fit_minmax_fr_columns_with_gap"
+  style="display: grid; width: 350px; column-gap: 10px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr))">
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+</div>
+
+<div
+  id="grid_auto_fit_columns_all_occupied"
+  style="display: grid; width: 350px; grid-template-columns: repeat(auto-fit, 100px)">
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+</div>
+
+<div
+  id="grid_auto_fit_columns_keep_line_numbers"
+  style="display: grid; width: 450px; column-gap: 10px; grid-template-columns: repeat(auto-fit, 100px)">
+  <div style="height: 20px; grid-column-start: 3"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 20px; grid-column-start: -2"></div>
+</div>
+
+<div
+  id="grid_auto_fit_columns_spanning_item"
+  style="display: grid; width: 450px; column-gap: 10px; justify-content: end; grid-template-columns: repeat(auto-fit, 100px)">
+  <div style="height: 20px; grid-column: 2 / span 2"></div>
+</div>
+
+<div
+  id="grid_auto_fit_between_fixed_columns"
+  style="display: grid; width: 400px; justify-content: end; grid-template-columns: 50px repeat(auto-fit, 100px) 30px">
+  <div style="height: 20px"></div>
+  <div style="height: 20px"></div>
+</div>
+
+<div
+  id="grid_auto_fit_columns_after_implicit_column"
+  style="display: grid; width: 300px; justify-content: end; grid-auto-columns: 40px; grid-template-columns: repeat(auto-fit, 100px)">
+  <div style="height: 20px; grid-column-start: -5"></div>
+  <div style="height: 20px; grid-column-start: 2"></div>
+</div>
+
+<div
+  id="grid_auto_fit_rows"
+  style="display: grid; width: 100px; height: 250px; align-content: end; grid-template-rows: repeat(auto-fit, 100px)">
+  <div></div>
+</div>
+
+<div
+  id="grid_auto_fit_columns_without_items"
+  style="display: grid; width: 350px; padding: 10px; grid-template-columns: repeat(auto-fit, 100px)">
+
+</div>

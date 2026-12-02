@@ -72,7 +72,7 @@ ENUMS = {
     ],
     "Gutter": ["Column", "Row", "All"],
     "GridTrackType": ["Auto", "Points", "Percent", "Fr", "Minmax"],
-    "GridAutoRepeat": ["None", "AutoFill"],
+    "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [
         # Default: Standards conformant mode
