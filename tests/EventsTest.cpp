@@ -250,6 +250,53 @@ TEST_F(EventTest, layout_events_has_max_measure_cache) {
   ASSERT_EQ(layoutData.maxMeasureCache, 7);
 }
 
+TEST_F(EventTest, grid_does_not_remeasure_empty_item_width_after_sizing_rows) {
+  auto root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypeFr, 1);
+
+  auto item = YGNodeNew();
+  YGNodeStyleSetPadding(item, YGEdgeLeft, 10);
+  YGNodeInsertChild(root, item, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const auto layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+
+  EXPECT_EQ(YGNodeLayoutGetWidth(item), 10);
+  EXPECT_EQ(layoutData.measures, 2);
+  YGNodeFreeRecursive(root);
+}
+
+TEST_F(EventTest, grid_remeasures_width_when_callback_depends_on_row_size) {
+  auto root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypeFr, 1);
+
+  auto item = YGNodeNew();
+  YGNodeSetMeasureFunc(
+      item,
+      [](YGNodeConstRef,
+         float,
+         YGMeasureMode,
+         float height,
+         YGMeasureMode heightMode) {
+        return YGSize{heightMode == YGMeasureModeExactly ? height / 2 : 10, 10};
+      });
+  YGNodeInsertChild(root, item, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetWidth(item), 50);
+  YGNodeFreeRecursive(root);
+}
+
 TEST_F(EventTest, measure_functions_get_wrapped) {
   auto root = YGNodeNew();
   YGNodeSetMeasureFunc(
