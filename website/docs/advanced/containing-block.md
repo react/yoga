@@ -80,9 +80,11 @@ is as wide as its content.
 | A width, such as `width: 50%` beside an 80-wide sibling                                                              | Sizes the container without it, then resolves it against the container's width ([CSS Box Sizing §5.2.1](https://www.w3.org/TR/css-sizing-3/#cyclic-percentage-contribution)). The container is 80 wide and the child is 40.                                                                                                                                                                                                                    | Sizes the container without it, and then leaves the width not set where the container was sized within a limited space: the child is 0 wide. Where the container was sized with no limit, as the content of a horizontal scroll view is, the child is 40 wide.            |
 | A height in a container of automatic height, such as `height: 50%` on a child with 40 of content, in a 300-high root | Sizes the container without it: the container is 40 high. Here the container is an item of a column with a definite height, so its height is definite once it is laid out ([CSS Flexbox §9.8](https://www.w3.org/TR/css-flexbox-1/#definite-sizes)) and the child is 20 high. Where the container's height stays indefinite, the percentage behaves as `auto` ([CSS 2.1 §10.5](https://www.w3.org/TR/CSS21/visudet.html#the-height-property)). | Resolves it against the height available to the container. The container is 150 high and the child is 75. Clearing the `PercentHeightAgainstIndefiniteOwner` erratum gives the browser's result; see [Percentage heights](/docs/styling/width-height#percentage-heights). |
 
-Only the last case has an erratum. The others are the same whatever errata are
-set. Where the containing block has a size of its own, a percentage resolves as
-it does in a browser.
+The percentage-height example changes when `PercentHeightAgainstIndefiniteOwner`
+is cleared. The width examples above use a nested container. For a root without
+a definite width, clear `ContentSizedPercentWidthUnresolved` to resolve its
+children's percentage widths, minimum and maximum widths, margins, paddings
+and horizontal insets against the root's measured width.
 
 <Playground code={`<Layout config={{useWebDefaults: false}}>
   <Node

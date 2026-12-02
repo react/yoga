@@ -287,20 +287,15 @@ TEST(YogaTest, config_update_invalidates_layout_detects_each_property) {
 TEST(YogaTest, config_errata_bitmask_add_remove_operations) {
   auto* config = static_cast<yoga::Config*>(YGConfigNew());
 
-  // Default configs carry the errata that preserve legacy geometry
-  // (MinSizeUndefinedInsteadOfAuto for CSS §4.5 auto-min,
-  // FlexFirstPassUsesRunningTotals for free-space distribution,
-  // FitContentRowKeepsMaxContentWidth for rows sized to fit their content,
-  // FlexFromClampedFlexBasis for the size items flex from,
-  // PercentHeightAgainstIndefiniteOwner for percentage heights,
-  // ContentSizedPercentWidthUnresolved for a content-sized root). Clear them
-  // for this test so we can assert exact equality at the end.
-  config->removeErrata(yoga::Errata::MinSizeUndefinedInsteadOfAuto);
-  config->removeErrata(yoga::Errata::FlexFirstPassUsesRunningTotals);
-  config->removeErrata(yoga::Errata::FitContentRowKeepsMaxContentWidth);
-  config->removeErrata(yoga::Errata::FlexFromClampedFlexBasis);
-  config->removeErrata(yoga::Errata::PercentHeightAgainstIndefiniteOwner);
-  config->removeErrata(yoga::Errata::ContentSizedPercentWidthUnresolved);
+  constexpr auto defaultErrata = yoga::Errata::MinSizeUndefinedInsteadOfAuto |
+      yoga::Errata::FlexFirstPassUsesRunningTotals |
+      yoga::Errata::FitContentRowKeepsMaxContentWidth |
+      yoga::Errata::FlexFromClampedFlexBasis |
+      yoga::Errata::PercentHeightAgainstIndefiniteOwner |
+      yoga::Errata::ContentSizedPercentWidthUnresolved |
+      yoga::Errata::FlexItemPercentMinMaxAgainstContainerOwner;
+  ASSERT_EQ(config->getErrata(), defaultErrata);
+  config->removeErrata(defaultErrata);
 
   // Initially no errata
   ASSERT_FALSE(config->hasErrata(yoga::Errata::StretchFlexBasis));

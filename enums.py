@@ -130,6 +130,12 @@ ENUMS = {
         # has no definite width: it is measured first and then laid out at that
         # width.
         ("ContentSizedPercentWidthUnresolved", 1 << 9),
+        # Resolve the percentages in a flex item's minimum and maximum main
+        # sizes against the size of its container's owner, where CSS resolves
+        # them against the container (CSS 2.1 §10.4, §10.7). Set by default on
+        # new configs to preserve the previous geometry. Clear this bit to
+        # resolve them against the container.
+        ("FlexItemPercentMinMaxAgainstContainerOwner", 1 << 7),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
