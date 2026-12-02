@@ -114,7 +114,7 @@ TEST(YGFlexShrinkAllFrozen, aspect_ratio_sole_shrinkable_item) {
 
       EXPECT_EQ(0.0f, YGNodeLayoutGetWidth(box))
           << "withoutErrata " << withoutErrata << ", flexShrink " << shrink;
-      EXPECT_EQ(0.0f, YGNodeLayoutGetHeight(box))
+      EXPECT_EQ(withoutErrata ? 23.0f : 0.0f, YGNodeLayoutGetHeight(box))
           << "withoutErrata " << withoutErrata << ", flexShrink " << shrink;
       EXPECT_EQ(0.0f, YGNodeLayoutGetLeft(sibling))
           << "withoutErrata " << withoutErrata << ", flexShrink " << shrink;

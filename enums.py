@@ -150,6 +150,9 @@ ENUMS = {
         # Transfer a flex item's aspect ratio using its border box for either box
         # sizing mode. Set by default to preserve existing layouts.
         ("FlexAspectRatioUsesBorderBox", 1 << 10),
+        # Let the flex item's aspect ratio override definite and stretched cross
+        # sizes. Set by default to preserve existing layouts.
+        ("FlexAspectRatioOverridesCrossSize", 1 << 11),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior

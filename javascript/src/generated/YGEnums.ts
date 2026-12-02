@@ -69,6 +69,7 @@ export enum Errata {
   ContentSizedPercentWidthUnresolved = 512,
   FlexItemPercentMinMaxAgainstContainerOwner = 128,
   FlexAspectRatioUsesBorderBox = 1024,
+  FlexAspectRatioOverridesCrossSize = 2048,
   All = 2147483647,
   Classic = 2147483646,
 }
@@ -220,6 +221,7 @@ const constants = {
   ERRATA_CONTENT_SIZED_PERCENT_WIDTH_UNRESOLVED: Errata.ContentSizedPercentWidthUnresolved,
   ERRATA_FLEX_ITEM_PERCENT_MIN_MAX_AGAINST_CONTAINER_OWNER: Errata.FlexItemPercentMinMaxAgainstContainerOwner,
   ERRATA_FLEX_ASPECT_RATIO_USES_BORDER_BOX: Errata.FlexAspectRatioUsesBorderBox,
+  ERRATA_FLEX_ASPECT_RATIO_OVERRIDES_CROSS_SIZE: Errata.FlexAspectRatioOverridesCrossSize,
   ERRATA_ALL: Errata.All,
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
