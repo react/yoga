@@ -7,7 +7,7 @@
  * @format
  */
 
-import Yoga, {GridTrackType, Justify} from 'yoga-layout';
+import Yoga, {Display, GridTrackType, Justify} from 'yoga-layout';
 import type {GridTrackValue} from 'yoga-layout';
 
 test('grid_line_setters_set_each_line', () => {
@@ -58,35 +58,107 @@ test('justify_items_and_justify_self_are_separate_properties', () => {
   expect(node.getJustifySelf()).toBe(Justify.End);
 });
 
-// The C API has no getter for a track list, so this shows only that each
-// setter reaches Yoga. The grid fixtures check the tracks themselves.
-test('grid_track_list_setters_dirty_the_node', () => {
-  const tracks: GridTrackValue[] = [
-    {type: GridTrackType.Points, value: 100},
-    {type: GridTrackType.Percent, value: 50},
-    {type: GridTrackType.Fr, value: 1},
-    {type: GridTrackType.Auto},
-    {
-      type: GridTrackType.Minmax,
-      min: {type: GridTrackType.Points, value: 10},
-      max: {type: GridTrackType.Fr, value: 2},
-    },
-  ];
-  const node = Yoga.Node.create();
-  const setters = [
-    () => node.setGridTemplateColumns(tracks),
-    () => node.setGridTemplateRows(tracks),
-    () => node.setGridAutoColumns(tracks),
-    () => node.setGridAutoRows(tracks),
-  ];
+// Each setter must pass every track to its own list, including both sides of
+// minmax(). The 10px minimum of the last track binds only in the narrow layout.
+// An automatic list sizes the tracks after an explicit 0px track, and the last
+// item of a template is placed from the end of the explicit grid, so neither
+// passes with the tracks set on the other list.
+test.each([
+  [
+    'template_columns',
+    'setGridTemplateColumns',
+    'setGridColumnStart',
+    'left',
+    'width',
+    null,
+  ],
+  [
+    'template_rows',
+    'setGridTemplateRows',
+    'setGridRowStart',
+    'top',
+    'height',
+    null,
+  ],
+  [
+    'auto_columns',
+    'setGridAutoColumns',
+    'setGridColumnStart',
+    'left',
+    'width',
+    'setGridTemplateColumns',
+  ],
+  [
+    'auto_rows',
+    'setGridAutoRows',
+    'setGridRowStart',
+    'top',
+    'height',
+    'setGridTemplateRows',
+  ],
+] as const)(
+  'grid_track_list_setter_sets_%s',
+  (_name, setter, place, offset, size, explicitSetter) => {
+    const tracks: GridTrackValue[] = [
+      {type: GridTrackType.Points, value: 40},
+      {type: GridTrackType.Percent, value: 20},
+      {type: GridTrackType.Fr, value: 1},
+      {type: GridTrackType.Auto},
+      {
+        type: GridTrackType.Minmax,
+        min: {type: GridTrackType.Points, value: 10},
+        max: {type: GridTrackType.Fr, value: 2},
+      },
+    ];
+    const node = Yoga.Node.create();
+    node.setDisplay(Display.Grid);
+    if (explicitSetter !== null) {
+      node[explicitSetter]([{type: GridTrackType.Points, value: 0}]);
+    }
+    const children = tracks.map((_, index) => {
+      const child = Yoga.Node.create();
+      if (explicitSetter !== null) {
+        child[place](index + 2);
+      } else {
+        child[place](index === tracks.length - 1 ? -2 : index + 1);
+      }
+      node.insertChild(child, index);
+      return child;
+    });
+    if (size === 'width') {
+      children[3].setWidth(20);
+    } else {
+      children[3].setHeight(20);
+    }
+    const layoutTracks = (available: number): number[][] => {
+      node.calculateLayout(available, available);
+      return children.map(child => {
+        const layout = child.getComputedLayout();
+        return [layout[offset], layout[size]];
+      });
+    };
 
-  for (const setTracks of setters) {
-    node.calculateLayout(undefined, undefined);
+    layoutTracks(300);
     expect(node.isDirty()).toBe(false);
-    setTracks();
+    node[setter](tracks);
     expect(node.isDirty()).toBe(true);
-  }
-});
+
+    expect(layoutTracks(300)).toEqual([
+      [0, 40],
+      [40, 60],
+      [100, 60],
+      [160, 20],
+      [180, 120],
+    ]);
+    expect(layoutTracks(90)).toEqual([
+      [0, 40],
+      [40, 18],
+      [58, 2],
+      [60, 20],
+      [80, 10],
+    ]);
+  },
+);
 
 // A side of minmax() cannot be a minmax() itself. The setter throws before it
 // changes the node, so the tracks set earlier stay.
