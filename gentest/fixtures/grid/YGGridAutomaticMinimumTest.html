@@ -1,0 +1,23 @@
+<div id="grid_automatic_minimum_margin_fixed_max" style="width: max-content;">
+  <div style="display: grid; grid-template-columns: minmax(auto, 50px); grid-template-rows: 20px;">
+    <div style="margin-left: 10px; margin-right: 10px;"><div style="width: 100px; height: 10px;"></div></div>
+  </div>
+</div>
+
+<div id="grid_automatic_minimum_margin_fixed_max_definite" style="display: grid; width: 200px; grid-template-columns: minmax(auto, 50px); grid-template-rows: 20px; justify-content: start;">
+  <div style="margin-left: 10px; margin-right: 10px;"><div style="width: 100px; height: 10px;"></div></div>
+</div>
+
+<div id="grid_automatic_minimum_explicit_min_width" style="width: max-content;">
+  <div style="display: grid; grid-template-columns: minmax(auto, 0px) auto; grid-template-rows: 20px;">
+    <div style="min-width: 40px;"><div style="width: 100px; height: 10px;"></div></div>
+    <div style="max-width: 30px;"><div style="width: 100px; height: 10px;"></div></div>
+  </div>
+</div>
+
+<div id="grid_automatic_minimum_explicit_min_width_margin" style="width: max-content;">
+  <div style="display: grid; grid-template-columns: minmax(auto, 0px) auto; grid-template-rows: 20px;">
+    <div style="min-width: 40px; margin-left: 15px;"><div style="width: 100px; height: 10px;"></div></div>
+    <div style="max-width: 30px;"><div style="width: 100px; height: 10px;"></div></div>
+  </div>
+</div>
