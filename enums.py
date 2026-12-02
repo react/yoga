@@ -147,6 +147,9 @@ ENUMS = {
         # new configs to preserve the previous geometry. Clear this bit to
         # resolve them against the container.
         ("FlexItemPercentMinMaxAgainstContainerOwner", 1 << 7),
+        # Transfer a flex item's aspect ratio using its border box for either box
+        # sizing mode. Set by default to preserve existing layouts.
+        ("FlexAspectRatioUsesBorderBox", 1 << 10),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
