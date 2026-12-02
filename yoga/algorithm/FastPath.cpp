@@ -74,6 +74,14 @@ inline uint64_t nowNs() {
 constexpr float kUndef = GL_MAX_UNDEF;
 constexpr float kNoMemo = -12345.0f;
 constexpr uint32_t kNone = UINT32_MAX;
+constexpr uint8_t kNoCtx = 0xFF; // ctxF before the first measurement
+constexpr size_t kMaxRetyped = 64;
+
+#if defined(__GNUC__) || defined(__clang__)
+#define FP_ALWAYS_INLINE inline __attribute__((always_inline))
+#else
+#define FP_ALWAYS_INLINE inline
+#endif
 
 inline bool defined(float v) {
   return v < kUndef * 0.5f && !std::isnan(v);
@@ -127,10 +135,14 @@ struct TextCache {
     MeasureMode wm, hm;
     float w, h; // offered inner size
     float rw, rh; // measured inner size
+    // Border-box size Yoga caches for a measured (not exact) axis, computed
+    // as measureNodeWithMeasureFunc does.
+    float bw, bh;
   };
   static constexpr uint8_t kSize = 8;
   Entry e[kSize];
   uint8_t n = 0, next = 0;
+  uint32_t epoch = 0; // layout attempt that last changed this cache
 };
 
 bool axisReusable(MeasureMode m, float v, MeasureMode lm, float lv, float lr) {
@@ -166,6 +178,8 @@ struct Cache {
   bool degenerate = false; // a content box <= 0 was met in this layout
   std::vector<uint32_t> degCand; // parents re-laid out by this layout
   std::vector<uint32_t> staleOut; // nodes the regular algorithm changed
+  // Nodes whose type changed since our last layout (rounded again).
+  std::vector<yoga::Node*> retyped;
   uint32_t freq = 0; // recent use count (cache admission)
   uint32_t fallbackStreak = 0;
   float2 lastRootA{};
@@ -183,11 +197,20 @@ struct Cache {
   std::vector<uint8_t> memoOv; // a text overflowed while computing memoS
   std::vector<float> memoH; // offered height of memoS (with memoX, the key)
   std::vector<uint8_t> memoEH; // exactH of memoS (part of the key)
+  // What the measurements of a parent's text children depend on besides
+  // their own constraints (childMeasureInnerH and textCtxFlags), as of the
+  // last time they were measured.
+  std::vector<float> ctxH;
+  std::vector<uint8_t> ctxF;
   std::vector<uint8_t> hasText, isMeasure, fresh, inel, dirtyFlag, live;
   std::vector<uint8_t> exact, ownOv, hadOv, outOv;
   uint32_t liveCount = 0, garbage = 0, inelCount = 0;
   // ---- text measurement caches (by slot via tc; survive detach) ----
   std::vector<TextCache> tcPool;
+  // Text caches (by slot) as they were before the current layout attempt
+  // changed them, restored if the attempt is abandoned (abortDegenerate).
+  uint32_t tcEpoch = 1;
+  std::vector<std::pair<uint32_t, TextCache>> tcUndo;
   std::unordered_map<const yoga::Node*, uint32_t> detachedTc;
   // Roots of removed subtrees whose (dead) slots are kept until the next
   // compaction, so that re-attaching them costs O(1) per node.
@@ -527,6 +550,8 @@ void growTo(Cache& t, size_t n) {
   t.memoOv.resize(n, 0);
   t.memoH.resize(n);
   t.memoEH.resize(n, 0);
+  t.ctxH.resize(n, 0.0f);
+  t.ctxF.resize(n, kNoCtx);
   t.hasText.resize(n, 0);
   t.isMeasure.resize(n, 0);
   t.fresh.resize(n, 0);
@@ -564,6 +589,8 @@ void initSlot(
   t.memoOv[i] = 0;
   t.memoH[i] = 0.0f;
   t.memoEH[i] = 0;
+  t.ctxH[i] = 0.0f;
+  t.ctxF[i] = kNoCtx;
   t.hasText[i] = 0;
   t.isMeasure[i] = node->hasMeasureFunc() ? 1 : 0;
   t.fresh[i] = 1;
@@ -618,6 +645,8 @@ void moveRun(Cache& t, uint32_t dst, uint32_t src, uint32_t len) {
   mv(t.memoOv);
   mv(t.memoH);
   mv(t.memoEH);
+  mv(t.ctxH);
+  mv(t.ctxF);
   mv(t.hasText);
   mv(t.isMeasure);
   mv(t.fresh);
@@ -1003,6 +1032,8 @@ bool buildFull(
   gRebuilds.fetch_add(1, std::memory_order_relaxed);
   const uint32_t n = static_cast<uint32_t>(t.nodes.size());
   t.tcPool.clear();
+  t.tcUndo.clear();
+  t.retyped.clear();
   t.detachedTc.clear();
   t.detachedRoots.clear();
   t.tc.assign(n, kNone);
@@ -1025,6 +1056,8 @@ bool buildFull(
     t.memoOv[i] = 0;
     t.memoH[i] = 0.0f;
     t.memoEH[i] = 0;
+    t.ctxH[i] = 0.0f;
+    t.ctxF[i] = kNoCtx;
     t.isMeasure[i] = t.count[i] == 0 && node->hasMeasureFunc();
     t.fresh[i] = 1;
     t.dirtyFlag[i] = 0;
@@ -1103,6 +1136,8 @@ void compact(Cache& t) {
   perm(t.memoOv);
   perm(t.memoH);
   perm(t.memoEH);
+  perm(t.ctxH);
+  perm(t.ctxF);
   perm(t.hasText);
   perm(t.isMeasure);
   perm(t.fresh);
@@ -1175,6 +1210,10 @@ void processDirtyNode(Cache& t, uint32_t i) {
   t.inel[i] = bad;
   if (t.packed) {
     pack(n, t.st[i]);
+    if (!meas) {
+      // No longer (or never) a measure leaf: no measured content size.
+      t.st[i].content[0] = t.st[i].content[1] = 0.0f;
+    }
   }
   if (t.tc[i] != kNone) {
     t.tcPool[t.tc[i]] = TextCache{}; // content may have changed
@@ -1281,6 +1320,17 @@ textCacheFind(const Cache& t, uint32_t i, const TextQuery& q) {
   return nullptr;
 }
 
+// Padding and border along axis a, summed in the order
+// measureNodeWithMeasureFunc uses (the packed padding includes the border).
+float stockPaddingAndBorder(const yoga::Node* n, uint32_t a) {
+  const Style& s = n->style();
+  const auto ltr = Direction::LTR;
+  const FlexDirection ax = a == 0 ? FlexDirection::Row : FlexDirection::Column;
+  return s.computeFlexStartPadding(ax, ltr, 0.0f) +
+      s.computeFlexEndPadding(ax, ltr, 0.0f) +
+      s.computeFlexStartBorder(ax, ltr) + s.computeFlexEndBorder(ax, ltr);
+}
+
 // Calls a node's measure function the way measureNodeWithMeasureFunc would,
 // through its measurement cache. `availW`/`availH` are the border-box sizes
 // offered (undefined = max-content); `exactW` selects StretchFit/Exactly for
@@ -1318,6 +1368,11 @@ float2 measureText(
     t.tc[i] = static_cast<uint32_t>(t.tcPool.size() - 1);
   }
   TextCache& c = t.tcPool[t.tc[i]];
+  const GLPacked& p = t.st[i];
+  if (c.epoch != t.tcEpoch) {
+    t.tcUndo.emplace_back(i, c);
+    c.epoch = t.tcEpoch;
+  }
   const YGSize m = t.nodes[i]->measure(q.w, q.wm, q.h, q.hm);
   if (q.wm == MeasureMode::AtMost && m.width > q.w &&
       !inexactEquals(m.width, q.w)) {
@@ -1327,7 +1382,13 @@ float2 measureText(
   r.x = q.wm == MeasureMode::Exactly ? q.w : m.width;
   r.y = q.hm == MeasureMode::Exactly ? q.h : m.height;
   TextCache::Entry& e = c.e[c.next];
-  e = {q.wm, q.hm, q.w, q.h, r.x, r.y};
+  e = {q.wm, q.hm, q.w, q.h, r.x, r.y, NAN, NAN};
+  if (q.wm != MeasureMode::Exactly) {
+    e.bw = gl_bound(p, 0, m.width + stockPaddingAndBorder(t.nodes[i], 0));
+  }
+  if (q.hm != MeasureMode::Exactly) {
+    e.bh = gl_bound(p, 1, m.height + stockPaddingAndBorder(t.nodes[i], 1));
+  }
   c.next = static_cast<uint8_t>((c.next + 1) % TextCache::kSize);
   c.n = std::min<uint8_t>(c.n + 1, TextCache::kSize);
   return r;
@@ -1504,11 +1565,14 @@ void checkDegenerate(Cache& t, uint32_t i) {
 // A measure-function child laid out with an exact size reuses a cached
 // measurement whose size is inexactly equal to it (canUseCachedMeasurement),
 // and keeps the cached size: Yoga's final-layout constraints for child c of p,
-// looked up without measuring.
+// looked up without measuring. Only sizes the measure function returned are
+// kept: an exact entry holds the size offered by an earlier pass, which Yoga
+// computes in its own order (and sometimes twice, with different rounding),
+// so reproducing it would carry that pass's float noise into the result.
 struct CachedTextSize {
   Cache& t;
   uint32_t p;
-  void operator()(uint32_t c, float4& r) const {
+  FP_ALWAYS_INLINE void operator()(uint32_t c, float4& r) const {
     const GLPacked& cs = t.st[c];
     if ((cs.flags & GL_FLAG_MEASURE) == 0u || t.tc[c] == kNone) {
       return;
@@ -1530,11 +1594,11 @@ struct CachedTextSize {
     if (e == nullptr) {
       return;
     }
-    if (q.wm == MeasureMode::Exactly) {
-      r.z = gl_bound(cs, 0, e->rw + cs.padding[0] + cs.padding[2]);
+    if (q.wm == MeasureMode::Exactly && e->wm != MeasureMode::Exactly) {
+      r.z = e->bw;
     }
-    if (q.hm == MeasureMode::Exactly) {
-      r.w = gl_bound(cs, 1, e->rh + cs.padding[1] + cs.padding[3]);
+    if (q.hm == MeasureMode::Exactly && e->hm != MeasureMode::Exactly) {
+      r.w = e->bh;
     }
   }
 };
@@ -1831,6 +1895,27 @@ bool roundAndWrite(Cache& t, uint32_t i, double scale) {
   return absChanged;
 }
 
+// What a text child's measurement depends on in its parent p (see
+// updateTextHeight), besides its own constraints.
+inline uint8_t textCtxFlags(const Cache& t, uint32_t p) {
+  const GLPacked& ps = t.st[p];
+  return static_cast<uint8_t>(
+      (heightFixed(t, p) ? 1u : 0u) | ((gl_dir(ps.flags) & 1u) << 1) |
+      (gl_align_items(ps.flags) << 2));
+}
+
+// Records the text context of parent p; true if it changed.
+inline bool noteTextCtx(Cache& t, uint32_t p) {
+  const float h = childMeasureInnerH(t, p);
+  const uint8_t f = textCtxFlags(t, p);
+  if (std::memcmp(&h, &t.ctxH[p], sizeof(float)) == 0 && f == t.ctxF[p]) {
+    return false;
+  }
+  t.ctxH[p] = h;
+  t.ctxF[p] = f;
+  return true;
+}
+
 // Re-lays out the children of every queued parent (in depth order) and
 // queues children whose size/offered size/exactness changed or are dirty.
 void drainLayoutQueue(Cache& t, bool anyText) {
@@ -1848,6 +1933,17 @@ void drainLayoutQueue(Cache& t, bool anyText) {
     const uint8_t oldOwn = t.ownOv[i];
     layoutParent(t, i, anyText);
     updateChildAvail(t, i);
+    if (anyText && t.hasText[i] && noteTextCtx(t, i)) {
+      // Its text children are measured against another height (or with
+      // another exactness): measure them again.
+      for (uint32_t j = 0; j < k; ++j) {
+        const uint32_t c = f + j;
+        if (t.count[c] == 0 && t.hasText[c]) {
+          t.memoX[c] = kNoMemo;
+          t.textCand.push_back(c);
+        }
+      }
+    }
     t.degCand.push_back(i);
     t.rq.push(i, t.depth[i]);
     if (oldOwn != t.ownOv[i]) {
@@ -1926,16 +2022,6 @@ void incrementalLayout(Cache& t, const RootInfo& ri, bool anyText) {
       t.textCand.push_back(i);
     }
     t.ovCand.push_back(i);
-    // A text child's measurement depends on its parent's style (whether the
-    // parent's height is fixed, see heightFixed), not only on its own
-    // constraints: measure the text children of a changed parent again.
-    for (uint32_t j = 0; j < t.count[i]; ++j) {
-      const uint32_t c = t.first[i] + j;
-      if (t.count[c] == 0 && t.hasText[c]) {
-        t.memoX[c] = kNoMemo;
-        t.textCand.push_back(c);
-      }
-    }
   }
   drainLayoutQueue(t, anyText);
   // Heights of texts whose width/context may have changed; propagate S.y up.
@@ -1989,10 +2075,57 @@ void incrementalLayout(Cache& t, const RootInfo& ri, bool anyText) {
   }
 }
 
+// Slot of node n in t, or kNone if n is not in the tree (as of the arrays).
+uint32_t slotOf(const Cache& t, yoga::Node* n) {
+  // Follow n's position in the Yoga tree, if the arrays have the same shape.
+  uint32_t path[64];
+  uint32_t d = 0;
+  bool ok = true;
+  for (yoga::Node* v = n; v != t.root;) {
+    yoga::Node* o = v->getOwner();
+    if (o == nullptr || d == 64) {
+      ok = false;
+      break;
+    }
+    const auto& kids = o->getChildren();
+    const auto it = std::find(kids.begin(), kids.end(), v);
+    if (it == kids.end()) {
+      ok = false;
+      break;
+    }
+    path[d++] = static_cast<uint32_t>(it - kids.begin());
+    v = o;
+  }
+  if (ok && !t.nodes.empty()) {
+    uint32_t s = 0;
+    while (d > 0 && path[d - 1] < t.count[s]) {
+      s = t.first[s] + path[--d];
+    }
+    if (d == 0 && t.nodes[s] == n && t.live[s]) {
+      return s;
+    }
+  }
+  for (uint32_t i = 0; i < t.nodes.size(); ++i) {
+    if (t.nodes[i] == n && t.live[i]) {
+      return i;
+    }
+  }
+  return kNone;
+}
+
 // A degenerate layout was computed but not written: hand the tree to the
 // regular algorithm. The arrays no longer match the nodes' layouts, so the
 // next fast layout is a full one.
 bool abortDegenerate(Cache& t, yoga::Node* root) {
+  // Measurements made for this layout were not used: forget them, and the
+  // fit-content memos computed from them, as the regular algorithm will not
+  // make them all (e.g. a text measured against a width it overflows).
+  for (size_t k = t.tcUndo.size(); k-- > 0;) {
+    const uint32_t i = t.tcUndo[k].first;
+    t.tcPool[t.tc[i]] = t.tcUndo[k].second;
+    t.memoX[i] = kNoMemo;
+  }
+  t.tcUndo.clear();
   t.q.clear();
   t.rq.clear();
   t.textCand.clear();
@@ -2122,6 +2255,11 @@ void fastPathNoteNodeFreed(const yoga::Node* node) {
     if (c->root == node) {
       c->valid = false;
     }
+    if (!c->retyped.empty()) {
+      c->retyped.erase(
+          std::remove(c->retyped.begin(), c->retyped.end(), node),
+          c->retyped.end());
+    }
   }
 }
 
@@ -2133,10 +2271,14 @@ void fastPathNoteNodeTypeChanged(yoga::Node* node) {
   while (root->getOwner() != nullptr) {
     root = root->getOwner();
   }
-  // Lay the tree out in full next time (also if it is clean), so that every
-  // node is rounded again with its current type.
+  // The node's pixel rounding depends on its type (and nothing else does):
+  // round it again in the next layout, also if the tree is clean.
   if (Cache* c = findCache(root)) {
-    c->haveLayout = false;
+    if (c->retyped.size() < kMaxRetyped) {
+      c->retyped.push_back(node);
+    } else {
+      c->haveLayout = false; // many changes: lay out (and round) everything
+    }
   }
   // A detached subtree is re-attached only if it is unchanged.
   for (auto& c : tCaches) {
@@ -2232,7 +2374,7 @@ static bool tryFastPathLayoutImpl(
   if (!root->isDirty()) {
     if (Cache* c = findCache(root)) {
       if (c->haveLayout && c->trusted && !c->outStale && c->inelCount == 0 &&
-          configCompatible(c->config, config) &&
+          c->retyped.empty() && configCompatible(c->config, config) &&
           c->scale == config->getPointScaleFactor() &&
           std::memcmp(&c->lastOwnerW, &ownerWidth, sizeof(float)) == 0 &&
           std::memcmp(&c->lastOwnerH, &ownerHeight, sizeof(float)) == 0) {
@@ -2324,6 +2466,14 @@ static bool tryFastPathLayoutImpl(
     if (found->garbage > 1024 && found->garbage > found->liveCount) {
       compact(*found);
     }
+    // Retyped nodes: write them again, also if they leave the tree now (a
+    // detached subtree with an unwritten node is not re-attached).
+    for (yoga::Node* n : found->retyped) {
+      const uint32_t s = slotOf(*found, n);
+      if (s != kNone) {
+        found->out[s] = float4{NAN, NAN, NAN, NAN};
+      }
+    }
     refresh(*found);
   }
   Cache& t = *found;
@@ -2369,6 +2519,14 @@ static bool tryFastPathLayoutImpl(
     }
     t.outStale = false;
   }
+  for (yoga::Node* n : t.retyped) {
+    const uint32_t s = slotOf(t, n);
+    if (s != kNone) {
+      t.out[s] = float4{NAN, NAN, NAN, NAN};
+      t.staleOut.push_back(s);
+    }
+  }
+  t.retyped.clear();
 
   const bool anyText = !t.texts.empty();
   const double scale = config->getPointScaleFactor();
@@ -2383,6 +2541,10 @@ static bool tryFastPathLayoutImpl(
   t.ownerH = ownerHeight;
 
   t.degenerate = false;
+  t.tcUndo.clear();
+  if (++t.tcEpoch == 0) {
+    t.tcEpoch = 1;
+  }
   if (incremental) {
     // Only the dirty path and what changed because of it.
     t.degCand.clear();
@@ -2419,10 +2581,13 @@ static bool tryFastPathLayoutImpl(
     // Detached subtrees kept their state for the previous parameters (scale,
     // config, owner size): do not re-attach them.
     t.detachedRoots.clear();
-    // Fit-content memos hold for the previous offered heights (owner or root
-    // size changed): compute them again.
+    // Fit-content memos of containers hold for the previous offered heights
+    // (owner or root size changed): compute them again. A text's memo is
+    // keyed on its offered height.
     for (uint32_t i : t.order) {
-      t.memoX[i] = kNoMemo;
+      if (t.count[i] != 0) {
+        t.memoX[i] = kNoMemo;
+      }
     }
     // Widths (and provisional heights).
     runSweeps(t, ri, anyText);
@@ -2435,6 +2600,11 @@ static bool tryFastPathLayoutImpl(
       }
       if (changed) {
         runSweeps(t, ri, anyText);
+      }
+      for (uint32_t i : t.order) {
+        if (t.count[i] != 0 && t.hasText[i]) {
+          noteTextCtx(t, i);
+        }
       }
     }
     for (uint32_t i : t.order) {

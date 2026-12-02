@@ -233,9 +233,7 @@ class YG_EXPORT Node : public ::YGNode {
     hasNewLayout_ = hasNewLayout;
   }
 
-  void setNodeType(NodeType nodeType) {
-    nodeType_ = nodeType;
-  }
+  void setNodeType(NodeType nodeType);
 
   void setMeasureFunc(YGMeasureFunc measureFunc);
 
