@@ -195,10 +195,11 @@ YGNodeRef cloneTree(YGNodeRef n, YGConfigConstRef config) {
   YGNodeRef c = YGNodeNewWithConfig(config);
   YGNodeCopyStyle(c, n);
   YGNodeSetContext(c, YGNodeGetContext(n));
-  YGNodeSetNodeType(c, YGNodeGetNodeType(n));
   if (YGNodeHasMeasureFunc(n)) {
     YGNodeSetMeasureFunc(c, measureText);
   }
+  // After the measure function, which resets the type to Text.
+  YGNodeSetNodeType(c, YGNodeGetNodeType(n));
   for (size_t i = 0; i < YGNodeGetChildCount(n); ++i) {
     YGNodeInsertChild(c, cloneTree(YGNodeGetChild(n, i), config), i);
   }
@@ -693,4 +694,67 @@ TEST_F(YGFastPathTest, pixel_snapped_text_matches_stock_exactly) {
       }
     }
   }
+}
+
+TEST_F(YGFastPathTest, text_is_measured_again_when_parent_height_becomes_auto) {
+  // A text stretched across a row of fixed height is measured with that
+  // exact height. When the row's height becomes auto, the text must be
+  // measured again even though its own constraints did not change.
+  static float glyphs = 40;
+  YGConfigRef config = YGConfigNew();
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetHeight(root, 25);
+  YGNodeRef row = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetHeight(row, 192.5f);
+  YGNodeRef t = textNode(config, &glyphs);
+  YGNodeStyleSetWidth(t, 54);
+  YGNodeStyleSetPadding(t, YGEdgeVertical, 11);
+  YGNodeInsertChild(row, t, 0);
+  YGNodeRef box = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(box, 80);
+  YGNodeStyleSetHeight(box, 60);
+  YGNodeInsertChild(row, box, 1);
+  YGNodeInsertChild(root, row, 0);
+  YGFastPathSetEnabled(true);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGNodeStyleSetHeightAuto(row);
+  const uint64_t hits = YGFastPathHits();
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_EQ(YGFastPathHits(), hits + 1) << YGFastPathLastFallbackReason();
+  expectSame(layoutOf(root), stockLayoutOfClone(root, config));
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST_F(YGFastPathTest, node_type_change_is_rounded_again) {
+  // Pixel-grid rounding depends on the node type, which can change without
+  // dirtying the node.
+  static float glyphs = 3;
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetPointScaleFactor(config, 3.0f);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeRef t = textNode(config, &glyphs);
+  // Right edge at 21.1pt = 63.3px: rounded to 63px, or up to 64px as text.
+  YGNodeStyleSetPadding(t, YGEdgeLeft, 0.1f);
+  YGNodeInsertChild(root, t, 0);
+  YGFastPathSetEnabled(true);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const float textWidth = YGNodeLayoutGetWidth(t);
+  YGNodeSetNodeType(t, YGNodeTypeDefault);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const auto fresh = stockLayoutOfClone(root, config);
+  EXPECT_NE(textWidth, fresh[1].width) << "test needs a type-dependent width";
+  const auto a = layoutOf(root);
+  ASSERT_EQ(a.size(), fresh.size());
+  for (size_t i = 0; i < a.size(); ++i) {
+    EXPECT_EQ(a[i].width, fresh[i].width) << "node " << i;
+    EXPECT_EQ(a[i].left, fresh[i].left) << "node " << i;
+  }
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
 }

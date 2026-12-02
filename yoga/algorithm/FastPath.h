@@ -25,6 +25,11 @@ void fastPathNoteStockLayout(yoga::Node* root);
 // Called before a node is deleted: forgets any cached state keyed by it.
 void fastPathNoteNodeFreed(const yoga::Node* node);
 
+// Called when a node's type changes. Stock pixel-grid rounding re-reads every
+// node's type on each layout, while the fast path only re-rounds what
+// changed, so the tree's next fast layout re-rounds every node.
+void fastPathNoteNodeTypeChanged(yoga::Node* node);
+
 // Lays out the whole tree rooted at `root` if it is eligible; returns false
 // (touching nothing) otherwise. Does not round to the pixel grid.
 bool tryFastPathLayout(

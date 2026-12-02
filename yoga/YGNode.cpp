@@ -370,7 +370,11 @@ bool YGNodeIsReferenceBaseline(YGNodeConstRef node) {
 }
 
 void YGNodeSetNodeType(YGNodeRef node, YGNodeType nodeType) {
-  return resolveRef(node)->setNodeType(scopedEnum(nodeType));
+  auto* n = resolveRef(node);
+  if (n->getNodeType() != scopedEnum(nodeType)) {
+    fastPathNoteNodeTypeChanged(n);
+  }
+  return n->setNodeType(scopedEnum(nodeType));
 }
 
 YGNodeType YGNodeGetNodeType(YGNodeConstRef node) {
