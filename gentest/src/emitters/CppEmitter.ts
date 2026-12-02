@@ -516,6 +516,10 @@ export class CppEmitter extends Emitter {
     });
   }
 
+  setGridAutoFlow(node: string, value: string): void {
+    this.push(`YGNodeStyleSetGridAutoFlow(${node}, ${value});`);
+  }
+
   setGridTemplateColumns(node: string, tracks: GridTrack[]): void {
     this.emitGridTrackList(
       node,

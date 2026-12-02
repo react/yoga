@@ -810,6 +810,14 @@ export function applyStyles(
         }
         break;
 
+      case 'grid-auto-flow': {
+        const mapped = gridAutoFlowValue(value);
+        if (mapped !== 'YGGridAutoFlowRow') {
+          emitter.setGridAutoFlow(nodeName, mapped);
+        }
+        break;
+      }
+
       case 'grid-column-start':
         emitGridLine(emitter, nodeName, 'column', 'start', value);
         break;
@@ -1030,6 +1038,15 @@ function gutterValue(gutter: string): string {
     all: 'YGGutterAll',
   };
   return map[gutter] ?? gutter;
+}
+
+function gridAutoFlowValue(value: string): string {
+  const map: Record<string, string> = {
+    row: 'YGGridAutoFlowRow',
+    dense: 'YGGridAutoFlowRowDense',
+    'row dense': 'YGGridAutoFlowRowDense',
+  };
+  return map[value] ?? value;
 }
 
 export function parseGridTrackList(value: string): GridTrackList {

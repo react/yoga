@@ -72,6 +72,20 @@ tracks that have no in-flow item in them. Tracks that can grow (`fr` tracks, or
 `auto` tracks with `justify-content: stretch`) then share the whole container
 among the items; tracks of a fixed size keep it.
 
+## Auto-placement
+
+Items without a grid position are placed in order, row by row, and never before
+an item that comes earlier. A large item that does not fit leaves a hole behind
+it. `grid-auto-flow` changes that:
+
+```cpp
+YGNodeStyleSetGridAutoFlow(node, YGGridAutoFlowRowDense);
+```
+
+- **`YGGridAutoFlowRow`** (default): fill each row in turn.
+- **`YGGridAutoFlowRowDense`**: place each item in the first free area, which
+  fills holes and can put an item before an earlier one.
+
 ## Limitations
 
 Yoga's grid leaves these parts of the specifications out, or differs from

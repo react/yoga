@@ -153,6 +153,9 @@ export default abstract class Emitter {
 
   // Styles that only some bindings expose. An emitter overrides these once
   // its binding does.
+  setGridAutoFlow(_node: string, _value: string): void {
+    throw new UnsupportedStyleError('grid-auto-flow');
+  }
   setGridTemplateColumnsAutoRepeat(
     _node: string,
     _repeat: GridAutoRepeat,
