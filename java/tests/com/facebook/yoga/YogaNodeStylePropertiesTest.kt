@@ -96,6 +96,22 @@ class YogaNodeStylePropertiesTest {
   }
 
   @Test
+  fun testJustifyItemsAssignment() {
+    val node = createNode()
+    node.justifyItems = YogaJustify.END
+
+    assertEquals(YogaJustify.END, node.justifyItems)
+  }
+
+  @Test
+  fun testJustifySelfAssignment() {
+    val node = createNode()
+    node.justifySelf = YogaJustify.CENTER
+
+    assertEquals(YogaJustify.CENTER, node.justifySelf)
+  }
+
+  @Test
   fun testJustifyContentAffectsLayout() {
     val node =
         style()
