@@ -946,3 +946,206 @@ TEST(YogaTest, measuring_clean_baseline_row_keeps_layout_of_its_items) {
 
   YGNodeFreeRecursive(root);
 }
+
+TEST(YogaTest, grid_align_baseline_with_margin) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignBaseline);
+  YGNodeStyleSetPositionType(root, YGPositionTypeAbsolute);
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 3);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumn(root, 1, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumn(root, 2, YGGridTrackTypePoints, 100);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetMargin(root_child0, YGEdgeTop, 10);
+  YGNodeStyleSetWidth(root_child0, 100);
+  YGNodeStyleSetHeight(root_child0, 50);
+  YGNodeSetBaselineFunc(root_child0, _baselineFunc);
+  YGNodeInsertChild(root, root_child0, 0);
+  // child0 marginTop (10) + baseline (25) = 35
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child1, 100);
+  YGNodeStyleSetHeight(root_child1, 30);
+  YGNodeSetBaselineFunc(root_child1, _baselineFunc);
+  YGNodeInsertChild(root, root_child1, 1);
+  // child1 baseline (15)
+  // child1 baselineShim = 35 - 15 = 20
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(root));
+  ASSERT_FLOAT_EQ(300, YGNodeLayoutGetWidth(root));
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetHeight(root));
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(root_child0));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetHeight(root_child0));
+
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetLeft(root_child1));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child1));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child1));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, grid_align_baseline_with_padding) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignBaseline);
+  YGNodeStyleSetPositionType(root, YGPositionTypeAbsolute);
+  YGNodeStyleSetPadding(root, YGEdgeTop, 20);
+  YGNodeStyleSetPadding(root, YGEdgeBottom, 20);
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 2);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumn(root, 1, YGGridTrackTypePoints, 100);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0, 100);
+  YGNodeStyleSetHeight(root_child0, 60);
+  YGNodeSetBaselineFunc(root_child0, _baselineFunc);
+  YGNodeInsertChild(root, root_child0, 0);
+  // child0 baseline (30)
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child1, 100);
+  YGNodeStyleSetHeight(root_child1, 40);
+  YGNodeSetBaselineFunc(root_child1, _baselineFunc);
+  YGNodeInsertChild(root, root_child1, 1);
+  // child1 baseline (20)
+  // child1 baselineShim = 30 - 20 = 10
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(root));
+  ASSERT_FLOAT_EQ(200, YGNodeLayoutGetWidth(root));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(root));
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child0));
+  // container padding (20) + child0 baselineShim (0) = 20
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetHeight(root_child0));
+
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetLeft(root_child1));
+  // container padding (20) + child1 baselineShim (10) = 30
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetTop(root_child1));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child1));
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, grid_align_baseline_nested_child) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignBaseline);
+  YGNodeStyleSetPositionType(root, YGPositionTypeAbsolute);
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 2);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeStyleSetGridTemplateColumn(root, 1, YGGridTrackTypePoints, 100);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetMargin(root_child0, YGEdgeTop, 10);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0_child0, 80);
+  YGNodeStyleSetHeight(root_child0_child0, 60);
+  YGNodeSetBaselineFunc(root_child0_child0, _baselineFunc);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+  // child0 baseline (30) + marginTop (10) = 40
+
+  YGNodeRef root_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child1, 100);
+  YGNodeStyleSetHeight(root_child1, 20);
+  YGNodeSetBaselineFunc(root_child1, _baselineFunc);
+  YGNodeInsertChild(root, root_child1, 1);
+  // child1 baseline (10)
+  // child1 baselineShim = 40 - 10 = 30
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(root));
+  ASSERT_FLOAT_EQ(200, YGNodeLayoutGetWidth(root));
+  ASSERT_FLOAT_EQ(70, YGNodeLayoutGetHeight(root));
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(root_child0));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetHeight(root_child0));
+
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child0_child0));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(root_child0_child0));
+  ASSERT_FLOAT_EQ(80, YGNodeLayoutGetWidth(root_child0_child0));
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetHeight(root_child0_child0));
+
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetLeft(root_child1));
+  // baselineShim (30)
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetTop(root_child1));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root_child1));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetHeight(root_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// The baseline of an item is taken at the width its column gives it
+TEST(YogaTest, grid_align_baseline_of_item_that_wraps_in_its_column) {
+  // Text that wraps to three lines of 10 when it is 50 wide or narrower
+  const YGMeasureFunc measureWrappingText = [](YGNodeConstRef /*node*/,
+                                               float width,
+                                               YGMeasureMode widthMode,
+                                               float /*height*/,
+                                               YGMeasureMode /*heightMode*/) {
+    return widthMode != YGMeasureModeUndefined && width <= 50
+        ? YGSize{.width = 50, .height = 30}
+        : YGSize{.width = 150, .height = 10};
+  };
+  const YGBaselineFunc baselineAtBottom = [](YGNodeConstRef /*node*/,
+                                             float /*width*/,
+                                             float height) { return height; };
+
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetAlignItems(root, YGAlignBaseline);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 2);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 50);
+  YGNodeStyleSetGridTemplateColumn(root, 1, YGGridTrackTypePoints, 50);
+
+  YGNodeRef text = YGNodeNew();
+  YGNodeSetMeasureFunc(text, measureWrappingText);
+  YGNodeSetBaselineFunc(text, baselineAtBottom);
+  YGNodeInsertChild(root, text, 0);
+
+  YGNodeRef box = YGNodeNew();
+  YGNodeStyleSetHeight(box, 20);
+  YGNodeInsertChild(root, box, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  // The text is 30 tall with its baseline at its bottom; the box's is at 20
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(text));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(box));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root));
+
+  YGNodeFreeRecursive(root);
+}

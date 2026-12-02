@@ -1,0 +1,75 @@
+<div id="grid_baseline_item_spanning_rows" style="display: grid; width: 200px; grid-template-columns: 100px 100px; grid-template-rows: auto auto; align-items: baseline;">
+  <div style="height: 50px;"></div>
+  <div style="height: 20px; grid-row: 1 / 3;"></div>
+</div>
+
+<!-- Negative top margins put every baseline of the row above the row's top;
+  the items still align to the lowest of them, and get no other offset -->
+<div
+  id="grid_baseline_negative_margins"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: 50px;
+    align-items: baseline;
+  ">
+  <div style="height: 20px; margin-top: -40px"></div>
+  <div style="height: 10px; margin-top: -50px"></div>
+</div>
+
+<div
+  id="grid_baseline_negative_margins_auto_row"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: 100px 100px;
+    align-items: baseline;
+  ">
+  <div style="height: 20px; margin-top: -40px; margin-bottom: 50px"></div>
+  <div style="height: 10px; margin-top: -50px; margin-bottom: 50px"></div>
+</div>
+
+<!-- The items of a row share a baseline whatever their order in the document -->
+<div
+  id="grid_baseline_rows_out_of_order"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: 100px 100px;
+    align-items: baseline;
+  ">
+  <div style="grid-row-start: 2; grid-column-start: 1; height: 50px"></div>
+  <div style="grid-row-start: 1; grid-column-start: 1; height: 70px"></div>
+  <div style="grid-row-start: 2; grid-column-start: 2; height: 20px"></div>
+  <div style="grid-row-start: 1; grid-column-start: 2; height: 30px"></div>
+</div>
+
+<!-- The shim of the second item is 30px. It counts in the item's content
+  contribution, which sizes an auto row, and not in the minimum contribution
+  that its min-height gives a row with a fixed maximum. -->
+<div
+  id="grid_baseline_shim_in_auto_row"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: 100px 100px;
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="min-height: 20px; margin-bottom: 20px"></div>
+</div>
+
+<div
+  id="grid_baseline_shim_not_in_min_height_contribution"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: minmax(auto, 0px);
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="min-height: 20px; margin-bottom: 20px"></div>
+</div>
