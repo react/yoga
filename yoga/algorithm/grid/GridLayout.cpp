@@ -72,12 +72,16 @@ GridTrackList explicitGridTracks(
         style.resolvedMaxDimension(direction, dimension, ownerSize, ownerWidth);
     const FloatOptional minSize =
         style.resolvedMinDimension(direction, dimension, ownerSize, ownerWidth);
+    // A content box is never negative, even when the padding and border
+    // exceed the max or min size
     if (maxSize.isDefined()) {
       // A min size above the max size is the size
-      sizeToFill = yoga::maxOrDefined(maxSize.unwrap(), minSize.unwrap()) -
-          paddingAndBorder;
+      sizeToFill = std::max(
+          0.0f,
+          yoga::maxOrDefined(maxSize.unwrap(), minSize.unwrap()) -
+              paddingAndBorder);
     } else if (minSize.isDefined()) {
-      sizeToFill = minSize.unwrap() - paddingAndBorder;
+      sizeToFill = std::max(0.0f, minSize.unwrap() - paddingAndBorder);
       coverSize = true;
     }
   }
