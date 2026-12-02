@@ -8,7 +8,7 @@
  */
 
 import Emitter from './Emitter.ts';
-import type {ValueWithUnit} from '../types.ts';
+import type {ValueWithUnit, GridTrack, GridTrackValue} from '../types.ts';
 
 function toValueCpp(value: string | number): string {
   const n = value.toString().replace('px', '').replace('%', '');
@@ -52,6 +52,19 @@ function valueWithUnitToString(value: ValueWithUnit): string {
       return 'Stretch';
     case 'undefined':
       return 'YGUndefined';
+  }
+}
+
+function gridTrackValueArgs(track: GridTrackValue): string {
+  switch (track.type) {
+    case 'auto':
+      return 'YGGridTrackTypeAuto, 0';
+    case 'points':
+      return `YGGridTrackTypePoints, ${toValueCpp(track.value)}`;
+    case 'percent':
+      return `YGGridTrackTypePercent, ${toValueCpp(track.value)}`;
+    case 'fr':
+      return `YGGridTrackTypeFr, ${toValueCpp(track.value)}`;
   }
 }
 
@@ -194,6 +207,18 @@ export class CppEmitter extends Emitter {
   setJustifyContent(node: string, value: string): void {
     this.push(
       'YGNodeStyleSetJustifyContent(' + node + ', ' + toValueCpp(value) + ');',
+    );
+  }
+
+  setJustifyItems(node: string, value: string): void {
+    this.push(
+      'YGNodeStyleSetJustifyItems(' + node + ', ' + toValueCpp(value) + ');',
+    );
+  }
+
+  setJustifySelf(node: string, value: string): void {
+    this.push(
+      'YGNodeStyleSetJustifySelf(' + node + ', ' + toValueCpp(value) + ');',
     );
   }
 
@@ -456,5 +481,82 @@ export class CppEmitter extends Emitter {
   setAspectRatio(node: string, value: ValueWithUnit): void {
     const v = valueWithUnitToString(value);
     this.push('YGNodeStyleSetAspectRatio(' + node + ', ' + v + ');');
+  }
+
+  // `list` names the track list and `track` one of its tracks in the C API:
+  // YGNodeStyleSet{list}Count and YGNodeStyleSet{track}[MinMax].
+  private emitGridTrackList(
+    node: string,
+    list: string,
+    track: string,
+    tracks: GridTrack[],
+  ): void {
+    this.push(`YGNodeStyleSet${list}Count(${node}, ${tracks.length});`);
+    tracks.forEach((t, i) => {
+      if (t.type === 'minmax') {
+        this.push(
+          `YGNodeStyleSet${track}MinMax(${node}, ${i}, ${gridTrackValueArgs(
+            t.min,
+          )}, ${gridTrackValueArgs(t.max)});`,
+        );
+      } else {
+        this.push(
+          `YGNodeStyleSet${track}(${node}, ${i}, ${gridTrackValueArgs(t)});`,
+        );
+      }
+    });
+  }
+
+  setGridTemplateColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(
+      node,
+      'GridTemplateColumns',
+      'GridTemplateColumn',
+      tracks,
+    );
+  }
+
+  setGridTemplateRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridTemplateRows', 'GridTemplateRow', tracks);
+  }
+
+  setGridAutoColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoColumns', 'GridAutoColumn', tracks);
+  }
+
+  setGridAutoRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoRows', 'GridAutoRow', tracks);
+  }
+
+  setGridColumnStart(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnStart(${node}, ${value});`);
+  }
+
+  setGridColumnStartSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnStartSpan(${node}, ${value});`);
+  }
+
+  setGridColumnEnd(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnEnd(${node}, ${value});`);
+  }
+
+  setGridColumnEndSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnEndSpan(${node}, ${value});`);
+  }
+
+  setGridRowStart(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowStart(${node}, ${value});`);
+  }
+
+  setGridRowStartSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowStartSpan(${node}, ${value});`);
+  }
+
+  setGridRowEnd(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowEnd(${node}, ${value});`);
+  }
+
+  setGridRowEndSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowEndSpan(${node}, ${value});`);
   }
 }

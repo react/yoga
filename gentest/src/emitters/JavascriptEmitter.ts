@@ -8,7 +8,7 @@
  */
 
 import Emitter from './Emitter.ts';
-import type {ValueWithUnit} from '../types.ts';
+import type {ValueWithUnit, GridTrack, GridTrackValue} from '../types.ts';
 
 function toValueJavascript(value: ValueWithUnit): string {
   switch (value.type) {
@@ -29,6 +29,19 @@ function toValueJavascript(value: ValueWithUnit): string {
   }
 }
 
+function formatGridTrackValueJS(track: GridTrackValue): string {
+  switch (track.type) {
+    case 'auto':
+      return '{type: GridTrackType.Auto}';
+    case 'points':
+      return `{type: GridTrackType.Points, value: ${track.value}}`;
+    case 'percent':
+      return `{type: GridTrackType.Percent, value: ${track.value}}`;
+    case 'fr':
+      return `{type: GridTrackType.Fr, value: ${track.value}}`;
+  }
+}
+
 export class JavascriptEmitter extends Emitter {
   private static enumMap: Record<string, string> = {
     YGAlignAuto: 'Align.Auto',
@@ -40,6 +53,8 @@ export class JavascriptEmitter extends Emitter {
     YGAlignSpaceAround: 'Align.SpaceAround',
     YGAlignSpaceEvenly: 'Align.SpaceEvenly',
     YGAlignBaseline: 'Align.Baseline',
+    YGAlignStart: 'Align.Start',
+    YGAlignEnd: 'Align.End',
     YGDirectionInherit: 'Direction.Inherit',
     YGDirectionLTR: 'Direction.LTR',
     YGDirectionRTL: 'Direction.RTL',
@@ -65,6 +80,10 @@ export class JavascriptEmitter extends Emitter {
     YGJustifySpaceAround: 'Justify.SpaceAround',
     YGJustifySpaceBetween: 'Justify.SpaceBetween',
     YGJustifySpaceEvenly: 'Justify.SpaceEvenly',
+    YGJustifyStretch: 'Justify.Stretch',
+    YGJustifyStart: 'Justify.Start',
+    YGJustifyEnd: 'Justify.End',
+    YGJustifyAuto: 'Justify.Auto',
     YGOverflowHidden: 'Overflow.Hidden',
     YGOverflowClip: 'Overflow.Clip',
     YGOverflowVisible: 'Overflow.Visible',
@@ -78,6 +97,7 @@ export class JavascriptEmitter extends Emitter {
     YGDisplayFlex: 'Display.Flex',
     YGDisplayNone: 'Display.None',
     YGDisplayContents: 'Display.Contents',
+    YGDisplayGrid: 'Display.Grid',
     YGBoxSizingBorderBox: 'BoxSizing.BorderBox',
     YGBoxSizingContentBox: 'BoxSizing.ContentBox',
   };
@@ -120,6 +140,7 @@ export class JavascriptEmitter extends Emitter {
     this.push('Errata,');
     this.push('ExperimentalFeature,');
     this.push('FlexDirection,');
+    this.push('GridTrackType,');
     this.push('Gutter,');
     this.push('Justify,');
     this.push('MeasureMode,');
@@ -230,6 +251,14 @@ export class JavascriptEmitter extends Emitter {
 
   setJustifyContent(node: string, value: string): void {
     this.push(node + '.setJustifyContent(' + this.tr(value) + ');');
+  }
+
+  setJustifyItems(node: string, value: string): void {
+    this.push(node + '.setJustifyItems(' + this.tr(value) + ');');
+  }
+
+  setJustifySelf(node: string, value: string): void {
+    this.push(node + '.setJustifySelf(' + this.tr(value) + ');');
   }
 
   setAlignContent(node: string, value: string): void {
@@ -359,5 +388,74 @@ export class JavascriptEmitter extends Emitter {
 
   setAspectRatio(node: string, value: ValueWithUnit): void {
     this.push(node + '.setAspectRatio(' + toValueJavascript(value) + ');');
+  }
+
+  private emitGridTrackList(
+    node: string,
+    list: string,
+    tracks: GridTrack[],
+  ): void {
+    this.push(`const ${node}${list} = [];`);
+    for (const track of tracks) {
+      if (track.type === 'minmax') {
+        const minVal = formatGridTrackValueJS(track.min);
+        const maxVal = formatGridTrackValueJS(track.max);
+        this.push(
+          `${node}${list}.push({type: GridTrackType.Minmax, min: ${minVal}, max: ${maxVal}});`,
+        );
+      } else {
+        const val = formatGridTrackValueJS(track);
+        this.push(`${node}${list}.push(${val});`);
+      }
+    }
+    this.push(`${node}.set${list}(${node}${list});`);
+  }
+
+  setGridTemplateColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridTemplateColumns', tracks);
+  }
+
+  setGridTemplateRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridTemplateRows', tracks);
+  }
+
+  setGridAutoColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoColumns', tracks);
+  }
+
+  setGridAutoRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoRows', tracks);
+  }
+
+  setGridColumnStart(node: string, value: number): void {
+    this.push(`${node}.setGridColumnStart(${value});`);
+  }
+
+  setGridColumnStartSpan(node: string, value: number): void {
+    this.push(`${node}.setGridColumnStartSpan(${value});`);
+  }
+
+  setGridColumnEnd(node: string, value: number): void {
+    this.push(`${node}.setGridColumnEnd(${value});`);
+  }
+
+  setGridColumnEndSpan(node: string, value: number): void {
+    this.push(`${node}.setGridColumnEndSpan(${value});`);
+  }
+
+  setGridRowStart(node: string, value: number): void {
+    this.push(`${node}.setGridRowStart(${value});`);
+  }
+
+  setGridRowStartSpan(node: string, value: number): void {
+    this.push(`${node}.setGridRowStartSpan(${value});`);
+  }
+
+  setGridRowEnd(node: string, value: number): void {
+    this.push(`${node}.setGridRowEnd(${value});`);
+  }
+
+  setGridRowEndSpan(node: string, value: number): void {
+    this.push(`${node}.setGridRowEndSpan(${value});`);
   }
 }

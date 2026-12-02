@@ -8,7 +8,12 @@
  */
 
 import type Emitter from './emitters/Emitter.ts';
-import type {ParsedStyles, ValueWithUnit} from './types.ts';
+import type {
+  ParsedStyles,
+  ValueWithUnit,
+  GridTrack,
+  GridTrackValue,
+} from './types.ts';
 
 const INVISIBLE_BORDER_STYLES = new Set(['none', 'initial']);
 
@@ -52,6 +57,14 @@ function expandShorthand(
   value: string,
 ): void {
   switch (prop) {
+    case 'grid-column':
+    case 'grid-row': {
+      const [start, end = 'auto'] = value.split('/').map(s => s.trim());
+      styles.set(`${prop}-start`, start);
+      styles.set(`${prop}-end`, end);
+      break;
+    }
+
     case 'flex': {
       // Only handle `flex: N` (single numeric value) as used in fixtures
       const n = parseFloat(value);
@@ -103,6 +116,22 @@ export function applyStyles(
           emitter.setFlexDirection(nodeName, flexDirectionValue(value));
         }
         break;
+
+      case 'justify-items': {
+        const mapped = justifyValue(value);
+        if (mapped !== undefined) {
+          emitter.setJustifyItems(nodeName, mapped);
+        }
+        break;
+      }
+
+      case 'justify-self': {
+        const mapped = justifyValue(value);
+        if (mapped !== undefined) {
+          emitter.setJustifySelf(nodeName, mapped);
+        }
+        break;
+      }
 
       case 'flex-wrap':
         if (value !== 'nowrap') {
@@ -748,6 +777,40 @@ export function applyStyles(
         }
         break;
       }
+
+      case 'grid-template-columns':
+        if (value !== 'none') {
+          emitter.setGridTemplateColumns(nodeName, parseGridTrackList(value));
+        }
+        break;
+      case 'grid-template-rows':
+        if (value !== 'none') {
+          emitter.setGridTemplateRows(nodeName, parseGridTrackList(value));
+        }
+        break;
+      case 'grid-auto-columns':
+        if (value !== 'auto') {
+          emitter.setGridAutoColumns(nodeName, parseGridTrackList(value));
+        }
+        break;
+      case 'grid-auto-rows':
+        if (value !== 'auto') {
+          emitter.setGridAutoRows(nodeName, parseGridTrackList(value));
+        }
+        break;
+
+      case 'grid-column-start':
+        emitGridLine(emitter, nodeName, 'column', 'start', value);
+        break;
+      case 'grid-column-end':
+        emitGridLine(emitter, nodeName, 'column', 'end', value);
+        break;
+      case 'grid-row-start':
+        emitGridLine(emitter, nodeName, 'row', 'start', value);
+        break;
+      case 'grid-row-end':
+        emitGridLine(emitter, nodeName, 'row', 'end', value);
+        break;
     }
   }
 }
@@ -921,6 +984,7 @@ function displayValue(value: string): string {
     flex: 'YGDisplayFlex',
     none: 'YGDisplayNone',
     contents: 'YGDisplayContents',
+    grid: 'YGDisplayGrid',
   };
   return map[value] ?? value;
 }
@@ -955,6 +1019,84 @@ function gutterValue(gutter: string): string {
     all: 'YGGutterAll',
   };
   return map[gutter] ?? gutter;
+}
+
+export function parseGridTrackList(value: string): GridTrack[] {
+  // Split between tracks, not at the space inside minmax(a, b)
+  const parts: string[] = [];
+  let end = 0;
+  for (const part of value.matchAll(/[^\s(]+(?:\([^)]*\))?/g)) {
+    const start = part.index ?? 0;
+    rejectUnparsedTrackText(value, value.slice(end, start));
+    parts.push(part[0]);
+    end = start + part[0].length;
+  }
+  rejectUnparsedTrackText(value, value.slice(end));
+  return parts.map((part): GridTrack => {
+    const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
+    return minmax
+      ? {
+          type: 'minmax',
+          min: parseGridTrackValue(minmax[1].trim()),
+          max: parseGridTrackValue(minmax[2].trim()),
+        }
+      : parseGridTrackValue(part);
+  });
+}
+
+// Chrome drops a declaration it cannot parse, so text the pattern skipped,
+// such as an unmatched parenthesis, must not produce tracks
+function rejectUnparsedTrackText(list: string, skipped: string): void {
+  if (skipped.trim() !== '') {
+    throw new Error(
+      `gentest cannot parse "${skipped.trim()}" in the grid track list "${list}". Chrome ignores a track list that is not valid CSS, so the generated test would not match the fixture. Correct the list.`,
+    );
+  }
+}
+
+function parseGridTrackValue(value: string): GridTrackValue {
+  if (value === 'auto') {
+    return {type: 'auto'};
+  }
+  // A whole CSS number and its unit: parseFloat alone would accept "20empx"
+  const match = value.match(
+    /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)(px|%|fr)?$/,
+  );
+  const number = match ? Number(match[1]) : NaN;
+  // A track size cannot be negative (css-grid-1 §7.2.1)
+  if (match && Number.isFinite(number) && number >= 0) {
+    const unit = match[2];
+    if (unit === 'px' || (unit === undefined && number === 0)) {
+      return {type: 'points', value: number};
+    }
+    if (unit === '%') {
+      return {type: 'percent', value: number};
+    }
+    if (unit === 'fr') {
+      return {type: 'fr', value: number};
+    }
+  }
+  throw new Error(
+    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
+  );
+}
+
+function emitGridLine(
+  emitter: Emitter,
+  nodeName: string,
+  axis: 'row' | 'column',
+  side: 'start' | 'end',
+  value: string,
+): void {
+  if (value === 'auto') {
+    return;
+  }
+  const isSpan = value.startsWith('span ');
+  const line = parseInt(isSpan ? value.substring('span '.length) : value, 10);
+  const setter = `setGrid${axis === 'column' ? 'Column' : 'Row'}${
+    side === 'start' ? 'Start' : 'End'
+  }${isSpan ? 'Span' : ''}` as const;
+  emitter[setter](nodeName, line);
 }
 
 export function getFlexDirectionForMeasure(styles: ParsedStyles): string {
