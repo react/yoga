@@ -20,6 +20,7 @@ TEST(YogaTest, grid_spanning_item_beyond_limits_reaches_exact_size) {
   YGNodeRef root = YGNodeNewWithConfig(config);
   YGNodeStyleSetDisplay(root, YGDisplayGrid);
   YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetJustifyContent(root, YGJustifyFlexStart);
   YGNodeStyleSetGridTemplateColumnsCount(root, 2);
   YGNodeStyleSetGridTemplateColumnMinMax(
       root, 0, YGGridTrackTypeAuto, 0, YGGridTrackTypePoints, 20);

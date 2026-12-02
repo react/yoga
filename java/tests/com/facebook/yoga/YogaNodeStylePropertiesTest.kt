@@ -84,7 +84,7 @@ class YogaNodeStylePropertiesTest {
   fun testJustifyContentDefault() {
     val node = createNode()
 
-    assertEquals(YogaJustify.FLEX_START, node.justifyContent)
+    assertEquals(YogaJustify.AUTO, node.justifyContent)
   }
 
   @Test
@@ -176,7 +176,7 @@ class YogaNodeStylePropertiesTest {
   fun testAlignContentDefault() {
     val node = createNode()
 
-    assertEquals(YogaAlign.FLEX_START, node.alignContent)
+    assertEquals(YogaAlign.AUTO, node.alignContent)
   }
 
   @Test

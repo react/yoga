@@ -26,6 +26,7 @@ import {
 import type {GridTrackValue} from 'yoga-layout';
 
 export type AlignContent =
+  | 'normal'
   | 'flex-start'
   | 'flex-end'
   | 'center'
@@ -38,6 +39,7 @@ export type AlignItems =
   'flex-start' | 'flex-end' | 'center' | 'stretch' | 'baseline';
 
 export type JustifyContent =
+  | 'normal'
   | 'flex-start'
   | 'flex-end'
   | 'center'
@@ -359,6 +361,8 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
 
 function alignContent(str?: AlignContent): Align {
   switch (str) {
+    case 'normal':
+      return Align.Auto;
     case 'flex-start':
       return Align.FlexStart;
     case 'flex-end':
@@ -457,6 +461,8 @@ function flexWrap(str?: 'wrap' | 'nowrap' | 'wrap-reverse'): Wrap {
 
 function justifyContent(str?: JustifyContent): Justify {
   switch (str) {
+    case 'normal':
+      return Justify.Auto;
     case 'flex-start':
       return Justify.FlexStart;
     case 'flex-end':

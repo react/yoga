@@ -1,6 +1,7 @@
 <!-- https://github.com/DioxusLabs/taffy/blob/3cc24a253541875779d524c4c86b9d1bc8660ddf/test_fixtures/grid/grid_percent_items_nested_moderate.html#L13C1-L16C7 -->
 
-<div id="grid_percent_items_nested_moderate" data-test-rounding="false" style="display: grid; width: 200px; padding: 3px;">
+<!-- Disabled until #2215: Chrome truncates percentage lengths to 1/64 px: in LTR the inner item's right edge is at 56.484375 px in Chrome and 56.5 px in Yoga, so its width rounds to 38 in Chrome and 39 in Yoga -->
+<div id="grid_percent_items_nested_moderate" data-test-rounding="false" data-disabled="true" style="display: grid; width: 200px; padding: 3px;">
   <div style="display: grid; width: 50%; margin: 5px; padding: 3%;">
     <div style="width: 45%; margin: 5%; padding: 3px;"></div>
   </div>
