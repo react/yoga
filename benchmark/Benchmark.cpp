@@ -264,6 +264,8 @@ void setStylesFromJson(const json& j, YGNodeRef node) {
       } else if (unit == YGUnitPercent) {
         YGNodeStyleSetMaxWidthPercent(node, value["value"]);
       }
+    } else {
+      setGridStyleFromJson(node, key, value);
     }
   }
 }

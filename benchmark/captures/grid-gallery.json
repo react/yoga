@@ -1,0 +1,223 @@
+{
+  "layout-inputs": {
+    "available-height": 400,
+    "available-width": 560,
+    "owner-direction": "ltr"
+  },
+  "tree": {
+    "children": [
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-column-end": {
+            "span": 2
+          },
+          "height": {
+            "unit": "px",
+            "value": 64
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-row-end": {
+            "span": 2
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-column-start": 5
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-column-end": {
+            "span": 3
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "height": {
+            "unit": "px",
+            "value": 52
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "height": {
+            "unit": "px",
+            "value": 44
+          },
+          "justify-self": "center",
+          "width": {
+            "unit": "px",
+            "value": 60
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-column-end": {
+            "span": 2
+          }
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "grid-column-start": -2,
+          "grid-row-start": 1
+        }
+      },
+      {
+        "children": [
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "grid-row-end": {
+                "span": 2
+              },
+              "width": {
+                "unit": "px",
+                "value": 30
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "width": {
+                "unit": "px",
+                "value": 40
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "width": {
+                "unit": "px",
+                "value": 20
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "width": {
+                "unit": "px",
+                "value": 50
+              }
+            }
+          }
+        ],
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "column-gap": {
+            "unit": "px",
+            "value": 4
+          },
+          "display": "grid",
+          "grid-auto-columns": [
+            "max-content"
+          ],
+          "grid-auto-flow": "column-dense",
+          "grid-column-end": {
+            "span": 2
+          },
+          "grid-template-rows": [
+            {
+              "unit": "px",
+              "value": 24
+            },
+            {
+              "unit": "px",
+              "value": 24
+            }
+          ],
+          "justify-content": "stretch"
+        }
+      },
+      {
+        "config": {
+          "errata": "all"
+        },
+        "style": {}
+      }
+    ],
+    "config": {
+      "errata": "all"
+    },
+    "style": {
+      "align-content": "start",
+      "column-gap": {
+        "unit": "px",
+        "value": 8
+      },
+      "display": "grid",
+      "grid-auto-flow": "row-dense",
+      "grid-auto-rows": [
+        {
+          "minmax": {
+            "max": "auto",
+            "min": {
+              "unit": "px",
+              "value": 48
+            }
+          }
+        }
+      ],
+      "grid-template-columns": [
+        {
+          "repeat": "auto-fill",
+          "tracks": [
+            {
+              "unit": "px",
+              "value": 100
+            }
+          ]
+        }
+      ],
+      "justify-content": "space-between",
+      "row-gap": {
+        "unit": "px",
+        "value": 8
+      }
+    }
+  }
+}
