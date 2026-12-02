@@ -14,6 +14,7 @@ import wrapAssembly from './wrapAssembly.ts';
 export type {
   Config,
   DirtiedFunction,
+  GridTrackValue,
   MeasureFunction,
   Node,
   Yoga,

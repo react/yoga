@@ -9,7 +9,7 @@
 
 // @ts-nocheck
 
-import {Unit, Direction} from './generated/YGEnums.ts';
+import {Unit, Direction, GridTrackType} from './generated/YGEnums.ts';
 import YGEnums from './generated/YGEnums.ts';
 
 import type {
@@ -46,6 +46,13 @@ type Size = {
 type Value = {
   unit: Unit;
   value: number;
+};
+
+export type GridTrackValue = {
+  type: GridTrackType;
+  value?: number;
+  min?: GridTrackValue;
+  max?: GridTrackValue;
 };
 
 export type Config = {
@@ -103,7 +110,13 @@ export type Node = {
   getFlexShrink(): number;
   getFlexWrap(): Wrap;
   getHeight(): Value;
+  getGridColumnEnd(): number;
+  getGridColumnStart(): number;
+  getGridRowEnd(): number;
+  getGridRowStart(): number;
   getJustifyContent(): Justify;
+  getJustifyItems(): Justify;
+  getJustifySelf(): Justify;
   getGap(gutter: Gutter): Value;
   getMargin(edge: Edge): Value;
   getMaxHeight(): Value;
@@ -170,6 +183,8 @@ export type Node = {
   setHeightPercent(height: number | undefined): void;
   setHeightStretch(): void;
   setJustifyContent(justifyContent: Justify): void;
+  setJustifyItems(justifyItems: Justify): void;
+  setJustifySelf(justifySelf: Justify): void;
   setGap(gutter: Gutter, gapLength: number | `${number}%` | undefined): Value;
   setGapPercent(gutter: Gutter, gapLength: number | undefined): Value;
   setMargin(
@@ -260,6 +275,18 @@ export type Node = {
   unsetDirtiedFunc(): void;
   unsetMeasureFunc(): void;
   setAlwaysFormsContainingBlock(alwaysFormsContainingBlock: boolean): void;
+  setGridTemplateColumns(tracks: GridTrackValue[]): void;
+  setGridTemplateRows(tracks: GridTrackValue[]): void;
+  setGridAutoColumns(tracks: GridTrackValue[]): void;
+  setGridAutoRows(tracks: GridTrackValue[]): void;
+  setGridColumnStart(value: number): void;
+  setGridColumnStartSpan(span: number): void;
+  setGridColumnEnd(value: number): void;
+  setGridColumnEndSpan(span: number): void;
+  setGridRowStart(value: number): void;
+  setGridRowStartSpan(span: number): void;
+  setGridRowEnd(value: number): void;
+  setGridRowEndSpan(span: number): void;
 };
 
 export type Yoga = {
@@ -363,6 +390,58 @@ export default function wrapAssembly(lib: any): Yoga {
     } else {
       return method.call(this, ...args);
     }
+  }
+
+  // Sets a grid track list through the three C functions for that list. A
+  // side of minmax() that has no type of its own is auto, and a track without
+  // a value has the value 0, which the auto type ignores.
+  function setGridTracks(
+    nodePtr: number,
+    tracks: GridTrackValue[],
+    setCount: (nodePtr: number, count: number) => void,
+    setTrack: (
+      nodePtr: number,
+      index: number,
+      type: GridTrackType,
+      value: number,
+    ) => void,
+    setTrackMinMax: (
+      nodePtr: number,
+      index: number,
+      minType: GridTrackType,
+      minValue: number,
+      maxType: GridTrackType,
+      maxValue: number,
+    ) => void,
+  ): void {
+    // Reject a nested minmax() before changing the node: the C functions take
+    // one type and one value for each side
+    for (const track of tracks) {
+      if (
+        track.type === GridTrackType.Minmax &&
+        (track.min?.type === GridTrackType.Minmax ||
+          track.max?.type === GridTrackType.Minmax)
+      ) {
+        throw new Error(
+          'A minmax() grid track was given a minmax() track as one of its sides. CSS minmax() does not nest. Give each side a type of Auto, Points, Percent or Fr.',
+        );
+      }
+    }
+    setCount(nodePtr, tracks.length);
+    tracks.forEach((track, index) => {
+      if (track.type === GridTrackType.Minmax) {
+        setTrackMinMax(
+          nodePtr,
+          index,
+          track.min?.type ?? GridTrackType.Auto,
+          track.min?.value ?? 0,
+          track.max?.type ?? GridTrackType.Auto,
+          track.max?.value ?? 0,
+        );
+      } else {
+        setTrack(nodePtr, index, track.type, track.value ?? 0);
+      }
+    });
   }
 
   // --- FinalizationRegistry for automatic cleanup ---
@@ -517,6 +596,14 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setJustifyContent(justifyContent: Justify): void {
       lib._YGNodeStyleSetJustifyContent(this._ptr, justifyContent);
+    }
+
+    setJustifyItems(justifyItems: Justify): void {
+      lib._YGNodeStyleSetJustifyItems(this._ptr, justifyItems);
+    }
+
+    setJustifySelf(justifySelf: Justify): void {
+      lib._YGNodeStyleSetJustifySelf(this._ptr, justifySelf);
     }
 
     setDirection(direction: Direction): void {
@@ -771,6 +858,78 @@ export default function wrapAssembly(lib: any): Yoga {
       );
     }
 
+    setGridTemplateColumns(tracks: GridTrackValue[]): void {
+      setGridTracks(
+        this._ptr,
+        tracks,
+        lib._YGNodeStyleSetGridTemplateColumnsCount,
+        lib._YGNodeStyleSetGridTemplateColumn,
+        lib._YGNodeStyleSetGridTemplateColumnMinMax,
+      );
+    }
+
+    setGridTemplateRows(tracks: GridTrackValue[]): void {
+      setGridTracks(
+        this._ptr,
+        tracks,
+        lib._YGNodeStyleSetGridTemplateRowsCount,
+        lib._YGNodeStyleSetGridTemplateRow,
+        lib._YGNodeStyleSetGridTemplateRowMinMax,
+      );
+    }
+
+    setGridAutoColumns(tracks: GridTrackValue[]): void {
+      setGridTracks(
+        this._ptr,
+        tracks,
+        lib._YGNodeStyleSetGridAutoColumnsCount,
+        lib._YGNodeStyleSetGridAutoColumn,
+        lib._YGNodeStyleSetGridAutoColumnMinMax,
+      );
+    }
+
+    setGridAutoRows(tracks: GridTrackValue[]): void {
+      setGridTracks(
+        this._ptr,
+        tracks,
+        lib._YGNodeStyleSetGridAutoRowsCount,
+        lib._YGNodeStyleSetGridAutoRow,
+        lib._YGNodeStyleSetGridAutoRowMinMax,
+      );
+    }
+
+    setGridColumnStart(value: number): void {
+      lib._YGNodeStyleSetGridColumnStart(this._ptr, value);
+    }
+
+    setGridColumnStartSpan(span: number): void {
+      lib._YGNodeStyleSetGridColumnStartSpan(this._ptr, span);
+    }
+
+    setGridColumnEnd(value: number): void {
+      lib._YGNodeStyleSetGridColumnEnd(this._ptr, value);
+    }
+
+    setGridColumnEndSpan(span: number): void {
+      lib._YGNodeStyleSetGridColumnEndSpan(this._ptr, span);
+    }
+
+    setGridRowStart(value: number): void {
+      lib._YGNodeStyleSetGridRowStart(this._ptr, value);
+    }
+
+    setGridRowStartSpan(span: number): void {
+      lib._YGNodeStyleSetGridRowStartSpan(this._ptr, span);
+    }
+
+    setGridRowEnd(value: number): void {
+      lib._YGNodeStyleSetGridRowEnd(this._ptr, value);
+    }
+
+    setGridRowEndSpan(span: number): void {
+      lib._YGNodeStyleSetGridRowEndSpan(this._ptr, span);
+    }
+
     // --- Style getters ---
     getPositionType(): PositionType {
       return lib._YGNodeStyleGetPositionType(this._ptr);
@@ -803,6 +962,30 @@ export default function wrapAssembly(lib: any): Yoga {
 
     getJustifyContent(): Justify {
       return lib._YGNodeStyleGetJustifyContent(this._ptr);
+    }
+
+    getJustifyItems(): Justify {
+      return lib._YGNodeStyleGetJustifyItems(this._ptr);
+    }
+
+    getJustifySelf(): Justify {
+      return lib._YGNodeStyleGetJustifySelf(this._ptr);
+    }
+
+    getGridColumnStart(): number {
+      return lib._YGNodeStyleGetGridColumnStart(this._ptr);
+    }
+
+    getGridColumnEnd(): number {
+      return lib._YGNodeStyleGetGridColumnEnd(this._ptr);
+    }
+
+    getGridRowStart(): number {
+      return lib._YGNodeStyleGetGridRowStart(this._ptr);
+    }
+
+    getGridRowEnd(): number {
+      return lib._YGNodeStyleGetGridRowEnd(this._ptr);
     }
 
     getDirection(): Direction {
