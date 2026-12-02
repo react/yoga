@@ -251,14 +251,12 @@
 <!-- A min-content height is the height of the content at the box's width
      (css-sizing-3 §2.1), so text in a column keeps the lines it wraps to. -->
 <div id="auto_min_size_text_keeps_wrapped_lines" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 20px;">
   <div style="flex-shrink: 1;">aaaa aaaa aaaa</div>
   <div style="height: 10px;"></div>
 </div>
 
 <div id="auto_min_size_nested_text_keeps_wrapped_lines" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 20px;">
   <div style="flex-shrink: 1;">
     <div style="margin-bottom: 5px;">aaaa aaaa aaaa</div>
@@ -269,21 +267,18 @@
 <!-- The text wraps at its own content width: the width it states, or the
      container's less its margins, less its padding and border. -->
 <div id="auto_min_size_text_wraps_inside_margin_and_padding" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 110px; height: 20px;">
   <div style="flex-shrink: 1; margin: 0 10px; padding: 0 20px;">aaaa aaaa aaaa</div>
   <div style="height: 10px;"></div>
 </div>
 
 <div id="auto_min_size_text_wraps_at_stated_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 110px; height: 20px;">
   <div style="flex-shrink: 1; width: 50%; padding: 0 5px;">aaaa aaaa aaaa</div>
   <div style="height: 10px;"></div>
 </div>
 
 <div id="auto_min_size_text_wraps_at_stated_content_box_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 200px; height: 20px;">
   <div style="flex-shrink: 1; box-sizing: content-box; width: 90px; padding: 0 20px;">aaaa aaaa aaaa</div>
   <div style="height: 15px;"></div>
@@ -292,7 +287,6 @@
 <!-- The width of each box above the text counts, and the text's own minimum
      and maximum. -->
 <div id="auto_min_size_text_wraps_inside_padded_parent" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 110px; height: 20px;">
   <div style="flex-shrink: 1; padding: 0 30px;">
     <div>aaaa aaaa aaaa</div>
@@ -303,7 +297,6 @@
 <!-- A percentage margin below the item resolves against the width of the box
      around it: the item's content is 150 wide, so the margin is 15. -->
 <div id="auto_min_size_percent_margin_resolves_against_parent_content_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 200px; height: 50px;">
   <div style="flex-shrink: 1; padding-left: 50px;">
     <div style="height: 10px; margin-top: 10%;"></div>
@@ -312,7 +305,6 @@
 </div>
 
 <div id="auto_min_size_text_fits_wider_parent" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 15px;">
   <div style="flex-shrink: 1;">
     <div style="width: 200px;">
@@ -323,14 +315,12 @@
 </div>
 
 <div id="auto_min_size_text_fits_min_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 15px;">
   <div style="flex-shrink: 1; min-width: 200px;">aaaa aaaa aaaa</div>
   <div style="height: 10px;"></div>
 </div>
 
 <div id="auto_min_size_text_wraps_at_max_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 200px; height: 20px;">
   <div style="flex-shrink: 1; max-width: 50px;">aaaa aaaa aaaa</div>
   <div style="height: 10px;"></div>
@@ -338,7 +328,6 @@
 
 <!-- Below a row the width is unknown, but text still wraps at its max-width. -->
 <div id="auto_min_size_text_below_row_wraps_at_max_width" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 200px; height: 20px;">
   <div style="flex-shrink: 1; flex-direction: row;">
     <div style="max-width: 50px;">aaaa aaaa aaaa</div>
@@ -349,7 +338,6 @@
 <!-- A row's children can be wider than the row, so text below one is not
      taken to wrap. -->
 <div id="auto_min_size_text_below_row_is_not_wrapped" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 15px;">
   <div style="flex-shrink: 1;">
     <div style="flex-direction: row;">
@@ -365,7 +353,6 @@
 <!-- A wrapping column's text still takes its height at the column's width,
      though its line then stretches it wider. -->
 <div id="auto_min_size_text_in_wrapping_column_keeps_wrapped_lines" data-errata="None"
-     data-experiments="MinContentHeightAtGivenWidth"
      style="width: 50px; height: 15px;">
   <div style="flex-shrink: 1; flex-wrap: wrap;">
     <div>aaaa aaaa aaaa</div>

@@ -572,6 +572,7 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   }
   struct Probe {
     int calls = 0;
+    float width = YGUndefined;
     YGMeasureMode widthMode = YGMeasureModeUndefined;
     YGMeasureMode heightMode = YGMeasureModeUndefined;
   } probe;
@@ -581,12 +582,13 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   YGNodeSetMinContentMeasureFunc(
       leaf,
       [](YGNodeConstRef node,
-         float /*width*/,
+         float width,
          YGMeasureMode widthMode,
          float /*height*/,
          YGMeasureMode heightMode) {
         auto* p = static_cast<Probe*>(YGNodeGetContext(node));
         ++p->calls;
+        p->width = width;
         p->widthMode = widthMode;
         p->heightMode = heightMode;
         return YGSize{kWordWidth, kLineHeight};
@@ -601,6 +603,7 @@ TEST(YogaAutoMinSize, nested_leaf_probed_at_most_once_per_axis_per_layout) {
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
 
   EXPECT_EQ(probe.calls, 1);
+  EXPECT_FLOAT_EQ(0.0f, probe.width);
   EXPECT_EQ(probe.widthMode, YGMeasureModeAtMost);
   EXPECT_EQ(probe.heightMode, YGMeasureModeUndefined);
   // The memoized floor still reaches the outermost item.
@@ -814,28 +817,11 @@ static YGNodeRef makeTextColumn(YGConfigRef config, float width, bool nested) {
   return root;
 }
 
-// Without the experimental feature, a height is probed as a width is: at most
-// zero on the probed axis and no constraint on the other.
-TEST(YogaAutoMinSize, min_content_height_probe_asks_for_at_most_zero) {
-  YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
-  YGNodeRef root = makeTextColumn(config, 70, /*nested=*/false);
-
-  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
-
-  EXPECT_EQ(YGMeasureModeUndefined, gLastHeightProbeWidthMode);
-  EXPECT_EQ(YGMeasureModeAtMost, gLastHeightProbeHeightMode);
-  EXPECT_FLOAT_EQ(0.0f, gLastHeightProbe.height);
-
-  YGNodeFreeRecursive(root);
-  YGConfigFree(config);
-}
-
-// With it, the leaf is measured at its content width, and measured again when
-// the owner's width changes although the leaf, and a box around it, are clean.
+// A height is probed at the leaf's content width with no limit on the height,
+// and probed again when the owner's width changes although the leaf, and a box
+// around it, are clean.
 TEST(YogaAutoMinSize, min_content_height_follows_given_width) {
   YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
-  YGConfigSetExperimentalFeatureEnabled(
-      config, YGExperimentalFeatureMinContentHeightAtGivenWidth, true);
   for (const bool nested : {false, true}) {
     YGNodeRef root = makeTextColumn(config, 70, nested);
     YGNodeRef item = YGNodeGetChild(root, 0);
@@ -862,8 +848,6 @@ TEST(YogaAutoMinSize, min_content_height_follows_given_width) {
 // with no limit on either axis.
 TEST(YogaAutoMinSize, min_content_height_without_owner_width_is_unconstrained) {
   YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
-  YGConfigSetExperimentalFeatureEnabled(
-      config, YGExperimentalFeatureMinContentHeightAtGivenWidth, true);
   YGNodeRef root = makeTextColumn(config, YGUndefined, /*nested=*/false);
 
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
@@ -877,11 +861,9 @@ TEST(YogaAutoMinSize, min_content_height_without_owner_width_is_unconstrained) {
 }
 
 // A width probe does not depend on the owner's width, so the leaf's memo for
-// it survives a new width with the feature on.
+// it survives a new width.
 TEST(YogaAutoMinSize, min_content_width_memo_survives_new_owner_width) {
   ShrinkRow row(/*useAutoMinSize=*/true, /*containerWidth=*/20);
-  YGConfigSetExperimentalFeatureEnabled(
-      row.config, YGExperimentalFeatureMinContentHeightAtGivenWidth, true);
   YGNodeSetMinContentMeasureFunc(row.text, measureMinContentWord);
   row.layout();
 
