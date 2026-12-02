@@ -36,6 +36,21 @@ export type GridAutoRepeat = {
 
 export type GridTrackList = {tracks: GridTrack[]; autoRepeat?: GridAutoRepeat};
 
+// An area of grid-template-areas, as the 1-based grid lines that bound it.
+export type GridNamedArea = {
+  name: string;
+  rowStart: number;
+  rowEnd: number;
+  columnStart: number;
+  columnEnd: number;
+};
+
+export type GridTemplateAreas = {
+  rowCount: number;
+  columnCount: number;
+  areas: GridNamedArea[];
+};
+
 export type ParsedStyles = Map<string, string>;
 
 export interface LayoutNode {

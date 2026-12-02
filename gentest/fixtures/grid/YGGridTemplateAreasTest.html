@@ -1,0 +1,63 @@
+<div
+  id="grid_template_areas"
+  style='display: grid; width: 300px; grid-template-columns: 100px 1fr; grid-template-rows: 30px 60px 20px; grid-template-areas: "header header" "sidebar main" "footer footer"'>
+  <div style="grid-area: main"></div>
+  <div style="grid-area: footer"></div>
+  <div style="grid-area: header"></div>
+  <div style="grid-area: sidebar"></div>
+</div>
+
+<div
+  id="grid_template_areas_without_track_lists"
+  style='display: grid; width: 300px; grid-auto-columns: 40px 60px; grid-auto-rows: 20px 30px; grid-template-areas: "a a b" "c . b"'>
+  <div style="grid-area: c"></div>
+  <div style="grid-area: b"></div>
+  <div style="grid-area: a"></div>
+  <div></div>
+</div>
+
+<div
+  id="grid_template_areas_null_cells_and_auto_placement"
+  style='display: grid; width: 300px; grid-auto-columns: 50px; grid-auto-rows: 20px; grid-template-areas: ". main ." "... main ..."'>
+  <div style="grid-area: main"></div>
+  <div></div>
+  <div></div>
+  <div></div>
+  <div></div>
+  <div></div>
+</div>
+
+<div
+  id="grid_template_areas_larger_than_track_lists"
+  style='display: grid; width: 300px; grid-template-columns: 100px; grid-template-rows: 30px; grid-auto-columns: 40px; grid-auto-rows: 20px; grid-template-areas: "a b c" "d d d"'>
+  <div style="grid-area: c"></div>
+  <div style="grid-area: d"></div>
+  <div style="grid-column: -1"></div>
+  <div style="grid-row: -2; grid-column: 2"></div>
+</div>
+
+<div
+  id="grid_template_areas_unknown_area_name"
+  style='display: grid; width: 300px; grid-auto-columns: 50px; grid-auto-rows: 20px; grid-template-areas: "a b"'>
+  <div style="grid-area: a"></div>
+  <div style="grid-area: nowhere"></div>
+  <div style="grid-area: b"></div>
+</div>
+
+<div
+  id="grid_template_areas_column_flow"
+  style='display: grid; width: 300px; grid-auto-flow: column; grid-auto-columns: 50px; grid-auto-rows: 20px; grid-template-areas: "a a" "b c" "b d"'>
+  <div style="grid-area: b"></div>
+  <div></div>
+  <div style="grid-area: d"></div>
+  <div style="grid-area: a"></div>
+  <div></div>
+  <div style="grid-area: nowhere"></div>
+</div>
+
+<div
+  id="grid_template_areas_auto_fit_columns"
+  style='display: grid; width: 300px; grid-template-columns: repeat(auto-fit, 60px); grid-auto-rows: 20px; grid-template-areas: "a . . b"'>
+  <div style="grid-area: b"></div>
+  <div style="grid-area: a"></div>
+</div>
