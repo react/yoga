@@ -1873,6 +1873,13 @@ static void distributeFreeSpaceFirstPass(
         totalViolation += sizes->second - sizes->first;
       }
     }
+    // The spec freezes all items when the total violation is zero
+    // (https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths, "Freeze
+    // over-flexed items"). The clamped sizes then fill the line exactly, so
+    // freeze nothing here and let the second pass clamp each item to its bound.
+    if (totalViolation == 0) {
+      return;
+    }
   }
 
   for (auto currentLineChild : flexLine.itemsInFlow) {

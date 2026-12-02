@@ -152,6 +152,20 @@
   <div style="flex-grow: 1; flex-basis: 0px; max-width: 20px;"></div>
 </div>
 
+<!-- A minimum and a maximum violation that cancel out: each item is held at
+     its bound, and no free space is redistributed. -->
+<div id="flex_grow_with_cancelling_violations" data-errata="None"
+  style="width: 100px; height: 10px; flex-direction: row;">
+  <div style="flex-grow: 1; flex-basis: 0px; min-width: 60px;"></div>
+  <div style="flex-grow: 1; flex-basis: 0px; max-width: 40px;"></div>
+</div>
+
+<div id="flex_shrink_with_cancelling_violations" data-errata="None"
+  style="width: 100px; height: 10px; flex-direction: row;">
+  <div style="flex-shrink: 1; width: 100px; max-width: 40px;"></div>
+  <div style="flex-shrink: 1; width: 100px; min-width: 60px;"></div>
+</div>
+
 <div id="flex_shrink_with_maximum_beside_minimum" data-errata="None"
   style="width: 100px; height: 50px; flex-direction: row;">
   <div style="flex-shrink: 1; width: 200px; max-width: 60px;"></div>
