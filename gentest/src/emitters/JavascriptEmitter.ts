@@ -7,7 +7,7 @@
  * @format
  */
 
-import Emitter from './Emitter.ts';
+import Emitter, {UnsupportedStyleError} from './Emitter.ts';
 import type {ValueWithUnit, GridTrack, GridTrackValue} from '../types.ts';
 
 function toValueJavascript(value: ValueWithUnit): string {
@@ -39,6 +39,8 @@ function formatGridTrackValueJS(track: GridTrackValue): string {
       return `{type: GridTrackType.Percent, value: ${track.value}}`;
     case 'fr':
       return `{type: GridTrackType.Fr, value: ${track.value}}`;
+    default:
+      throw new UnsupportedStyleError(`a ${track.type} grid track`);
   }
 }
 

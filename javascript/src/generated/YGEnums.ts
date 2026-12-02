@@ -96,6 +96,8 @@ export enum GridTrackType {
   Percent = 2,
   Fr = 3,
   Minmax = 4,
+  MaxContent = 5,
+  FitContent = 6,
 }
 
 export enum Gutter {
@@ -225,6 +227,8 @@ const constants = {
   GRID_TRACK_TYPE_PERCENT: GridTrackType.Percent,
   GRID_TRACK_TYPE_FR: GridTrackType.Fr,
   GRID_TRACK_TYPE_MINMAX: GridTrackType.Minmax,
+  GRID_TRACK_TYPE_MAX_CONTENT: GridTrackType.MaxContent,
+  GRID_TRACK_TYPE_FIT_CONTENT: GridTrackType.FitContent,
   GUTTER_COLUMN: Gutter.Column,
   GUTTER_ROW: Gutter.Row,
   GUTTER_ALL: Gutter.All,
