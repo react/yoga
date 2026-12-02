@@ -1,0 +1,73 @@
+<div
+  id="grid_zero_fr_row_of_scroll_container"
+  style="display: grid; width: 100px; grid-template-rows: 0fr">
+  <div style="overflow: hidden"><div style="height: 50px"></div></div>
+</div>
+
+<div
+  id="grid_zero_fr_rows_take_min_height"
+  style="display: grid; width: 100px; grid-template-rows: 0fr 0fr">
+  <div style="overflow: hidden"><div style="height: 50px"></div></div>
+  <div style="min-height: 20px"><div style="height: 50px"></div></div>
+</div>
+
+<div
+  id="grid_one_fr_row_of_scroll_container"
+  style="display: grid; width: 100px; grid-template-rows: 1fr">
+  <div style="overflow: hidden"><div style="height: 50px"></div></div>
+</div>
+
+<div id="grid_zero_fr_row_in_flex_container" style="width: 100px">
+  <div style="display: grid; grid-template-rows: 0fr auto">
+    <div style="overflow: hidden"><div style="height: 50px"></div></div>
+    <div style="overflow: hidden"><div style="height: 30px"></div></div>
+  </div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_zero_fr_column_of_scroll_container"
+  style="width: 200px; flex-direction: row">
+  <div style="display: grid; grid-template-columns: 0fr auto; grid-template-rows: 20px">
+    <div style="overflow: hidden"><div style="width: 50px"></div></div>
+    <div style="overflow: hidden"><div style="width: 30px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_zero_fr_column_sized_by_content"
+  style="display: grid; grid-template-columns: 0fr 30px; grid-template-rows: 20px">
+  <div style="overflow: hidden"><div style="width: 50px"></div></div>
+  <div></div>
+</div>
+
+<div
+  id="grid_zero_fr_tracks_of_scroll_container_with_padding"
+  style="width: 200px; flex-direction: row; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: 0fr; grid-template-rows: 0fr">
+    <div style="overflow: hidden; padding: 5px; border-width: 1px">
+      <div style="width: 50px; height: 50px"></div>
+    </div>
+  </div>
+  <div style="width: 10px; height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_row_of_scroll_container_with_padding"
+  style="display: grid; width: 100px; height: 40px; grid-template-rows: minmax(auto, 0px)">
+  <div style="overflow: hidden; padding: 5px"><div style="height: 50px"></div></div>
+</div>
+
+<div
+  id="grid_zero_fr_row_of_content_box_item_with_min_height"
+  style="display: grid; width: 100px; grid-template-rows: 0fr">
+  <div style="box-sizing: content-box; min-height: 20px; padding: 5px">
+    <div style="height: 50px"></div>
+  </div>
+</div>
+
+<div
+  id="grid_auto_column_of_item_with_padding"
+  style="display: grid; grid-template-columns: minmax(auto, 10px); grid-template-rows: 20px">
+  <div style="padding: 0 20px"></div>
+</div>
