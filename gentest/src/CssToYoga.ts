@@ -30,19 +30,31 @@ export function parseStyleAttribute(styleAttr: string): ParsedStyles {
 
   const declarations = styleAttr.split(';');
   for (const decl of declarations) {
-    const trimmed = decl.trim();
+    const trimmed = trimCssWhitespace(decl);
     if (!trimmed) continue;
 
     const colonIdx = trimmed.indexOf(':');
     if (colonIdx === -1) continue;
 
-    const prop = trimmed.slice(0, colonIdx).trim();
-    let value = trimmed.slice(colonIdx + 1).trim();
+    // Property names are ASCII case-insensitive, except custom properties
+    const name = trimCssWhitespace(trimmed.slice(0, colonIdx));
+    const prop = name.startsWith('--') ? name : name.toLowerCase();
+    let value = trimCssWhitespace(trimmed.slice(colonIdx + 1));
 
-    // Strip single or double quotes from values (e.g., align-items: 'stretch')
+    // Reject a priority that a later grid-area could otherwise erase
+    if (GRID_PLACEMENT_PROPERTIES.has(prop) && value.includes('!')) {
+      throw new Error(
+        `gentest cannot express "${prop}: ${value}", because it does not model declaration priority. Remove !important and order the declarations instead.`,
+      );
+    }
+
+    // Strip single or double quotes from values (e.g., align-items: 'stretch'),
+    // except in grid placements and track lists, where Chrome drops a quoted
+    // value
     if (
-      (value.startsWith("'") && value.endsWith("'")) ||
-      (value.startsWith('"') && value.endsWith('"'))
+      !GRID_UNQUOTED_PROPERTIES.has(prop) &&
+      ((value.startsWith("'") && value.endsWith("'")) ||
+        (value.startsWith('"') && value.endsWith('"')))
     ) {
       value = value.slice(1, -1);
     }
@@ -50,8 +62,29 @@ export function parseStyleAttribute(styleAttr: string): ParsedStyles {
     expandShorthand(styles, prop, value);
   }
 
+  resolveGridArea(styles);
   return styles;
 }
+
+const GRID_LINE_PROPERTIES = [
+  'grid-row-start',
+  'grid-column-start',
+  'grid-row-end',
+  'grid-column-end',
+];
+const GRID_PLACEMENT_PROPERTIES = new Set([
+  ...GRID_LINE_PROPERTIES,
+  'grid-row',
+  'grid-column',
+  'grid-area',
+]);
+const GRID_UNQUOTED_PROPERTIES = new Set([
+  ...GRID_PLACEMENT_PROPERTIES,
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-auto-columns',
+  'grid-auto-rows',
+]);
 
 function expandShorthand(
   styles: ParsedStyles,
@@ -61,11 +94,33 @@ function expandShorthand(
   switch (prop) {
     case 'grid-column':
     case 'grid-row': {
-      const [start, end = 'auto'] = value.split('/').map(s => s.trim());
+      const lines = value.split('/').map(trimCssWhitespace);
+      if (lines.length > 2) {
+        throw new Error(
+          `"${prop}: ${value}" is not valid CSS because ${prop} takes at most two lines, so Chrome ignores it and the generated test would not match the fixture. Separate a start and an end line with one "/".`,
+        );
+      }
+      const [start, end = 'auto'] = lines;
       styles.set(`${prop}-start`, start);
       styles.set(`${prop}-end`, end);
       break;
     }
+
+    // grid-area sets all four lines (css-grid-1 §8.4), so it replaces the
+    // lines declared before it
+    case 'grid-area':
+      for (const line of GRID_LINE_PROPERTIES) {
+        styles.delete(line);
+      }
+      styles.delete(prop);
+      if (/^auto$/i.test(value)) {
+        for (const line of GRID_LINE_PROPERTIES) {
+          styles.set(line, 'auto');
+        }
+      } else {
+        styles.set(prop, value);
+      }
+      break;
 
     case 'flex': {
       // Only handle `flex: N` (single numeric value) as used in fixtures
@@ -85,6 +140,29 @@ function expandShorthand(
       styles.set(prop, value);
       break;
   }
+}
+
+// Drops a named grid-area whose four lines all have later declarations, and
+// rejects one with only some, since Yoga places an item either in a named area
+// or by its lines
+function resolveGridArea(styles: ParsedStyles): void {
+  if (!styles.has('grid-area')) {
+    return;
+  }
+  const lines = GRID_LINE_PROPERTIES.filter(line => styles.has(line));
+  if (lines.length === GRID_LINE_PROPERTIES.length) {
+    styles.delete('grid-area');
+  } else if (lines.length > 0) {
+    throw new Error(
+      `gentest cannot express a named grid-area followed by ${lines.join(', ')}, because Yoga places an item either in a named area or by its lines. After the area, set all four lines or none.`,
+    );
+  }
+}
+
+// Trims CSS whitespace, which leaves out U+00A0 and the other Unicode spaces
+// that String.prototype.trim() removes (css-syntax-3 §4.2)
+function trimCssWhitespace(value: string): string {
+  return value.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, '');
 }
 
 /**
@@ -826,10 +904,8 @@ export function applyStyles(
         }
         break;
 
-      // A <custom-ident> only: the line forms are written as grid-row and
-      // grid-column
       case 'grid-area':
-        emitter.setGridArea(nodeName, value);
+        emitGridArea(emitter, nodeName, value);
         break;
 
       case 'grid-column-start':
@@ -1130,15 +1206,24 @@ export function parseGridTrackList(value: string): GridTrackList {
     }
 
     const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
-    list.tracks.push(
-      minmax
-        ? {
-            type: 'minmax',
-            min: parseGridTrackValue(minmax[1].trim()),
-            max: parseGridTrackValue(minmax[2].trim()),
-          }
-        : parseGridTrackValue(part),
-    );
+    if (!minmax) {
+      list.tracks.push(parseGridTrackValue(part));
+      continue;
+    }
+    const min = parseGridTrackValue(minmax[1].trim());
+    const max = parseGridTrackValue(minmax[2].trim());
+    // A flexible minimum is invalid, and fit-content() is a track size of its
+    // own rather than a side of minmax() (css-grid-1 §7.2.1)
+    if (
+      min.type === 'fr' ||
+      min.type === 'fit-content' ||
+      max.type === 'fit-content'
+    ) {
+      throw new Error(
+        `"${part}" is not valid CSS, so Chrome ignores the grid track list "${value}" and the generated test would not match the fixture. The minimum of minmax() can be a length, a percentage, auto or max-content, and its maximum also an fr value; neither side can be fit-content().`,
+      );
+    }
+    list.tracks.push({type: 'minmax', min, max});
   }
   return list;
 }
@@ -1225,6 +1310,9 @@ function parseGridTrackValue(value: string): GridTrackValue {
   );
 }
 
+// A placement Yoga can express: auto, a line number, or a span in either
+// order. Keywords are case-insensitive and tokens are separated by CSS
+// whitespace (css-grid-1 §8.3).
 function emitGridLine(
   emitter: Emitter,
   nodeName: string,
@@ -1232,15 +1320,50 @@ function emitGridLine(
   side: 'start' | 'end',
   value: string,
 ): void {
-  if (value === 'auto') {
+  if (/^auto$/i.test(value)) {
     return;
   }
-  const isSpan = value.startsWith('span ');
-  const line = parseInt(isSpan ? value.substring('span '.length) : value, 10);
+  const span = value.match(
+    /^(?:span[ \t\n\r\f]+([+-]?\d+)|([+-]?\d+)[ \t\n\r\f]+span)$/i,
+  );
+  const isSpan = span != null;
+  const number = span?.[1] ?? span?.[2] ?? value;
+  const line = /^[+-]?\d+$/.test(number) ? Number(number) : NaN;
+  // CSS rejects line 0 and a span below 1, and the setters take a 32-bit int
+  if (
+    !Number.isInteger(line) ||
+    line === 0 ||
+    (isSpan && line < 0) ||
+    line < -2147483648 ||
+    line > 2147483647
+  ) {
+    throw new Error(
+      `gentest cannot express the grid line "${value}". It supports auto, a nonzero 32-bit line number, and span with a positive count separated by whitespace, as in "2", "-1" or "span 2". Chrome drops a line of 0 or a span below 1, and Yoga has no named lines.`,
+    );
+  }
   const setter = `setGrid${axis === 'column' ? 'Column' : 'Row'}${
     side === 'start' ? 'Start' : 'End'
   }${isSpan ? 'Span' : ''}` as const;
   emitter[setter](nodeName, line);
+}
+
+// A CSS identifier (an ident token in css-syntax-3) without escapes
+const CSS_IDENTIFIER =
+  /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\-\u0080-\u{10FFFF}]*$/u;
+
+// Yoga places an item in a named area of grid-template-areas, so grid-area
+// must be one <custom-ident>: an identifier other than span and the CSS-wide
+// keywords (css-values-4 <custom-ident>). expandShorthand() has expanded auto.
+function emitGridArea(emitter: Emitter, nodeName: string, value: string): void {
+  if (
+    !CSS_IDENTIFIER.test(value) ||
+    /^(span|initial|inherit|unset|revert|revert-layer|default)$/i.test(value)
+  ) {
+    throw new Error(
+      `gentest cannot express "grid-area: ${value}". Yoga supports grid-area as auto or the name of an area. Write line numbers and spans with grid-row and grid-column instead.`,
+    );
+  }
+  emitter.setGridArea(nodeName, value);
 }
 
 export function getFlexDirectionForMeasure(styles: ParsedStyles): string {
