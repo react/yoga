@@ -33,6 +33,34 @@ struct CachedMeasurement {
   // heights resolved against it.
   bool hasDefiniteHeight{true};
 
+  // Tag the width mode so an ordinary lookup compares the same one-byte key
+  static constexpr uint8_t contentSizedRootPassMask = 0x80;
+
+  static SizingMode contentSizedRootWidthMode(SizingMode mode) {
+    return static_cast<SizingMode>(
+        static_cast<uint8_t>(mode) | contentSizedRootPassMask);
+  }
+
+  static bool needsWidthDependentFlexBasisRefresh(
+      SizingMode requestedWidthMode,
+      SizingMode cachedWidthMode) {
+    return ((static_cast<uint8_t>(requestedWidthMode) |
+             static_cast<uint8_t>(cachedWidthMode)) &
+            contentSizedRootPassMask) != 0;
+  }
+
+  static SizingMode widthSizingModeForLayout(SizingMode mode) {
+    return static_cast<SizingMode>(
+        static_cast<uint8_t>(mode) & ~contentSizedRootPassMask);
+  }
+
+  // Keep the history of the layout while invalidating its cached dimensions
+  void invalidateWidthSizingMode() {
+    widthSizingMode = static_cast<SizingMode>(
+        (static_cast<uint8_t>(widthSizingMode) & contentSizedRootPassMask) |
+        static_cast<uint8_t>(SizingMode::MaxContent));
+  }
+
   bool operator==(CachedMeasurement measurement) const {
     bool isEqual = widthSizingMode == measurement.widthSizingMode &&
         heightSizingMode == measurement.heightSizingMode &&

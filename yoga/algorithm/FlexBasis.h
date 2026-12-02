@@ -41,6 +41,39 @@ FlexBasisResult computeContentSizedRowFlexBases(
     const uint32_t depth,
     const uint32_t generationCount);
 
+// Compute the flex bases as computeFlexBasisForChildren and
+// computeContentSizedRowFlexBases do, also recomputing those that depend on the
+// width of a content-sized root. Out of line, so the ordinary layout pass does
+// not carry the check.
+FlexBasisResult computeRefreshedFlexBases(
+    yoga::Node* const node,
+    const float availableInnerWidth,
+    const float availableInnerHeight,
+    const float ownerWidth,
+    const float ownerHeight,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    Direction direction,
+    FlexDirection mainAxis,
+    bool performLayout,
+    LayoutData& layoutMarkerData,
+    const uint32_t depth,
+    const uint32_t generationCount);
+FlexBasisResult computeRefreshedContentSizedRowFlexBases(
+    yoga::Node* const node,
+    const float availableInnerWidth,
+    const float availableInnerHeight,
+    const float ownerWidth,
+    const float ownerHeight,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    Direction direction,
+    FlexDirection mainAxis,
+    bool performLayout,
+    LayoutData& layoutMarkerData,
+    const uint32_t depth,
+    const uint32_t generationCount);
+
 inline bool hasAutoHorizontalMargin(const Style& style) {
   for (const auto direction : {Direction::LTR, Direction::RTL}) {
     if (style.flexStartMarginIsAuto(FlexDirection::Row, direction) ||
@@ -318,7 +351,7 @@ inline float transferBoundedContentBoxCrossSize(
 // Returns whether the flex base size it sets is the item's contribution to the
 // width of a row sized by its content and differs from the item's flex basis,
 // which the item flexes from once the row has that width.
-template <bool useRowContributions>
+template <bool useRowContributions, bool refreshWidthDependentFlexBasis>
 #if defined(__clang__)
 [[clang::always_inline]]
 #endif
@@ -410,6 +443,9 @@ inline bool computeFlexBasisForChild(
     // their flex bases. A container sized by its content within an available
     // size keeps it, as the item's contribution to that size.
     if (child->getLayout().computedFlexBasis.isUndefined() ||
+        (refreshWidthDependentFlexBasis &&
+         ((isMainAxisRow && child->style().flexBasis().isPercent()) ||
+          child->style().hasPercentPadding())) ||
         (webFlexBasis &&
          (hasExactMainSize ||
           child->getLayout().computedFlexBasisGeneration != generationCount))) {
@@ -710,7 +746,7 @@ inline bool computeFlexBasisForChild(
   return isRowContributionInPlaceOfFlexBasis;
 }
 
-template <bool useRowContributions>
+template <bool useRowContributions, bool refreshWidthDependentFlexBasis = false>
 #if defined(__clang__)
 [[clang::always_inline]] inline
 #endif
@@ -803,22 +839,23 @@ template <bool useRowContributions>
           takesRowContributions = !*hasConflictingItem;
         }
       }
-      const bool tookContribution =
-          computeFlexBasisForChild<useRowContributions>(
-              node,
-              child,
-              availableInnerWidth,
-              widthSizingMode,
-              availableInnerHeight,
-              ownerWidth,
-              ownerHeight,
-              heightSizingMode,
-              direction,
-              layoutMarkerData,
-              depth,
-              generationCount,
-              flexBasis,
-              takesRowContributions);
+      const bool tookContribution = computeFlexBasisForChild<
+          useRowContributions,
+          refreshWidthDependentFlexBasis>(
+          node,
+          child,
+          availableInnerWidth,
+          widthSizingMode,
+          availableInnerHeight,
+          ownerWidth,
+          ownerHeight,
+          heightSizingMode,
+          direction,
+          layoutMarkerData,
+          depth,
+          generationCount,
+          flexBasis,
+          takesRowContributions);
       result.hasRowContribution |= tookContribution;
     }
 
