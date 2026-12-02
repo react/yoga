@@ -39,7 +39,7 @@ A style value may be set against multiple Edge values at once, with precedence g
 
 ## Units
 
-Yoga does not operate on CSS units like `px` or `em`. Yoga instead works on "points", representing an arbitrary, canonical absolute unit (usually mapped to display independent pixels), along with percentage. Other units should be absolutized before being given to Yoga.
+Yoga does not operate on CSS units like `px` or `em`. Yoga instead works on "points", representing an arbitrary, canonical absolute unit (usually mapped to display independent pixels), along with percentage. Other units should be absolutized before being given to Yoga. A [calc length](/docs/styling/calc) sums the two, as `calc(100% - 20px)` does in CSS.
 
 ## Non-standard properties
 

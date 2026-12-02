@@ -1,0 +1,139 @@
+---
+sidebar_position: 3.5
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Calc Lengths
+
+A calc length is the sum of a number of points and a percentage, as
+`calc(100% - 20px)` is in CSS.
+
+Width, height, their minimums and maximums, flex basis, margin, padding,
+[insets](/docs/styling/insets) and [gap](/docs/styling/gap) each have a setter
+that takes the points first and the percentage second. Border does not, since it
+takes no percentages.
+
+<Tabs groupId="language">
+<TabItem value="cpp" label="C/C++">
+```cpp
+YGNodeStyleSetWidthCalc(node, -20.0f, 100.0f);             // calc(100% - 20px)
+YGNodeStyleSetPaddingCalc(node, YGEdgeLeft, 2.0f, 10.0f);  // calc(10% + 2px)
+YGNodeStyleSetGapCalc(node, YGGutterColumn, 4.0f, 5.0f);   // calc(5% + 4px)
+```
+</TabItem>
+<TabItem value="java" label="Java">
+```java
+node.setWidthCalc(-20f, 100f);                  // calc(100% - 20px)
+node.setPaddingCalc(YogaEdge.LEFT, 2f, 10f);    // calc(10% + 2px)
+node.setGapCalc(YogaGutter.COLUMN, 4f, 5f);     // calc(5% + 4px)
+```
+</TabItem>
+<TabItem value="js" label="JavaScript">
+```typescript
+node.setWidthCalc(-20, 100);               // calc(100% - 20px)
+node.setPaddingCalc(Edge.Left, 2, 10);     // calc(10% + 2px)
+node.setGapCalc(Gutter.Column, 4, 5);      // calc(5% + 4px)
+```
+</TabItem>
+</Tabs>
+
+The setters are `YGNodeStyleSet<Property>Calc` in C and `set<Property>Calc` in
+Java and JavaScript, where the property is `Width`, `Height`, `MinWidth`,
+`MinHeight`, `MaxWidth`, `MaxHeight`, `FlexBasis`, `Margin`, `Padding`,
+`Position` or `Gap`. If either argument is NaN or infinite, the property becomes
+undefined.
+
+## How a calc length resolves
+
+A calc length resolves wherever a percentage on the same property does, and
+against the same length, to `points + percent × length ÷ 100`. A node with a
+width of `calc(100% - 20px)` in a container 200 points wide is 180 points wide.
+
+When the sum is below zero:
+
+| Property | The result |
+| - | - |
+| Width, height, flex basis | Is zero |
+| Max width, max height | Is zero |
+| Min width, min height | Sets no minimum |
+| Padding, gap | Is zero |
+| Margin, insets | Is kept |
+
+### Where the length is not known
+
+Yoga does not always know the length a percentage refers to. A root laid out
+with no width, for example, has none to give its children. There a calc length
+is:
+
+| Property | The result |
+| - | - |
+| Width, height, flex basis | Not set, as a percentage is |
+| Max width, max height | No maximum, as a percentage is |
+| Insets | No offset, as a percentage is |
+| Min width, min height, margin, padding | Its points alone, where a percentage is zero ([CSS Box Sizing §5.2.1](https://www.w3.org/TR/css-sizing-3/#min-percentage-contribution)) |
+
+A calc length whose percentage is 0 is still a percentage to layout, so this
+table applies to it: a width of `calc(50px + 0%)` is not set there. Set a plain
+point value when the expression has no percentage.
+
+## Limitations
+
+- **No math functions.** Yoga does not parse or evaluate expressions, so
+  `min()`, `max()`, `clamp()` and the other CSS math functions cannot be set
+  with a percentage inside them. A framework that supports `calc()` has to parse
+  the expression and simplify it to the two numbers: `calc(2 * (50% - 10px))` is
+  `calc(100% - 20px)`, set as `-20` points and `100` percent. An expression that
+  does not reduce to that sum, such as `min(100%, 400px)`, has no calc length.
+  A width or height can use its [minimum and maximum](/docs/styling/min-max-width-height)
+  instead, if they are not otherwise in use: `min(100%, 400px)` is a width of
+  `100%` with a max width of `400`, and `max(100%, 400px)` the same width with a
+  min width of `400`. The other properties have no such substitute.
+- **Points and percentages only.** The framework has to convert any other unit
+  to points, as it does for a plain length.
+- **The getters do not return the two numbers.** `YGNodeStyleGetWidth` and the
+  other getters return a value whose unit is `YGUnitCalc` (`YogaUnit.CALC`,
+  `Unit.Calc`) and whose number is undefined. C, Java and JavaScript have no
+  other way to read a calc length back. In JavaScript,
+  `node.setWidth(other.getWidth())` throws for a calc length. In Java, two
+  `YogaValue`s of unit `CALC` are equal whatever was set, and `toString()`
+  throws for one. `YGNodeCopyStyle` copies a calc length intact. C++ reads both
+  numbers from `yoga::Style`:
+
+  ```cpp
+  #include <yoga/node/Node.h>
+
+  using namespace facebook::yoga;
+
+  const auto width = resolveRef(node)->style().dimension(Dimension::Width);
+  if (width.isCalc()) {
+    float points = width.calcPoints();
+    float percent = width.calcPercent();
+  }
+  ```
+
+- **The setters take numbers, not strings.** In JavaScript,
+  `node.setWidth('calc(100% - 20px)')` throws.
+- **Grid track sizes** do not take a calc length.
+- **Where Yoga resolves a percentage differently from a web browser, it resolves
+  a calc length differently in the same way.** It can differ in these layouts:
+  - A percentage height in a container of automatic height that is not
+    stretched. A browser resolves it only where layout makes the container's
+    height definite, as it does for an item of a column whose height is
+    definite ([CSS Flexible Box Layout §9.8](https://www.w3.org/TR/css-flexbox-1/#definite-sizes)),
+    and otherwise treats it as not set. Yoga may resolve it in the other cases
+    too, against the height available to the container or against the height
+    the container ends up with.
+  - A percentage margin, padding or minimum size in a container that is sized by
+    its content within a limited space. A browser resolves it against zero to
+    size the container. Yoga resolves it against that space.
+  - A percentage gap in a container sized by its content. A browser counts it as
+    zero to size the container. Chrome then resolves a column gap, and a row
+    gap between the lines of a wrapping row, against the size the container
+    has, so the children overflow the container or shrink. A row gap between
+    the items of a column stays zero. Yoga counts the gap in the container's
+    size.
+  - A percentage width in a container sized by its content. A browser resolves
+    it once the container has its width. Yoga may leave it not set, or resolve
+    it against the width available to the container and keep that.
