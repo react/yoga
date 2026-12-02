@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
 #include <yoga/node/Node.h>
+#include "util/TestUtil.h"
 
 #include <atomic>
 #include <thread>
@@ -81,6 +82,7 @@ TEST(YogaTest, moved_node_keeps_owner_and_owns_moved_children) {
 }
 
 TEST(YogaTest, cloned_parent_keeps_shared_child_owner) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
   YGNodeRef parent = YGNodeNew();
   YGNodeRef child = YGNodeNew();
   YGNodeInsertChild(parent, child, 0);
@@ -90,9 +92,11 @@ TEST(YogaTest, cloned_parent_keeps_shared_child_owner) {
   ASSERT_EQ(parent, YGNodeGetOwner(child));
   ASSERT_EQ(child, YGNodeGetChild(clone, 0));
 
-  YGNodeFree(clone);
+  YGNodeFreeRecursive(clone);
+  ASSERT_EQ(parent, YGNodeGetOwner(child));
+
   YGNodeFreeRecursive(parent);
-  YGNodeFree(child);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
 }
 
 TEST(YogaTest, reset_node_has_no_owner) {
