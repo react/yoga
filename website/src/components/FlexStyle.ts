@@ -14,6 +14,7 @@ import {
   Display,
   Edge,
   FlexDirection,
+  GridTrackType,
   Gutter,
   Justify,
   Overflow,
@@ -21,6 +22,8 @@ import {
   Wrap,
   Node as YogaNode,
 } from 'yoga-layout';
+
+import type {GridTrackValue} from 'yoga-layout';
 
 export type AlignContent =
   | 'flex-start'
@@ -59,7 +62,7 @@ export type FlexStyle = {
   bottom?: number | `${number}%`;
   boxSizing?: 'border-box' | 'content-box';
   direction?: 'ltr' | 'rtl';
-  display?: 'none' | 'flex' | 'contents';
+  display?: 'none' | 'flex' | 'contents' | 'grid';
   end?: number | `${number}%`;
   flex?: number;
   flexBasis?: number | 'auto' | `${number}%`;
@@ -105,6 +108,14 @@ export type FlexStyle = {
   insetBlock?: number | `${number}%`;
   inset?: number | `${number}%`;
   width?: number | 'auto' | `${number}%`;
+  gridTemplateColumns?: string;
+  gridTemplateRows?: string;
+  gridAutoColumns?: string;
+  gridAutoRows?: string;
+  gridColumnStart?: number | `span ${number}`;
+  gridColumnEnd?: number | `span ${number}`;
+  gridRowStart?: number | `span ${number}`;
+  gridRowEnd?: number | `span ${number}`;
 };
 
 export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
@@ -297,6 +308,48 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
         case 'width':
           node.setWidth(style.width);
           break;
+        case 'gridTemplateColumns':
+          node.setGridTemplateColumns(
+            parseGridTemplate(style.gridTemplateColumns),
+          );
+          break;
+        case 'gridTemplateRows':
+          node.setGridTemplateRows(parseGridTemplate(style.gridTemplateRows));
+          break;
+        case 'gridAutoColumns':
+          node.setGridAutoColumns(parseGridTemplate(style.gridAutoColumns));
+          break;
+        case 'gridAutoRows':
+          node.setGridAutoRows(parseGridTemplate(style.gridAutoRows));
+          break;
+        case 'gridColumnStart':
+          setGridLine(
+            style.gridColumnStart,
+            line => node.setGridColumnStart(line),
+            span => node.setGridColumnStartSpan(span),
+          );
+          break;
+        case 'gridColumnEnd':
+          setGridLine(
+            style.gridColumnEnd,
+            line => node.setGridColumnEnd(line),
+            span => node.setGridColumnEndSpan(span),
+          );
+          break;
+        case 'gridRowStart':
+          setGridLine(
+            style.gridRowStart,
+            line => node.setGridRowStart(line),
+            span => node.setGridRowStartSpan(span),
+          );
+          break;
+        case 'gridRowEnd':
+          setGridLine(
+            style.gridRowEnd,
+            line => node.setGridRowEnd(line),
+            span => node.setGridRowEndSpan(span),
+          );
+          break;
       }
     } catch (e) {
       // Fail gracefully
@@ -360,7 +413,7 @@ function direction(str?: 'ltr' | 'rtl'): Direction {
   throw new Error(`"${str}" is not a valid value for direction`);
 }
 
-function display(str?: 'none' | 'flex' | 'contents'): Display {
+function display(str?: 'none' | 'flex' | 'contents' | 'grid'): Display {
   switch (str) {
     case 'none':
       return Display.None;
@@ -368,6 +421,8 @@ function display(str?: 'none' | 'flex' | 'contents'): Display {
       return Display.Flex;
     case 'contents':
       return Display.Contents;
+    case 'grid':
+      return Display.Grid;
   }
   throw new Error(`"${str}" is not a valid value for display`);
 }
@@ -442,4 +497,76 @@ function position(str?: 'absolute' | 'relative' | 'static'): PositionType {
       return PositionType.Static;
   }
   throw new Error(`"${str}" is not a valid value for position`);
+}
+
+function setGridLine(
+  line: number | `span ${number}` | undefined,
+  setLine: (line: number) => void,
+  setSpan: (span: number) => void,
+): void {
+  if (typeof line === 'string') {
+    setSpan(parseInt(line.slice('span '.length), 10));
+  } else if (line !== undefined) {
+    setLine(line);
+  }
+}
+
+function parseGridTemplate(template?: string): GridTrackValue[] {
+  // Split between tracks, not at the space inside minmax(a, b)
+  const tracks: string[] = [];
+  let end = 0;
+  for (const track of (template ?? '').matchAll(/[^\s(]+(?:\([^)]*\))?/g)) {
+    const start = track.index ?? 0;
+    rejectUnparsedTrackText(template ?? '', end, start);
+    tracks.push(track[0]);
+    end = start + track[0].length;
+  }
+  rejectUnparsedTrackText(template ?? '', end, template?.length ?? 0);
+  return tracks.map(parseGridTrackValue);
+}
+
+// Reject text that the pattern skipped, such as an unmatched parenthesis: a
+// browser ignores such a list as a whole
+function rejectUnparsedTrackText(
+  template: string,
+  start: number,
+  end: number,
+): void {
+  if (template.slice(start, end).trim() !== '') {
+    throw new Error(`Invalid grid track list: ${template}`);
+  }
+}
+
+function parseGridTrackValue(track: string): GridTrackValue {
+  if (track === 'auto') {
+    return {type: GridTrackType.Auto};
+  }
+
+  const minmax = track.match(/^minmax\(([^,]+),([^,]+)\)$/);
+  if (minmax) {
+    return {
+      type: GridTrackType.Minmax,
+      min: parseGridTrackValue(minmax[1].trim()),
+      max: parseGridTrackValue(minmax[2].trim()),
+    };
+  }
+
+  // A whole number with a unit, or without one for a length in points:
+  // parseFloat alone would accept "1oopsfr"
+  const size = track.match(
+    /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)(px|%|fr)?$/,
+  );
+  const value = size ? Number(size[1]) : NaN;
+  if (size && Number.isFinite(value) && value >= 0) {
+    switch (size[2]) {
+      case 'fr':
+        return {type: GridTrackType.Fr, value};
+      case '%':
+        return {type: GridTrackType.Percent, value};
+      default:
+        return {type: GridTrackType.Points, value};
+    }
+  }
+
+  throw new Error(`Invalid grid track value: ${track}`);
 }
