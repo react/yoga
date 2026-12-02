@@ -114,6 +114,73 @@
   <div style="width: 50px; height: 200px;"></div>
 </div>
 
+<div id="flex_basis_percent_in_content_sized_row" data-experiments="WebFlexBasis"
+  style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 50%; flex-grow: 1;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 50px; flex-direction: row;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 50%; flex-grow: 1;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="flex-basis: 50px; flex-direction: row;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 50%; flex-grow: 1;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_percent_in_content_sized_column" data-experiments="WebFlexBasis"
+  style="width: 200px; height: 100px; flex-direction: row; align-items: flex-start;">
+  <div>
+    <div style="flex-basis: 50%;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; max-width: 100px;">
+    <div style="flex-basis: 50%; flex-grow: 1;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 50%; flex-grow: 1; width: 30px;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_percent_in_row_with_known_width" data-experiments="WebFlexBasis"
+  style="width: 200px;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 50%;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-direction: row; flex-grow: 1;">
+      <div style="flex-basis: 50%;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="width: 100px;"></div>
+  </div>
+</div>
+
+<div id="flex_basis_percent_in_grown_row" style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-grow: 1;">
+    <div style="flex-basis: 50%;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
 <div id="flex_basis_length_in_content_sized_column" data-experiments="WebFlexBasis"
   style="width: 100px; height: 300px; overflow: scroll;">
   <div>
