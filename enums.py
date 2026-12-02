@@ -69,9 +69,6 @@ ENUMS = {
         # Fix flex basis computation to not apply FitContent constraint in the
         # main axis for non-measure container nodes
         "FixFlexBasisFitContent",
-        # Measure a leaf's min-content height at the width it is given instead
-        # of asking for a height of at most zero
-        "MinContentHeightAtGivenWidth",
     ],
     "Gutter": ["Column", "Row", "All"],
     "GridTrackType": ["Auto", "Points", "Percent", "Fr", "Minmax"],
