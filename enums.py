@@ -108,6 +108,13 @@ ENUMS = {
         # shrink its items to fit (CSS Sizing 3 §2.1). A row that is an item of
         # a row then has its max-content width as its flex base size.
         ("FitContentRowKeepsMaxContentWidth", 1 << 5),
+        # Resolve a child's percentage height, min-height, max-height or
+        # column flex basis against the height available to its owner even
+        # when the owner's height is indefinite, where CSS has the percentage
+        # behave as `auto` (CSS 2.1 §10.5, §10.7). The owner's config decides. Set by
+        # default on new configs to preserve the previous geometry. Clear this
+        # bit to resolve these percentages only against a definite height.
+        ("PercentHeightAgainstIndefiniteOwner", 1 << 6),
         # Grow and shrink every flex item from its flex basis clamped by its
         # minimum and maximum main sizes, where CSS starts an item that can
         # flex from its unclamped flex base size and applies the minimum and

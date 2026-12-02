@@ -75,9 +75,9 @@ A future revision of JavaScript bindings for Yoga may move to garbage collection
 
 ## Layout Conformance and Yoga Errata
 
-Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. A new config has three errata set, `MinSizeUndefinedInsteadOfAuto`, `FlexFirstPassUsesRunningTotals` and `FlexFromClampedFlexBasis`, and otherwise prefers standards compliance.
+Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. A new config enables `MinSizeUndefinedInsteadOfAuto`, `FlexFirstPassUsesRunningTotals`, `FitContentRowKeepsMaxContentWidth`, `FlexFromClampedFlexBasis` and `PercentHeightAgainstIndefiniteOwner`.
 
-A new config also has `FitContentRowKeepsMaxContentWidth` set. With it, a row that is sized to fit its content, such as a row in a column with `align-items: flex-start`, is as wide as its content even when that is wider than the space available, and its items overflow. Without it, the row is as wide as the space available, or as its min-content width if that is larger, and its items shrink to fit, as in a browser. A row that is an item of another row then starts from its max-content width, in any row: it shrinks only if it has `flex-shrink`.
+With `FitContentRowKeepsMaxContentWidth` set, a row that is sized to fit its content, such as a row in a column with `align-items: flex-start`, is as wide as its content even when that is wider than the space available, and its items overflow. Without it, the row is as wide as the space available, or as its min-content width if that is larger, and its items shrink to fit, as in a browser. A row that is an item of another row then starts from its max-content width, in any row: it shrinks only if it has `flex-shrink`.
 
 A new config also has `ContentSizedPercentWidthUnresolved` set. With it, a root that has no definite width is laid out once, so the percentage widths, margins, paddings and offsets of its children resolve against the width available to the root, or against nothing when that is undefined. Without it, the root is measured first and they resolve against the width its content gives it, as in a browser.
 
@@ -85,6 +85,8 @@ Errata may be configured granularity, as a set of bit flags, with several common
 1. `None`: Prefer standards compliance. Breaking layout fixes are enabled when updating Yoga.
 2. `Classic`: Operate as close as possible to Yoga 1.x.
 3. `All`: Enable the errata in `Classic`, alongside `StretchFlexBasis`, mapping to `UseLegacyStretchBehaviour` in Yoga 1.x, which was not enabled by default.
+
+`PercentHeightAgainstIndefiniteOwner` resolves a percentage height against the height available to the parent even when the parent's height is `auto`. Clear it to resolve [percentage heights](/docs/styling/width-height#percentage-heights) as CSS does.
 
 <Tabs groupId="language">
 
