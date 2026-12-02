@@ -66,6 +66,7 @@ export class JavascriptEmitter extends Emitter {
     YGJustifySpaceBetween: 'Justify.SpaceBetween',
     YGJustifySpaceEvenly: 'Justify.SpaceEvenly',
     YGOverflowHidden: 'Overflow.Hidden',
+    YGOverflowClip: 'Overflow.Clip',
     YGOverflowVisible: 'Overflow.Visible',
     YGOverflowScroll: 'Overflow.Scroll',
     YGPositionTypeAbsolute: 'PositionType.Absolute',

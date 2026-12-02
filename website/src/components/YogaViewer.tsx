@@ -111,6 +111,8 @@ function metricsFromYogaNode(node: YogaNode): LayoutMetrics {
           return 'scroll';
         case Overflow.Visible:
           return 'visible';
+        case Overflow.Clip:
+          return 'clip';
       }
     })(),
     display: (() => {

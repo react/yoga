@@ -115,8 +115,10 @@ YGOverflow overflowFromString(const std::string& str) {
     return YGOverflowHidden;
   } else if (str == "scroll") {
     return YGOverflowScroll;
+  } else if (str == "clip") {
+    return YGOverflowClip;
   } else {
-    throw std::invalid_argument(invalidArgumentMessage(str, "YGAlign"));
+    throw std::invalid_argument(invalidArgumentMessage(str, "YGOverflow"));
   }
 }
 

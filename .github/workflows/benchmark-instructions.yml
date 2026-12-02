@@ -35,11 +35,18 @@ jobs:
           git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
           git worktree add ../base FETCH_HEAD
           # Build the base Yoga with this PR's benchmark program, so that only
-          # Yoga differs between the two builds.
-          rm -rf ../base/benchmark
+          # Yoga differs between the two builds. If that program uses an API
+          # the base does not have yet, use the base's own benchmark program.
+          mv ../base/benchmark ../base-benchmark
           cp -r benchmark ../base/benchmark
-          cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release
-          cmake --build build-base --target benchmark
+          if ! (cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release &&
+                cmake --build build-base --target benchmark); then
+            echo "::warning title=Layout instruction count::The base was built with its own benchmark program, because this PR's does not build against it."
+            rm -rf ../base/benchmark build-base
+            mv ../base-benchmark ../base/benchmark
+            cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release
+            cmake --build build-base --target benchmark
+          fi
 
       # Warning mode: regressions are reported in the summary and as warnings,
       # but do not fail the job. Add --fail-on-regression to make them fail.
