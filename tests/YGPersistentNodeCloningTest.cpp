@@ -314,6 +314,53 @@ TEST_F(
 
 TEST_F(
     YGPersistentNodeCloningTest,
+    relayout_does_not_clone_zeroed_out_display_none_subtree_in_wrap_reverse) {
+  // <View id="Root" style={{ flexWrap: 'wrap-reverse' }}>
+  //   <View id="Sibling" style={{ height: 1 }} />
+  //   <View id="Hidden" style={{ display: 'none' }}>
+  //     <View id="A" />
+  //   </View>
+  // </View>
+
+  auto sibling = std::make_shared<NodeWrapper>(config);
+  YGNodeStyleSetHeight(sibling->node, 1);
+
+  auto a = std::make_shared<NodeWrapper>(config);
+  auto hidden = std::make_shared<NodeWrapper>(config, std::vector{a});
+  YGNodeStyleSetDisplay(hidden->node, YGDisplayNone);
+
+  auto root =
+      std::make_shared<NodeWrapper>(config, std::vector{sibling, hidden});
+  YGNodeStyleSetFlexWrap(root->node, YGWrapWrapReverse);
+  YGNodeStyleSetWidth(root->node, 100);
+  YGNodeStyleSetHeight(root->node, 100);
+
+  YGNodeCalculateLayout(root->node, YGUndefined, YGUndefined, YGDirectionLTR);
+  consumeNewLayout(root->node);
+
+  std::vector<NodeWrapper*> nodesCloned;
+  onClone = [&](YGNodeConstRef oldNode,
+                YGNodeConstRef /*owner*/,
+                size_t /*childIndex*/) {
+    nodesCloned.push_back(static_cast<NodeWrapper*>(YGNodeGetContext(oldNode)));
+  };
+
+  // Mirroring the lines of "Root" must leave "Hidden" zeroed out, so that
+  // resizing "Sibling" clones "Hidden", which the trees share, but not "A".
+  auto siblingPrime = std::make_shared<NodeWrapper>(config);
+  YGNodeStyleSetHeight(siblingPrime->node, 2);
+  auto rootPrime =
+      std::make_shared<NodeWrapper>(*root, std::vector{siblingPrime, hidden});
+  YGNodeCalculateLayout(
+      rootPrime->node, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_EQ(nodesCloned.size(), 1);
+  EXPECT_EQ(nodesCloned[0], hidden.get());
+  expectZeroedOut(a->node);
+}
+
+TEST_F(
+    YGPersistentNodeCloningTest,
     adding_node_to_display_none_subtree_does_not_clone_zeroed_out_subtrees) {
   // <View id="Root">
   //   <View id="Hidden" style={{ display: 'none' }}>
