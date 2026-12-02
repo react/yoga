@@ -212,6 +212,14 @@ struct Cache {
   uint32_t tcEpoch = 1;
   std::vector<std::pair<uint32_t, TextCache>> tcUndo;
   std::unordered_map<const yoga::Node*, uint32_t> detachedTc;
+  // Nodes linked into the tree by the current refresh (see dropSubtree),
+  // sorted lazily.
+  bool trackAttached = false;
+  bool attachedSorted = true;
+  std::vector<const yoga::Node*> attachedNow;
+  // Incremental layout: fit-content memos of containers are also keyed on
+  // the offered height (a full layout recomputes them all anyway).
+  bool memoKeyH = false;
   // Roots of removed subtrees whose (dead) slots are kept until the next
   // compaction, so that re-attaching them costs O(1) per node.
   std::unordered_map<const yoga::Node*, uint32_t> detachedRoots;
@@ -600,6 +608,10 @@ void initSlot(
   t.ownOv[i] = t.hadOv[i] = 0;
   t.outOv[i] = 2;
   t.tc[i] = kNone;
+  if (t.trackAttached) {
+    t.attachedNow.push_back(node);
+    t.attachedSorted = false;
+  }
   if (!t.detachedRoots.empty()) {
     t.detachedRoots.erase(node); // its old slots are stale from now on
   }
@@ -744,8 +756,51 @@ void propagateHasTextUp(Cache& t, uint32_t i) {
   }
 }
 
+// Live slot of node n found by following its position in the Yoga tree, or
+// kNone (also if part of that path is not linked in the arrays yet).
+uint32_t liveSlotByPath(const Cache& t, yoga::Node* n) {
+  uint32_t path[64];
+  uint32_t d = 0;
+  for (yoga::Node* v = n; v != t.root;) {
+    yoga::Node* o = v->getOwner();
+    if (o == nullptr || d == 64) {
+      return kNone;
+    }
+    const auto& kids = o->getChildren();
+    const auto it = std::find(kids.begin(), kids.end(), v);
+    if (it == kids.end()) {
+      return kNone;
+    }
+    path[d++] = static_cast<uint32_t>(it - kids.begin());
+    v = o;
+  }
+  if (t.nodes.empty()) {
+    return kNone;
+  }
+  uint32_t s = 0;
+  while (d > 0 && path[d - 1] < t.count[s]) {
+    s = t.first[s] + path[--d];
+  }
+  return d == 0 && t.nodes[s] == n && t.live[s] ? s : kNone;
+}
+
 void dropSubtree(Cache& t, uint32_t r) {
-  t.detachedRoots[t.nodes[r]] = r;
+  // A node moved within the tree may already be linked at its new place
+  // (when that parent was refreshed first): its old slots are then not a
+  // detached subtree, and their text caches are older than the new ones.
+  // (Nodes are not dereferenced here: they may have been freed.)
+  if (!t.attachedSorted) {
+    std::sort(t.attachedNow.begin(), t.attachedNow.end());
+    t.attachedSorted = true;
+  }
+  const auto attached = [&](uint32_t i) {
+    return !t.attachedNow.empty() &&
+        std::binary_search(
+            t.attachedNow.begin(), t.attachedNow.end(), t.nodes[i]);
+  };
+  if (!attached(r)) {
+    t.detachedRoots[t.nodes[r]] = r;
+  }
   std::vector<uint32_t>& st = t.ovCand; // scratch
   st.clear();
   st.push_back(r);
@@ -754,7 +809,7 @@ void dropSubtree(Cache& t, uint32_t r) {
     for (uint32_t j = 0; j < t.count[i]; ++j) {
       st.push_back(t.first[i] + j);
     }
-    if (t.tc[i] != kNone) {
+    if (t.tc[i] != kNone && !attached(i)) {
       t.detachedTc[t.nodes[i]] = t.tc[i];
     }
     t.live[i] = 0;
@@ -1230,6 +1285,15 @@ void processDirtyNode(Cache& t, uint32_t i) {
 // the regular algorithm ran, which can leave nodes dirty and break that
 // propagation) every node is visited.
 void refresh(Cache& t) {
+  t.trackAttached = true;
+  struct Untrack {
+    Cache& t;
+    ~Untrack() {
+      t.trackAttached = false;
+      t.attachedNow.clear();
+      t.attachedSorted = true;
+    }
+  } untrack{t};
   t.stack.clear();
   t.stack.push_back(0);
   const bool full = !t.trusted;
@@ -1405,10 +1469,12 @@ float measureX(Cache& t, uint32_t i, float X, float H, bool exactH = false) {
   if (!t.hasText[i]) {
     return t.S[i].x;
   }
-  // A text's memo is keyed on the offered height too: it is measured with it,
-  // and it changes with ancestors' sizes even when X does not.
+  // A text's memo is keyed on the offered height too: it is measured with
+  // it. So is a container's in incremental layouts (memoKeyH): when an
+  // ancestor's height changes, Yoga measures the texts inside again, and
+  // that measurement can settle a text's exact size (CachedTextSize).
   if (t.memoX[i] == X &&
-      (t.count[i] != 0 ||
+      ((t.count[i] != 0 && !t.memoKeyH) ||
        (std::memcmp(&t.memoH[i], &H, sizeof(float)) == 0 &&
         t.memoEH[i] == (exactH ? 1 : 0)))) {
     t.degenerate = t.degenerate || t.memoOv[i] != 0;
@@ -2077,33 +2143,9 @@ void incrementalLayout(Cache& t, const RootInfo& ri, bool anyText) {
 
 // Slot of node n in t, or kNone if n is not in the tree (as of the arrays).
 uint32_t slotOf(const Cache& t, yoga::Node* n) {
-  // Follow n's position in the Yoga tree, if the arrays have the same shape.
-  uint32_t path[64];
-  uint32_t d = 0;
-  bool ok = true;
-  for (yoga::Node* v = n; v != t.root;) {
-    yoga::Node* o = v->getOwner();
-    if (o == nullptr || d == 64) {
-      ok = false;
-      break;
-    }
-    const auto& kids = o->getChildren();
-    const auto it = std::find(kids.begin(), kids.end(), v);
-    if (it == kids.end()) {
-      ok = false;
-      break;
-    }
-    path[d++] = static_cast<uint32_t>(it - kids.begin());
-    v = o;
-  }
-  if (ok && !t.nodes.empty()) {
-    uint32_t s = 0;
-    while (d > 0 && path[d - 1] < t.count[s]) {
-      s = t.first[s] + path[--d];
-    }
-    if (d == 0 && t.nodes[s] == n && t.live[s]) {
-      return s;
-    }
+  const uint32_t s = liveSlotByPath(t, n);
+  if (s != kNone) {
+    return s;
   }
   for (uint32_t i = 0; i < t.nodes.size(); ++i) {
     if (t.nodes[i] == n && t.live[i]) {
@@ -2548,7 +2590,9 @@ static bool tryFastPathLayoutImpl(
   if (incremental) {
     // Only the dirty path and what changed because of it.
     t.degCand.clear();
+    t.memoKeyH = true;
     incrementalLayout(t, ri, anyText);
+    t.memoKeyH = false;
     for (uint32_t i : t.degCand) {
       if (t.live[i] && !t.degenerate) {
         checkDegenerate(t, i);

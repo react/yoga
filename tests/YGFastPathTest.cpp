@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace {
@@ -770,6 +771,8 @@ struct Words {
   float space = 4.0f;
   float lineH = 17.0f;
   float fixedW = 10.0f, fixedH = 10.0f;
+  float snapScale = 0.0f; // > 0: sizes rounded up to the 1/snapScale grid
+  bool snapClamp = false; // widths clamped to the at-most width
 };
 
 YGSize measureWords(
@@ -779,8 +782,15 @@ YGSize measureWords(
     float h,
     YGMeasureMode hm) {
   const Words* c = static_cast<const Words*>(YGNodeGetContext(node));
+  const auto snap = [c](float v) {
+    return c->snapScale > 0.0f ? std::ceil(v * c->snapScale) / c->snapScale : v;
+  };
   if (c->kind == 2) {
-    return YGSize{c->fixedW, c->fixedH};
+    float fw = snap(c->fixedW);
+    if (c->snapClamp && wm == YGMeasureModeAtMost && fw > w) {
+      fw = w;
+    }
+    return YGSize{fw, snap(c->fixedH)};
   }
   const float maxW =
       (wm == YGMeasureModeUndefined || std::isnan(w)) ? INFINITY : w;
@@ -799,14 +809,17 @@ YGSize measureWords(
     }
   }
   widest = std::max(widest, lineW);
-  float rw = wm == YGMeasureModeExactly ? w : widest;
-  float rh = static_cast<float>(lines) * c->lineH;
+  float rw = wm == YGMeasureModeExactly ? w : snap(widest);
+  float rh = snap(static_cast<float>(lines) * c->lineH);
   if (c->kind == 3) {
     if (hm == YGMeasureModeExactly) {
       rh = h;
     } else if (hm == YGMeasureModeAtMost) {
       rh = std::min(rh, h);
     }
+  }
+  if (c->snapClamp && wm == YGMeasureModeAtMost && rw > w) {
+    rw = w;
   }
   return YGSize{rw, rh};
 }
@@ -1474,4 +1487,448 @@ TEST_F(YGFastPathTest, text_overflow_within_tolerance_is_served) {
     YGNodeFreeRecursive(root);
     YGConfigFree(config);
   }
+}
+
+TEST_F(
+    YGFastPathTest,
+    moved_subtree_does_not_bring_back_old_text_measurements) {
+  // A subtree moved to a parent that is refreshed before its old parent is
+  // already linked at its new place when the old place is dropped. Its text
+  // measurements must not be kept as those of a detached subtree: after the
+  // text changes, a later move would reuse them. Parents are refreshed in
+  // tree order, so every combination of places is tried.
+  for (int from = 0; from < 7; ++from) {
+    for (int via = 0; via < 7; ++via) {
+      for (int to = 0; to < 7; ++to) {
+        if (via == from || to == via) {
+          continue;
+        }
+        static Words w;
+        w.words = {68.0f, 42.6f, 67.1f};
+        w.lineH = 16.4f;
+        YGConfigRef config = YGConfigNew();
+        YGConfigSetPointScaleFactor(config, 2.0f);
+        YGNodeRef root = YGNodeNewWithConfig(config);
+        YGNodeStyleSetWidth(root, 300.0f);
+        YGNodeStyleSetHeight(root, 400.0f);
+        // root, two children and two grandchildren under each.
+        YGNodeRef places[7] = {root};
+        for (size_t k = 1; k < 7; ++k) {
+          places[k] = YGNodeNewWithConfig(config);
+          YGNodeRef parent = k < 3 ? root : places[1 + (k - 3) / 2];
+          YGNodeInsertChild(parent, places[k], YGNodeGetChildCount(parent));
+        }
+        YGNodeRef s = YGNodeNewWithConfig(config);
+        YGNodeStyleSetFlexDirection(s, YGFlexDirectionRow);
+        YGNodeStyleSetWidth(s, 97.5f);
+        YGNodeRef t = YGNodeNewWithConfig(config);
+        YGNodeSetContext(t, &w);
+        YGNodeSetMeasureFunc(t, measureWords);
+        YGNodeInsertChild(s, t, 0);
+        YGNodeInsertChild(places[from], s, 0);
+        EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+        YGNodeRemoveChild(places[from], s);
+        YGNodeInsertChild(places[via], s, 0);
+        EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+        w.words[0] = 69.8f;
+        YGNodeMarkDirty(t);
+        EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+        YGNodeRemoveChild(places[via], s);
+        YGNodeInsertChild(places[to], s, 0);
+        EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+        SCOPED_TRACE(
+            "from " + std::to_string(from) + " via " + std::to_string(via) +
+            " to " + std::to_string(to));
+        expectIdenticalToFreshStock(root, config, measureWords);
+        YGNodeFreeRecursive(root);
+        YGConfigFree(config);
+      }
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, text_is_measured_again_when_ancestor_height_shrinks) {
+  // An ancestor's max height shrinks the height offered to a text inside a
+  // fit-content container. Yoga measures the text again (its cached
+  // measurement no longer fits), and that measurement settles the text's
+  // exact width (207.5, not the noisy 207.50008 that rounds to 208). The
+  // container's fit-content result must not be reused for the new height.
+  // Minimised by the fuzzer.
+  YGConfigRef cfg = YGConfigNew();
+  YGConfigSetPointScaleFactor(cfg, 2.0f);
+  YGNodeRef root = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetJustifyContent(root, (YGJustify)3);
+  YGNodeStyleSetAlignSelf(root, (YGAlign)3);
+  YGNodeStyleSetWidth(root, 724.0f);
+  YGNodeStyleSetHeight(root, 722.0f);
+  YGNodeStyleSetPadding(root, YGEdgeLeft, 14.0f);
+  YGNodeStyleSetPadding(root, YGEdgeRight, 1.60000002f);
+  YGNodeStyleSetMargin(root, YGEdgeBottom, 3.0f);
+  YGNodeStyleSetMargin(root, YGEdgeEnd, 14.5f);
+  YGNodeRef root_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_0, (YGFlexDirection)3);
+  YGNodeStyleSetFlexBasis(root_0, 0.0f);
+  YGNodeStyleSetWidth(root_0, 246.5f);
+  YGNodeStyleSetHeight(root_0, 143.5f);
+  YGNodeStyleSetGap(root_0, YGGutterAll, 10.0f);
+  static Words t0;
+  t0.snapScale = 2.0f;
+  t0.snapClamp = true;
+  t0.kind = 1;
+  t0.space = 4.0f;
+  t0.lineH = 15.0f;
+  t0.fixedW = 71.0f;
+  t0.fixedH = 12.8999996f;
+  t0.words = {33.0f, 29.6000004f};
+  YGNodeSetContext(root_0, &t0);
+  YGNodeSetMeasureFunc(root_0, measureWords);
+  YGNodeInsertChild(root, root_0, 0);
+  YGNodeRef root_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetAlignItems(root_1, (YGAlign)2);
+  YGNodeStyleSetBorder(root_1, YGEdgeBottom, 3.0f);
+  YGNodeRef root_1_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0, (YGFlexDirection)2);
+  YGNodeStyleSetJustifyContent(root_1_0, (YGJustify)5);
+  YGNodeStyleSetWidth(root_1_0, 227.666672f);
+  YGNodeStyleSetMaxHeight(root_1_0, 243.0f);
+  YGNodeRef root_1_0_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_0, (YGFlexDirection)3);
+  YGNodeStyleSetDirection(root_1_0_0, (YGDirection)1);
+  YGNodeStyleSetHeight(root_1_0_0, 196.0f);
+  YGNodeStyleSetPadding(root_1_0_0, YGEdgeLeft, 6.0f);
+  YGNodeStyleSetPadding(root_1_0_0, YGEdgeTop, 16.0f);
+  static Words t1;
+  t1.snapScale = 2.0f;
+  t1.snapClamp = true;
+  t1.kind = 1;
+  t1.space = 4.0f;
+  t1.lineH = 20.0f;
+  t1.fixedW = 85.0f;
+  t1.fixedH = 56.6666679f;
+  t1.words = {
+      12.6000004f, 27.0f, 49.9000015f, 39.0f, 20.1000004f, 34.4000015f, 41.0f};
+  YGNodeSetContext(root_1_0_0, &t1);
+  YGNodeSetMeasureFunc(root_1_0_0, measureWords);
+  YGNodeInsertChild(root_1_0, root_1_0_0, 0);
+  YGNodeRef root_1_0_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1, (YGFlexDirection)3);
+  YGNodeStyleSetAlignItems(root_1_0_1, (YGAlign)1);
+  YGNodeStyleSetFlexGrow(root_1_0_1, 2.0f);
+  YGNodeStyleSetPadding(root_1_0_1, YGEdgeLeft, 10.6000004f);
+  YGNodeStyleSetMargin(root_1_0_1, YGEdgeTop, 2.0f);
+  YGNodeStyleSetGap(root_1_0_1, YGGutterAll, 9.0f);
+  YGNodeRef root_1_0_1_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetJustifyContent(root_1_0_1_0, (YGJustify)4);
+  YGNodeStyleSetAlignSelf(root_1_0_1_0, (YGAlign)4);
+  YGNodeStyleSetFlex(root_1_0_1_0, 1.0f);
+  YGNodeStyleSetFlexBasis(root_1_0_1_0, 12.1999998f);
+  YGNodeStyleSetWidth(root_1_0_1_0, 83.0f);
+  YGNodeStyleSetHeight(root_1_0_1_0, 71.5f);
+  YGNodeStyleSetMinWidth(root_1_0_1_0, 32.6666679f);
+  YGNodeInsertChild(root_1_0_1, root_1_0_1_0, 0);
+  YGNodeRef root_1_0_1_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1_1, (YGFlexDirection)1);
+  YGNodeStyleSetAlignSelf(root_1_0_1_1, (YGAlign)4);
+  YGNodeStyleSetWidth(root_1_0_1_1, 59.0f);
+  YGNodeStyleSetHeight(root_1_0_1_1, 80.6666641f);
+  YGNodeStyleSetMinWidth(root_1_0_1_1, 102.333336f);
+  YGNodeStyleSetMaxWidth(root_1_0_1_1, 166.5f);
+  YGNodeStyleSetPadding(root_1_0_1_1, YGEdgeLeft, 7.66666651f);
+  YGNodeStyleSetMargin(root_1_0_1_1, YGEdgeBottom, 14.0f);
+  YGNodeInsertChild(root_1_0_1, root_1_0_1_1, 1);
+  YGNodeRef root_1_0_1_2 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1_2, (YGFlexDirection)1);
+  YGNodeStyleSetFlex(root_1_0_1_2, 1.0f);
+  YGNodeStyleSetWidth(root_1_0_1_2, 191.0f);
+  YGNodeStyleSetBorder(root_1_0_1_2, YGEdgeTop, 3.0f);
+  YGNodeStyleSetMargin(root_1_0_1_2, YGEdgeRight, 0.5f);
+  YGNodeStyleSetBorder(root_1_0_1_2, YGEdgeVertical, 3.0f);
+  YGNodeStyleSetPadding(root_1_0_1_2, YGEdgeAll, 16.666666f);
+  YGNodeStyleSetGap(root_1_0_1_2, YGGutterAll, 9.5f);
+  YGNodeRef root_1_0_1_2_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1_2_0, (YGFlexDirection)2);
+  YGNodeStyleSetJustifyContent(root_1_0_1_2_0, (YGJustify)6);
+  YGNodeStyleSetAlignItems(root_1_0_1_2_0, (YGAlign)1);
+  YGNodeStyleSetWidth(root_1_0_1_2_0, 238.600006f);
+  YGNodeStyleSetBorder(root_1_0_1_2_0, YGEdgeTop, 3.0f);
+  static Words t2;
+  t2.snapScale = 2.0f;
+  t2.snapClamp = true;
+  t2.kind = 1;
+  t2.space = 4.0f;
+  t2.lineH = 17.0f;
+  t2.fixedW = 26.0f;
+  t2.fixedH = 21.0f;
+  t2.words = {
+      80.5f,
+      22.7000008f,
+      36.9000015f,
+      64.0f,
+      38.5999985f,
+      41.0f,
+      30.1000004f,
+      13.5f,
+      64.9000015f,
+      19.0f,
+      63.0f,
+      68.0f};
+  YGNodeSetContext(root_1_0_1_2_0, &t2);
+  YGNodeSetMeasureFunc(root_1_0_1_2_0, measureWords);
+  YGNodeInsertChild(root_1_0_1_2, root_1_0_1_2_0, 0);
+  YGNodeInsertChild(root_1_0_1, root_1_0_1_2, 2);
+  YGNodeRef root_1_0_1_3 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1_3, (YGFlexDirection)2);
+  YGNodeStyleSetFlexShrink(root_1_0_1_3, 1.0f);
+  YGNodeStyleSetPadding(root_1_0_1_3, YGEdgeLeft, 16.0f);
+  YGNodeStyleSetPadding(root_1_0_1_3, YGEdgeTop, 5.33333349f);
+  YGNodeStyleSetMargin(root_1_0_1_3, YGEdgeRight, 5.0f);
+  YGNodeStyleSetMargin(root_1_0_1_3, YGEdgeHorizontal, 2.0f);
+  YGNodeStyleSetBorder(root_1_0_1_3, YGEdgeHorizontal, 3.0f);
+  YGNodeStyleSetPadding(root_1_0_1_3, YGEdgeAll, 8.0f);
+  YGNodeStyleSetGap(root_1_0_1_3, YGGutterAll, 0.600000024f);
+  static Words t3;
+  t3.snapScale = 2.0f;
+  t3.snapClamp = true;
+  t3.kind = 1;
+  t3.space = 4.0f;
+  t3.lineH = 21.0f;
+  t3.fixedW = 81.3333359f;
+  t3.fixedH = 54.6666679f;
+  t3.words = {
+      39.0f,
+      57.7999992f,
+      19.5f,
+      56.5f,
+      29.2000008f,
+      26.0f,
+      36.0f,
+      80.6999969f,
+      22.5f,
+      32.5999985f,
+      29.3999996f,
+      55.0f};
+  YGNodeSetContext(root_1_0_1_3, &t3);
+  YGNodeSetMeasureFunc(root_1_0_1_3, measureWords);
+  YGNodeInsertChild(root_1_0_1, root_1_0_1_3, 3);
+  YGNodeRef root_1_0_1_4 = YGNodeNewWithConfig(cfg);
+  YGNodeRef root_1_0_1_4_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_1_4_0, (YGFlexDirection)3);
+  YGNodeStyleSetFlexGrow(root_1_0_1_4_0, 1.0f);
+  YGNodeStyleSetWidth(root_1_0_1_4_0, 274.0f);
+  YGNodeStyleSetHeight(root_1_0_1_4_0, 71.6666641f);
+  YGNodeStyleSetBorder(root_1_0_1_4_0, YGEdgeLeft, 2.0f);
+  YGNodeStyleSetBorder(root_1_0_1_4_0, YGEdgeRight, 3.5f);
+  YGNodeRef root_1_0_1_4_0_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetAlignItems(root_1_0_1_4_0_0, (YGAlign)3);
+  YGNodeStyleSetMargin(root_1_0_1_4_0_0, YGEdgeTop, 11.8999996f);
+  YGNodeStyleSetBorder(root_1_0_1_4_0_0, YGEdgeBottom, 0.5f);
+  YGNodeStyleSetPadding(root_1_0_1_4_0_0, YGEdgeHorizontal, 5.19999981f);
+  YGNodeStyleSetBorder(root_1_0_1_4_0_0, YGEdgeHorizontal, 1.0f);
+  YGNodeStyleSetMargin(root_1_0_1_4_0_0, YGEdgeVertical, 2.0f);
+  YGNodeInsertChild(root_1_0_1_4_0, root_1_0_1_4_0_0, 0);
+  YGNodeInsertChild(root_1_0_1_4, root_1_0_1_4_0, 0);
+  YGNodeRef root_1_0_1_4_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetAlignSelf(root_1_0_1_4_1, (YGAlign)4);
+  YGNodeStyleSetPositionType(root_1_0_1_4_1, (YGPositionType)0);
+  YGNodeStyleSetDisplay(root_1_0_1_4_1, (YGDisplay)1);
+  YGNodeStyleSetWidth(root_1_0_1_4_1, 113.5f);
+  YGNodeStyleSetHeight(root_1_0_1_4_1, 64.6666641f);
+  YGNodeStyleSetBorder(root_1_0_1_4_1, YGEdgeRight, 1.0f);
+  YGNodeStyleSetGap(root_1_0_1_4_1, YGGutterAll, 6.0f);
+  YGNodeInsertChild(root_1_0_1_4, root_1_0_1_4_1, 1);
+  YGNodeInsertChild(root_1_0_1, root_1_0_1_4, 4);
+  YGNodeInsertChild(root_1_0, root_1_0_1, 1);
+  YGNodeRef root_1_0_2 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_2, (YGFlexDirection)3);
+  YGNodeStyleSetJustifyContent(root_1_0_2, (YGJustify)5);
+  YGNodeStyleSetHeight(root_1_0_2, 74.6666641f);
+  YGNodeStyleSetMargin(root_1_0_2, YGEdgeRight, 12.5f);
+  YGNodeStyleSetMargin(root_1_0_2, YGEdgeBottom, 5.69999981f);
+  static Words t4;
+  t4.snapScale = 2.0f;
+  t4.snapClamp = true;
+  t4.kind = 2;
+  t4.space = 4.0f;
+  t4.lineH = 20.0f;
+  t4.fixedW = 80.5f;
+  t4.fixedH = 13.6000004f;
+  t4.words = {
+      35.0f,
+      45.0f,
+      18.7000008f,
+      41.7999992f,
+      44.7999992f,
+      30.5f,
+      28.0f,
+      54.0f,
+      23.5f,
+      24.8999996f,
+      76.0f};
+  YGNodeSetContext(root_1_0_2, &t4);
+  YGNodeSetMeasureFunc(root_1_0_2, measureWords);
+  YGNodeInsertChild(root_1_0, root_1_0_2, 2);
+  YGNodeRef root_1_0_3 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetHeight(root_1_0_3, 166.899994f);
+  YGNodeStyleSetMaxHeight(root_1_0_3, 221.0f);
+  YGNodeRef root_1_0_3_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexShrink(root_1_0_3_0, 1.0f);
+  YGNodeStyleSetBorder(root_1_0_3_0, YGEdgeStart, 3.0f);
+  YGNodeStyleSetPadding(root_1_0_3_0, YGEdgeEnd, 6.0f);
+  YGNodeStyleSetMargin(root_1_0_3_0, YGEdgeVertical, 2.66666675f);
+  YGNodeRef root_1_0_3_0_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetJustifyContent(root_1_0_3_0_0, (YGJustify)3);
+  YGNodeStyleSetFlexShrink(root_1_0_3_0_0, 1.0f);
+  YGNodeStyleSetFlexBasis(root_1_0_3_0_0, 165.333328f);
+  YGNodeStyleSetWidth(root_1_0_3_0_0, 7.5999999f);
+  YGNodeStyleSetMargin(root_1_0_3_0_0, YGEdgeBottom, 8.0f);
+  YGNodeStyleSetBorder(root_1_0_3_0_0, YGEdgeBottom, 3.9000001f);
+  static Words t5;
+  t5.snapScale = 2.0f;
+  t5.snapClamp = true;
+  t5.kind = 1;
+  t5.space = 4.0f;
+  t5.lineH = 20.0f;
+  t5.fixedW = 108.099998f;
+  t5.fixedH = 25.3999996f;
+  t5.words = {
+      66.9000015f, 11.0f, 61.7000008f, 73.9000015f, 60.2000008f, 73.0f, 36.0f};
+  YGNodeSetContext(root_1_0_3_0_0, &t5);
+  YGNodeSetMeasureFunc(root_1_0_3_0_0, measureWords);
+  YGNodeInsertChild(root_1_0_3_0, root_1_0_3_0_0, 0);
+  YGNodeRef root_1_0_3_0_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_3_0_1, (YGFlexDirection)1);
+  YGNodeStyleSetJustifyContent(root_1_0_3_0_1, (YGJustify)2);
+  YGNodeStyleSetWidth(root_1_0_3_0_1, 178.600006f);
+  YGNodeStyleSetHeight(root_1_0_3_0_1, 29.6000004f);
+  YGNodeStyleSetPadding(root_1_0_3_0_1, YGEdgeRight, 15.666667f);
+  YGNodeStyleSetMargin(root_1_0_3_0_1, YGEdgeBottom, 11.0f);
+  YGNodeInsertChild(root_1_0_3_0, root_1_0_3_0_1, 1);
+  YGNodeRef root_1_0_3_0_2 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_3_0_2, (YGFlexDirection)3);
+  YGNodeStyleSetJustifyContent(root_1_0_3_0_2, (YGJustify)6);
+  YGNodeStyleSetWidth(root_1_0_3_0_2, 81.5f);
+  YGNodeStyleSetHeight(root_1_0_3_0_2, 39.5f);
+  YGNodeStyleSetMargin(root_1_0_3_0_2, YGEdgeBottom, 2.66666675f);
+  YGNodeInsertChild(root_1_0_3_0, root_1_0_3_0_2, 2);
+  YGNodeRef root_1_0_3_0_3 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetJustifyContent(root_1_0_3_0_3, (YGJustify)5);
+  YGNodeStyleSetWidth(root_1_0_3_0_3, 38.3333321f);
+  YGNodeStyleSetPadding(root_1_0_3_0_3, YGEdgeRight, 13.333333f);
+  YGNodeStyleSetBorder(root_1_0_3_0_3, YGEdgeRight, 2.70000005f);
+  static Words t6;
+  t6.snapScale = 2.0f;
+  t6.snapClamp = true;
+  t6.kind = 1;
+  t6.space = 4.0f;
+  t6.lineH = 14.0f;
+  t6.fixedW = 80.1999969f;
+  t6.fixedH = 5.5f;
+  t6.words = {
+      16.0f,
+      35.7999992f,
+      48.0f,
+      78.9000015f,
+      56.7000008f,
+      69.0f,
+      50.0f,
+      76.5f,
+      79.9000015f};
+  YGNodeSetContext(root_1_0_3_0_3, &t6);
+  YGNodeSetMeasureFunc(root_1_0_3_0_3, measureWords);
+  YGNodeInsertChild(root_1_0_3_0, root_1_0_3_0_3, 3);
+  YGNodeInsertChild(root_1_0_3, root_1_0_3_0, 0);
+  YGNodeRef root_1_0_3_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_0_3_1, (YGFlexDirection)1);
+  YGNodeStyleSetBorder(root_1_0_3_1, YGEdgeTop, 0.666666687f);
+  YGNodeStyleSetPadding(root_1_0_3_1, YGEdgeRight, 2.33333325f);
+  static Words t7;
+  t7.snapScale = 2.0f;
+  t7.snapClamp = true;
+  t7.kind = 1;
+  t7.space = 4.0f;
+  t7.lineH = 21.0f;
+  t7.fixedW = 58.3333321f;
+  t7.fixedH = 44.6666679f;
+  t7.words = {
+      33.0f,
+      30.0f,
+      40.7999992f,
+      78.4000015f,
+      70.5999985f,
+      51.2999992f,
+      48.0f,
+      63.2000008f,
+      72.1999969f,
+      79.3000031f,
+      33.0f};
+  YGNodeSetContext(root_1_0_3_1, &t7);
+  YGNodeSetMeasureFunc(root_1_0_3_1, measureWords);
+  YGNodeInsertChild(root_1_0_3, root_1_0_3_1, 1);
+  YGNodeInsertChild(root_1_0, root_1_0_3, 3);
+  YGNodeInsertChild(root_1, root_1_0, 0);
+  YGNodeRef root_1_1 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_1_1, (YGFlexDirection)1);
+  YGNodeStyleSetAlignItems(root_1_1, (YGAlign)2);
+  YGNodeStyleSetOverflow(root_1_1, (YGOverflow)1);
+  YGNodeStyleSetDirection(root_1_1, (YGDirection)1);
+  YGNodeStyleSetFlex(root_1_1, 1.0f);
+  YGNodeStyleSetWidth(root_1_1, 47.3333321f);
+  YGNodeStyleSetHeight(root_1_1, 1.0f);
+  YGNodeStyleSetMinWidth(root_1_1, 14.0f);
+  YGNodeStyleSetBorder(root_1_1, YGEdgeLeft, 3.5f);
+  YGNodeStyleSetBorder(root_1_1, YGEdgeRight, 2.33333325f);
+  YGNodeStyleSetPadding(root_1_1, YGEdgeAll, 14.666667f);
+  YGNodeStyleSetGap(root_1_1, YGGutterAll, 0.0f);
+  YGNodeInsertChild(root_1, root_1_1, 1);
+  YGNodeInsertChild(root, root_1, 1);
+  YGNodeRef root_2 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetJustifyContent(root_2, (YGJustify)5);
+  YGNodeStyleSetAlignItems(root_2, (YGAlign)3);
+  YGNodeStyleSetFlexGrow(root_2, 1.0f);
+  YGNodeStyleSetWidth(root_2, 73.3333359f);
+  YGNodeStyleSetHeight(root_2, 146.333328f);
+  YGNodeInsertChild(root, root_2, 2);
+  YGNodeRef root_3 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_3, (YGFlexDirection)3);
+  YGNodeStyleSetFlexShrink(root_3, 1.0f);
+  YGNodeStyleSetMaxWidth(root_3, 286.0f);
+  YGNodeStyleSetBorder(root_3, YGEdgeLeft, 0.666666687f);
+  YGNodeRef root_3_0 = YGNodeNewWithConfig(cfg);
+  YGNodeStyleSetFlexDirection(root_3_0, (YGFlexDirection)3);
+  YGNodeStyleSetJustifyContent(root_3_0, (YGJustify)4);
+  YGNodeStyleSetHeight(root_3_0, 88.3333359f);
+  YGNodeStyleSetPadding(root_3_0, YGEdgeLeft, 2.70000005f);
+  YGNodeStyleSetBorder(root_3_0, YGEdgeRight, 0.0f);
+  YGNodeStyleSetGap(root_3_0, YGGutterAll, 5.66666651f);
+  static Words t8;
+  t8.snapScale = 2.0f;
+  t8.snapClamp = true;
+  t8.kind = 1;
+  t8.space = 4.0f;
+  t8.lineH = 22.3999996f;
+  t8.fixedW = 114.5f;
+  t8.fixedH = 42.2000008f;
+  t8.words = {
+      27.0f,
+      48.0f,
+      79.0f,
+      41.0f,
+      57.7999992f,
+      61.7000008f,
+      31.7999992f,
+      11.6999998f,
+      51.4000015f,
+      78.8000031f,
+      26.0f,
+      56.0f};
+  YGNodeSetContext(root_3_0, &t8);
+  YGNodeSetMeasureFunc(root_3_0, measureWords);
+  YGNodeInsertChild(root_3, root_3_0, 0);
+  YGNodeInsertChild(root, root_3, 3);
+  EXPECT_TRUE(layoutFast(root, 413, 793));
+  YGNodeStyleSetMaxHeight(root_1_0, 59.0999985f);
+  EXPECT_TRUE(layoutFast(root, 413, 793));
+  expectIdenticalToFreshStock(root, cfg, measureWords, 413, 793);
+  YGNodeFreeRecursive(root);
+  YGConfigFree(cfg);
 }
