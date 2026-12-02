@@ -518,3 +518,90 @@ TEST(YogaTest, flex_basis_length_in_row_with_contents_child_keeps_flex_basis) {
 
   YGConfigFree(config);
 }
+
+TEST(YogaTest, sole_flexible_item_uses_real_basis_after_clearing_erratum) {
+  const auto config = YGConfigNew();
+  const auto legacyErrata = YGConfigGetErrata(config);
+  const auto row = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(row, 100);
+
+  const auto item = YGNodeNew();
+  YGNodeStyleSetFlexBasis(item, 20);
+  YGNodeStyleSetFlexGrow(item, 0.5f);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeInsertChild(row, item, 0);
+
+  const auto sibling = YGNodeNew();
+  YGNodeStyleSetWidth(sibling, 40);
+  YGNodeInsertChild(row, sibling, 1);
+
+  YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(30, YGNodeLayoutGetWidth(item));
+
+  YGConfigSetErrata(
+      config,
+      static_cast<YGErrata>(
+          legacyErrata & ~YGErrataFlexFactorSumBelowOneIgnored));
+  YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(item));
+
+  YGConfigSetErrata(config, legacyErrata);
+  YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(30, YGNodeLayoutGetWidth(item));
+
+  YGNodeFreeRecursive(row);
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, sole_fractional_item_refreshes_basis_after_earlier_measure) {
+  const auto config = YGConfigNew();
+  const auto root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+
+  const auto item = YGNodeNew();
+  YGNodeStyleSetFlexBasis(item, 20);
+  YGNodeStyleSetFlexGrow(item, 0.5f);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeStyleSetHeight(item, 10);
+  YGNodeInsertChild(root, item, 0);
+  YGNodeCalculateLayout(root, 100, YGUndefined, YGDirectionLTR);
+
+  const auto measured = YGNodeNew();
+  struct Context {
+    YGNodeRef item;
+    YGNodeRef clone{nullptr};
+  } context{item};
+  YGNodeSetContext(measured, &context);
+  YGNodeSetMeasureFunc(
+      measured,
+      [](YGNodeConstRef node, float, YGMeasureMode, float, YGMeasureMode) {
+        auto& data = *static_cast<Context*>(YGNodeGetContext(node));
+        if (data.clone == nullptr) {
+          data.clone = YGNodeClone(data.item);
+        }
+        return YGSize{40, 10};
+      });
+  YGNodeInsertChild(root, measured, 0);
+  YGConfigSetErrata(
+      config,
+      YGConfigGetErrata(config) & ~YGErrataFlexFactorSumBelowOneIgnored);
+  YGNodeCalculateLayout(root, 100, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(item));
+  ASSERT_NE(nullptr, context.clone);
+
+  // Two flexible children keep the clone's cached basis in use
+  const auto cloneOwner = YGNodeNew();
+  YGNodeStyleSetFlexDirection(cloneOwner, YGFlexDirectionRow);
+  const auto peer = YGNodeNew();
+  YGNodeStyleSetFlexBasis(peer, 20);
+  YGNodeStyleSetFlexGrow(peer, 0.5f);
+  YGNodeInsertChild(cloneOwner, context.clone, 0);
+  YGNodeInsertChild(cloneOwner, peer, 1);
+  YGNodeCalculateLayout(cloneOwner, 100, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(context.clone));
+
+  YGNodeFreeRecursive(cloneOwner);
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
