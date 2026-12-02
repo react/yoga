@@ -8,7 +8,12 @@
  */
 
 import Emitter from './Emitter.ts';
-import type {ValueWithUnit, GridTrack, GridTrackValue} from '../types.ts';
+import type {
+  ValueWithUnit,
+  GridAutoRepeat,
+  GridTrack,
+  GridTrackValue,
+} from '../types.ts';
 
 function toValueCpp(value: string | number): string {
   const n = value.toString().replace('px', '').replace('%', '');
@@ -518,6 +523,25 @@ export class CppEmitter extends Emitter {
 
   setGridTemplateRows(node: string, tracks: GridTrack[]): void {
     this.emitGridTrackList(node, 'GridTemplateRows', 'GridTemplateRow', tracks);
+  }
+
+  private emitGridAutoRepeat(
+    node: string,
+    list: string,
+    repeat: GridAutoRepeat,
+  ): void {
+    const type = {'auto-fill': 'YGGridAutoRepeatAutoFill'}[repeat.type];
+    this.push(
+      `YGNodeStyleSet${list}AutoRepeat(${node}, ${type}, ${repeat.startIndex}, ${repeat.trackCount});`,
+    );
+  }
+
+  setGridTemplateColumnsAutoRepeat(node: string, repeat: GridAutoRepeat): void {
+    this.emitGridAutoRepeat(node, 'GridTemplateColumns', repeat);
+  }
+
+  setGridTemplateRowsAutoRepeat(node: string, repeat: GridAutoRepeat): void {
+    this.emitGridAutoRepeat(node, 'GridTemplateRows', repeat);
   }
 
   setGridAutoColumns(node: string, tracks: GridTrack[]): void {

@@ -27,6 +27,15 @@ class GridAutoplacementTest : public ::testing::Test {
 
   Node* gridContainer{nullptr};
 
+  // Places the items of a container whose track lists have no auto-repeat
+  AutoPlacement performAutoPlacement() const {
+    const auto& style = gridContainer->style();
+    return AutoPlacement::performAutoPlacement(
+        gridContainer,
+        style.gridTemplateColumns().size(),
+        style.gridTemplateRows().size());
+  }
+
   Node* createGridItem(
       GridLine columnStart = GridLine::auto_(),
       GridLine columnEnd = GridLine::auto_(),
@@ -54,7 +63,7 @@ TEST_F(GridAutoplacementTest, places_items_with_definite_positions) {
       GridLine::fromInteger(2),
       GridLine::fromInteger(3));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
   ASSERT_EQ(placements.size(), 2);
 
@@ -82,7 +91,7 @@ TEST_F(GridAutoplacementTest, places_items_with_definite_row_auto_column) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
   ASSERT_EQ(placements.size(), 2);
 
@@ -108,7 +117,7 @@ TEST_F(GridAutoplacementTest, handles_overlapping_definite_row_items) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 2);
@@ -128,7 +137,7 @@ TEST_F(GridAutoplacementTest, places_auto_positioned_items) {
   createGridItem();
   createGridItem();
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 2);
@@ -147,7 +156,7 @@ TEST_F(GridAutoplacementTest, places_auto_positioned_items) {
 TEST_F(GridAutoplacementTest, handles_large_spans) {
   createGridItem(GridLine::auto_(), GridLine::span(5));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 1);
@@ -171,7 +180,7 @@ TEST_F(GridAutoplacementTest, places_items_with_definite_column_auto_row) {
       GridLine::auto_(),
       GridLine::auto_());
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 2);
@@ -200,7 +209,7 @@ TEST_F(GridAutoplacementTest, avoids_overlaps_with_definite_column_items) {
       GridLine::auto_(),
       GridLine::auto_());
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 2);
@@ -231,7 +240,7 @@ TEST_F(GridAutoplacementTest, handles_mixed_positioning_strategies) {
 
   createGridItem();
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 3);
@@ -260,7 +269,7 @@ TEST_F(GridAutoplacementTest, handles_negative_grid_line_references_simple) {
   gridContainer->style().setGridTemplateColumns(std::move(columns));
   createGridItem(GridLine::fromInteger(-1), GridLine::fromInteger(-2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 1);
@@ -293,7 +302,7 @@ TEST_F(GridAutoplacementTest, handles_negative_grid_line_references) {
   auto node4 = createGridItem();
   auto node5 = createGridItem();
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 5);
@@ -335,7 +344,7 @@ TEST_F(GridAutoplacementTest, same_start_and_end_line_spans_one_track) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 1);
@@ -373,7 +382,7 @@ TEST_F(
   auto node4 = createGridItem();
   auto node5 = createGridItem();
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 5);
@@ -426,7 +435,7 @@ TEST_F(GridAutoplacementTest, skips_past_large_blocking_items) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 3);
@@ -464,7 +473,7 @@ TEST_F(GridAutoplacementTest, skips_past_large_blocking_rows) {
       GridLine::auto_(),
       GridLine::auto_());
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 2);
@@ -498,7 +507,7 @@ TEST_F(GridAutoplacementTest, handles_nested_overlapping_items) {
       GridLine::fromInteger(1),
       GridLine::fromInteger(2));
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 3);
@@ -541,7 +550,7 @@ TEST_F(
   auto node4 = createGridItem();
   auto node5 = createGridItem();
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
   ASSERT_EQ(placements.size(), 5);
 
@@ -580,7 +589,7 @@ TEST_F(
 TEST_F(GridAutoplacementTest, grid_line_zero_is_treated_as_auto) {
   createGridItem(GridLine::fromInteger(0), GridLine::auto_());
 
-  auto autoPlacementResult = AutoPlacement::performAutoPlacement(gridContainer);
+  auto autoPlacementResult = performAutoPlacement();
   auto& placements = autoPlacementResult.gridItems;
 
   ASSERT_EQ(placements.size(), 1);
@@ -605,7 +614,7 @@ TEST_F(GridAutoplacementTest, skips_absolute_and_hidden_children) {
   gridContainer->style().setGridTemplateColumns(
       GridTrackList(2, GridTrackSize::length(10.0f)));
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   ASSERT_EQ(placement.gridItems.size(), 2);
   EXPECT_EQ(placement.minColumnStart, 0);
   EXPECT_EQ(placement.maxColumnEnd, 2);
@@ -625,7 +634,7 @@ TEST_F(GridAutoplacementTest, row_locked_items_follow_each_other) {
   createGridItem(GridLine::span(2), automatic, row1, automatic);
   createGridItem(automatic, automatic, row1, automatic);
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   ASSERT_EQ(placement.gridItems.size(), 3);
   // The definite item is placed first, at column 2
   EXPECT_EQ(placement.gridItems[0].columnStart, 1);
@@ -650,7 +659,7 @@ TEST_F(GridAutoplacementTest, passes_several_areas_in_the_way) {
   createGridItem(line(5), automatic, line(2), automatic);
   createGridItem(line(5), automatic, automatic, automatic);
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   ASSERT_EQ(placement.gridItems.size(), 6);
   // Items come back in the order they are placed: the four definite ones, the
   // row-locked one, then the column-locked one
@@ -679,14 +688,16 @@ TEST_F(GridAutoplacementTest, resolved_items_start_at_the_first_implicit_line) {
       GridLine::fromInteger(1),
       GridLine::span(2));
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   EXPECT_EQ(placement.minColumnStart, -1);
   EXPECT_EQ(placement.maxColumnEnd, 4);
   EXPECT_EQ(placement.minRowStart, -1);
   EXPECT_EQ(placement.maxRowEnd, 2);
 
-  auto resolved =
-      ResolvedAutoPlacement::resolveGridItemPlacements(gridContainer);
+  auto resolved = ResolvedAutoPlacement::resolveGridItemPlacements(
+      gridContainer,
+      gridContainer->style().gridTemplateColumns().size(),
+      gridContainer->style().gridTemplateRows().size());
   ASSERT_EQ(resolved.gridItems.size(), 2);
   EXPECT_EQ(resolved.gridItems[0].columnStart, 0);
   EXPECT_EQ(resolved.gridItems[0].columnEnd, 1);
@@ -710,7 +721,7 @@ TEST_F(GridAutoplacementTest, row_locked_item_starts_at_first_implicit_column) {
   createGridItem(automatic, automatic, GridLine::fromInteger(1), automatic);
   createGridItem(automatic, GridLine::fromInteger(-3), automatic, automatic);
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   ASSERT_EQ(placement.gridItems.size(), 2);
   EXPECT_EQ(placement.minColumnStart, -1);
   EXPECT_EQ(placement.gridItems[0].columnStart, -1);
@@ -730,7 +741,7 @@ TEST_F(GridAutoplacementTest, definite_column_widens_the_grid_for_auto_items) {
   createGridItem();
   createGridItem(GridLine::fromInteger(4), automatic, automatic, automatic);
 
-  auto placement = AutoPlacement::performAutoPlacement(gridContainer);
+  auto placement = performAutoPlacement();
   ASSERT_EQ(placement.gridItems.size(), 4);
   EXPECT_EQ(placement.maxColumnEnd, 4);
   for (int32_t i = 0; i < 3; i++) {
