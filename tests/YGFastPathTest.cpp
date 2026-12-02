@@ -540,3 +540,157 @@ TEST_F(YGFastPathTest, remounted_subtrees_match_stock) {
     }
   }
 }
+
+namespace {
+
+// Text measured like React Native does on iOS: the size is rounded up to the
+// pixel grid (1/3 pt) and clamped to the at-most width. Sizes are then thirds,
+// so float noise in offered widths and in running sums matters.
+YGSize measurePixelText(
+    YGNodeConstRef node,
+    float width,
+    YGMeasureMode widthMode,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  const float len = *static_cast<const float*>(YGNodeGetContext(node));
+  const double total = len * 6.37;
+  double w = total;
+  double lines = 1;
+  if (widthMode != YGMeasureModeUndefined && total > width) {
+    const double perLine = std::max(6.37, std::floor(width / 6.37) * 6.37);
+    w = perLine;
+    lines = std::ceil(total / perLine);
+  }
+  YGSize out{
+      static_cast<float>(std::ceil(w * 3.0 - 1e-6) / 3.0),
+      static_cast<float>(std::ceil(lines * 17.9 * 3.0 - 1e-6) / 3.0)};
+  if (widthMode == YGMeasureModeExactly) {
+    out.width = width;
+  } else if (widthMode == YGMeasureModeAtMost) {
+    out.width = std::min(out.width, width);
+  }
+  return out;
+}
+
+struct PixelScreen {
+  YGConfigRef config;
+  YGNodeRef root;
+  std::vector<float> glyphs;
+
+  PixelScreen(uint32_t seed, float pointScale) {
+    Rng r(seed);
+    config = YGConfigNew();
+    YGConfigSetPointScaleFactor(config, pointScale);
+    glyphs.reserve(1024);
+    root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(root, 390);
+    YGNodeStyleSetHeight(root, 844);
+    for (int c = 0; c < 12; ++c) {
+      YGNodeRef card = add(root);
+      YGNodeStyleSetFlexDirection(card, YGFlexDirectionRow);
+      YGNodeStyleSetPadding(card, YGEdgeAll, 12);
+      YGNodeRef avatar = add(card);
+      YGNodeStyleSetWidth(avatar, 40);
+      YGNodeStyleSetHeight(avatar, 40);
+      YGNodeRef col = add(card);
+      YGNodeStyleSetFlexGrow(col, 1);
+      YGNodeStyleSetFlexShrink(col, 1);
+      YGNodeStyleSetMargin(col, YGEdgeLeft, 10);
+      text(col, r.range(4, 30));
+      text(col, r.range(10, 90));
+      YGNodeRef chips = add(col);
+      YGNodeStyleSetFlexDirection(chips, YGFlexDirectionRow);
+      YGNodeStyleSetGap(chips, YGGutterColumn, 6);
+      for (int k = 0, n = r.range(2, 4); k < n; ++k) {
+        YGNodeRef chip = add(chips);
+        YGNodeStyleSetPadding(chip, YGEdgeHorizontal, 8);
+        YGNodeStyleSetPadding(chip, YGEdgeVertical, 4);
+        YGNodeStyleSetBorder(chip, YGEdgeAll, 1);
+        text(chip, r.range(2, 11));
+      }
+    }
+    YGNodeRef tabs = add(root);
+    YGNodeStyleSetFlexDirection(tabs, YGFlexDirectionRow);
+    YGNodeStyleSetJustifyContent(tabs, YGJustifySpaceAround);
+    YGNodeStyleSetPadding(tabs, YGEdgeVertical, 14);
+    for (int k = 0; k < 5; ++k) {
+      YGNodeRef item = add(tabs);
+      YGNodeStyleSetAlignItems(item, YGAlignCenter);
+      YGNodeRef icon = add(item);
+      YGNodeStyleSetWidth(icon, 24);
+      YGNodeStyleSetHeight(icon, 24);
+      text(item, r.range(3, 9));
+    }
+  }
+  ~PixelScreen() {
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+  YGNodeRef add(YGNodeRef parent) {
+    YGNodeRef n = YGNodeNewWithConfig(config);
+    YGNodeInsertChild(parent, n, YGNodeGetChildCount(parent));
+    return n;
+  }
+  void text(YGNodeRef parent, int len) {
+    glyphs.push_back(static_cast<float>(len));
+    YGNodeRef t = add(parent);
+    YGNodeSetContext(t, &glyphs.back());
+    YGNodeSetMeasureFunc(t, measurePixelText);
+  }
+};
+
+YGNodeRef clonePixelTree(YGNodeRef n, YGConfigConstRef config) {
+  YGNodeRef c = YGNodeNewWithConfig(config);
+  YGNodeCopyStyle(c, n);
+  YGNodeSetContext(c, YGNodeGetContext(n));
+  if (YGNodeHasMeasureFunc(n)) {
+    YGNodeSetMeasureFunc(c, measurePixelText);
+  }
+  for (size_t i = 0; i < YGNodeGetChildCount(n); ++i) {
+    YGNodeInsertChild(c, clonePixelTree(YGNodeGetChild(n, i), config), i);
+  }
+  return c;
+}
+
+// Bit-for-bit comparison with a fresh stock layout of a clone.
+void expectIdenticalToFreshStock(YGNodeRef root, YGConfigConstRef config) {
+  YGNodeRef fresh = clonePixelTree(root, config);
+  const bool enabled = YGFastPathIsEnabled();
+  YGFastPathSetEnabled(false);
+  YGNodeCalculateLayout(fresh, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGFastPathSetEnabled(enabled);
+  const auto a = layoutOf(root);
+  const auto b = layoutOf(fresh);
+  ASSERT_EQ(a.size(), b.size());
+  for (size_t i = 0; i < a.size(); ++i) {
+    EXPECT_EQ(a[i].left, b[i].left) << "node " << i;
+    EXPECT_EQ(a[i].top, b[i].top) << "node " << i;
+    EXPECT_EQ(a[i].width, b[i].width) << "node " << i;
+    EXPECT_EQ(a[i].height, b[i].height) << "node " << i;
+  }
+  YGNodeFreeRecursive(fresh);
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, pixel_snapped_text_matches_stock_exactly) {
+  // Measured sizes on the pixel grid: a cached measurement reused for an
+  // at-most width a few ULPs smaller is not an overflow, a stretched text
+  // keeps its cached width, and sizes and positions are summed in Yoga's
+  // order. The fast path must serve these trees and match stock exactly.
+  for (uint32_t seed = 1; seed <= 12; ++seed) {
+    for (float scale : {0.0f, 3.0f}) {
+      PixelScreen s(seed, scale);
+      YGFastPathSetEnabled(true);
+      for (float width : {390.0f, 844.0f, 375.0f}) {
+        YGNodeStyleSetWidth(s.root, width);
+        const uint64_t hits = YGFastPathHits();
+        YGNodeCalculateLayout(s.root, YGUndefined, YGUndefined, YGDirectionLTR);
+        EXPECT_EQ(YGFastPathHits(), hits + 1)
+            << "seed " << seed << " scale " << scale << " width " << width
+            << ": " << YGFastPathLastFallbackReason();
+        expectIdenticalToFreshStock(s.root, s.config);
+      }
+    }
+  }
+}
