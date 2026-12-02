@@ -173,3 +173,24 @@ TEST_F(YogaTest_HadOverflowTests, grid_item_overflow_reaches_container) {
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(item));
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
 }
+
+TEST(YogaTest, grid_sized_by_its_tracks_with_padding_has_no_overflow) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetPadding(root, YGEdgeAll, 40);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 3);
+  for (size_t i = 0; i < 3; i++) {
+    YGNodeStyleSetGridTemplateColumn(root, i, YGGridTrackTypePoints, 11.1111f);
+  }
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 33.3333f);
+  for (size_t i = 0; i < 3; i++) {
+    YGNodeInsertChild(root, YGNodeNew(), i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeFreeRecursive(root);
+}
