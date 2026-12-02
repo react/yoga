@@ -310,3 +310,412 @@
   </div>
   <div style="height: 10px;"></div>
 </div>
+<div id="flex_basis_length_flexes_in_fit_content_row" data-experiments="WebFlexBasis"
+  style="width: 200px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 50px; flex-shrink: 1;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 20px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; max-width: 100px;">
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 90px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; gap: 5px; padding: 0 10px;">
+    <div style="flex-basis: 30px;"></div>
+    <div style="flex-basis: 0px; flex-grow: 1; margin-left: 5px;">
+      <div style="width: 40px; height: 10px;"></div>
+    </div>
+    <div style="width: 20px;"></div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; width: 30px;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; min-width: 70px;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0; width: 50%;">
+      <div style="width: 20px; height: 10px;"></div>
+    </div>
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; align-items: flex-start;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 40px; flex-grow: 1; width: 60px; min-width: 50px; max-width: 20px;">
+        <div style="width: 60px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 40px; flex-grow: 1; min-width: 0; max-width: 30px;">
+        <div style="width: 60px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="width: 60px; align-items: flex-start;">
+    <div style="flex-direction: row; flex-wrap: wrap;">
+      <div style="flex-basis: 10px; flex-grow: 1; flex-shrink: 1; min-width: 0;">
+        <div style="width: 40px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 20px; flex-grow: 1; min-width: 50px; max-width: 20px;">
+        <div style="width: 90px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="width: 60px; align-items: flex-start;">
+    <div style="flex-direction: row; flex-wrap: wrap; overflow: scroll;">
+      <div style="flex-basis: 10px; flex-grow: 1; flex-shrink: 1; min-width: 0;">
+        <div style="width: 40px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 20px; flex-grow: 1; min-width: 50px; max-width: 20px;">
+        <div style="width: 90px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 40px; flex-shrink: 1; width: 20px; min-width: 50px; max-width: 20px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; align-items: flex-start;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 80px; width: 60px; max-width: 40px; min-width: 0; flex-grow: 0.5; flex-shrink: 1; height: 10px;"></div>
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-direction: row; padding-left: 10px;">
+      <div style="flex-basis: 0px; flex-grow: 1; min-width: 0; width: 50px; max-width: 50%; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_content_sized_row_item" data-experiments="WebFlexBasis"
+  style="width: 400px; height: 100px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 80px; flex-direction: row;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 50px; flex-shrink: 1;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; flex-direction: row;">
+      <div style="flex-direction: row;">
+        <div style="flex-basis: 40px; flex-shrink: 1;">
+          <div style="width: 15px; height: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div style="flex-basis: 50px; flex-shrink: 1;">
+      <div style="width: 10px; height: 16px;"></div>
+    </div>
+  </div>
+  <div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-height: 0;">
+      <div style="width: 10px; height: 16px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_row_wider_than_its_space" data-experiments="WebFlexBasis"
+  style="width: 100px;">
+  <div style="flex-direction: row;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 90px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="flex-direction: row; align-self: flex-start; overflow: scroll;">
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 90px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_max_content_row" data-experiments="WebFlexBasis"
+  style="flex-direction: row;">
+  <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+    <div style="width: 60px; height: 10px;"></div>
+  </div>
+  <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_max_content_row_with_stretch_flex_basis" data-experiments="WebFlexBasis" data-errata="StretchFlexBasis"
+  style="flex-direction: row;">
+  <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+    <div style="width: 60px; height: 10px;"></div>
+  </div>
+  <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_row_in_wrapping_column" data-experiments="WebFlexBasis"
+  style="width: 200px; height: 100px; flex-wrap: wrap;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 20px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_row_shrunk_to_its_space" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_row_no_narrower_than_inflexible_item" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 40px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 150px; min-width: 0;">
+      <div style="width: 20px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 50px; align-items: flex-start;">
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 10px; flex-shrink: 1; min-width: 20px; width: 60px;">
+        <div style="width: 20px; height: 10px;"></div>
+      </div>
+      <div style="width: 100px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 150px; height: 10px;"></div>
+    <div style="flex-basis: 40px; flex-shrink: 1; min-width: 20px;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 150px; height: 10px;"></div>
+    <div style="flex-basis: 40px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 25px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; gap: 5px;">
+    <div style="flex-basis: 150px; height: 10px;"></div>
+    <div style="flex-basis: 10px; flex-shrink: 1; min-width: 20px; margin-left: 5px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="width: 5px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; overflow: scroll;">
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 90px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 200px; align-items: flex-start;">
+    <div style="flex-direction: row; flex-wrap: wrap; max-width: 100px;">
+      <div style="flex-basis: 55px; min-width: 50%; height: 10px;"></div>
+      <div style="flex-basis: 10px; flex-grow: 1; min-width: 0;">
+        <div style="width: 20px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 20px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_growing_scroll_row" data-experiments="WebFlexBasis"
+  style="width: 100px; height: 100px; align-items: flex-start;">
+  <div style="flex-direction: row; overflow: scroll; flex-grow: 1;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_wrapping_row_within_max_width" data-experiments="WebFlexBasis"
+  style="width: 70px; align-items: flex-start;">
+  <div style="flex-direction: row; flex-wrap: wrap;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0; max-width: 30px;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="flex-direction: row; flex-wrap: wrap;">
+    <div style="flex-basis: 40px; flex-grow: 1; min-width: 0; width: 120px; max-width: 40px;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0; max-width: 20px; padding-left: 50px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 20px; flex-grow: 1; width: 20px; min-width: 50px; max-width: 20px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; align-items: flex-start;">
+    <div style="flex-direction: row; flex-wrap: wrap; gap: 20px; min-width: 90px;">
+      <div style="flex-basis: 70px; flex-grow: 1; min-width: 0;">
+        <div style="width: 90px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row; flex-wrap: wrap; gap: 20px; min-width: 90px;">
+      <div style="flex-basis: 70px; flex-grow: 1; min-width: 0;">
+        <div style="width: 90px; height: 10px;"></div>
+      </div>
+      <div style="position: absolute;"></div>
+    </div>
+    <div style="flex-direction: row; flex-wrap: wrap;">
+      <div style="flex-basis: 10px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 50px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 40px; flex-grow: 1; flex-shrink: 1; min-width: 0;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row;">
+      <div style="flex-basis: 10px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 50px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 40px; flex-grow: 1; flex-shrink: 1; min-width: 0;">
+        <div style="width: 10px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row; flex-wrap: wrap;">
+      <div style="flex-basis: 20px; min-width: 80px;">
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 85px; flex-shrink: 1; min-width: 0;">
+        <div style="width: 40px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row; flex-wrap: wrap; gap: 10px;">
+      <div style="flex-basis: 120px; min-width: 0; max-width: 25px;">
+        <div style="width: 50px; height: 10px;"></div>
+      </div>
+      <div style="flex-basis: 10px; flex-grow: 1; min-width: 0;">
+        <div style="width: 40px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-direction: row; flex-wrap: wrap;">
+      <div style="width: 60px; height: 10px;"></div>
+      <div style="flex-basis: 20px; flex-grow: 1; min-width: 0;">
+        <div style="width: 60px; height: 10px;"></div>
+      </div>
+      <div style="width: 20px; height: 10px; margin-left: -50px;"></div>
+    </div>
+  </div>
+  <div style="flex-direction: row; max-width: 50px; gap: 10px;">
+    <div style="flex-basis: 120px; flex-shrink: 1; min-width: 50px; max-width: 10px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 20px; flex-grow: 0.5; min-width: 0; max-width: 30px;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_absolute_row_shrunk_to_its_space" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; height: 100px;">
+  <div style="flex-direction: row; position: absolute; left: 0; top: 0; height: 20px;">
+    <div style="flex-basis: 0px; flex-grow: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+    <div style="flex-basis: 80px; flex-shrink: 1; min-width: 0;">
+      <div style="flex-direction: row; flex-wrap: wrap;">
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+        <div style="width: 30px; height: 10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_length_flexes_in_row_of_flex_basis_item_in_max_content_column" data-experiments="WebFlexBasis"
+  style="align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 80px; flex-direction: row;">
+      <div style="flex-direction: row;">
+        <div style="flex-basis: 50px; flex-shrink: 1;">
+          <div style="width: 10px; height: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 80px; flex-direction: row;">
+      <div style="flex-direction: row;">
+        <div style="flex-basis: 0px; flex-grow: 1;">
+          <div style="width: 30px; height: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
