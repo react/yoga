@@ -893,3 +893,56 @@ TEST(YogaTest, align_baseline_ignores_stale_line_index_of_absolute) {
         YGNodeStyleSetPositionType(node, YGPositionTypeAbsolute);
       }));
 }
+
+// Widening the root measures the clean column again, and the baseline row in
+// it, at the new available width. The column's cached layout then still holds,
+// so the row gets no layout pass, and its item must keep the layout it has: a
+// layout from the measurement would set hasNewLayout on the item under a row
+// that gets none, and resolve the item's padding against the wrong width.
+// Nothing would lay the item out again.
+TEST(YogaTest, measuring_clean_baseline_row_keeps_layout_of_its_items) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetHeight(root, 200);
+
+  YGNodeRef column = YGNodeNew();
+  YGNodeInsertChild(root, column, 0);
+
+  YGNodeRef row = YGNodeNew();
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(row, YGAlignBaseline);
+  YGNodeInsertChild(column, row, 0);
+
+  YGNodeRef item = YGNodeNew();
+  YGNodeStyleSetWidth(item, 50);
+  YGNodeStyleSetHeight(item, 50);
+  YGNodeStyleSetPaddingPercent(item, YGEdgeTop, 10);
+  YGNodeInsertChild(row, item, 0);
+
+  YGNodeRef content = YGNodeNew();
+  YGNodeStyleSetHeight(content, 10);
+  YGNodeInsertChild(item, content, 0);
+
+  YGNodeRef sibling = YGNodeNew();
+  YGNodeStyleSetWidth(sibling, 50);
+  YGNodeStyleSetHeight(sibling, 50);
+  YGNodeInsertChild(row, sibling, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(80, YGNodeLayoutGetHeight(row));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(content));
+
+  YGNodeSetHasNewLayout(row, false);
+  YGNodeSetHasNewLayout(item, false);
+  YGNodeStyleSetWidth(root, 400);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FALSE(YGNodeGetHasNewLayout(row));
+  ASSERT_FALSE(YGNodeGetHasNewLayout(item));
+  ASSERT_FLOAT_EQ(80, YGNodeLayoutGetHeight(row));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(content));
+
+  YGNodeFreeRecursive(root);
+}
