@@ -23,6 +23,7 @@
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/FastPath.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
 #include <yoga/algorithm/PixelGrid.h>
@@ -3734,6 +3735,16 @@ void calculateLayout(
     const Direction ownerDirection) {
   Event::publish<Event::LayoutPassStart>(node);
   LayoutData markerData = {};
+
+  // Opt-in two-sweep fast path (YGFastPathSetEnabled) for trees that only use
+  // features it supports. It also rounds to the pixel grid. Otherwise record
+  // pending changes for it and continue with the regular algorithm.
+  if (fastPathEnabled() &&
+      tryFastPathLayout(node, ownerWidth, ownerHeight, ownerDirection)) {
+    Event::publish<Event::LayoutPassEnd>(node, {&markerData});
+    return;
+  }
+  fastPathNoteStockLayout(node);
 
   // Increment the generation count. This will force the recursive routine to
   // visit all dirty nodes at least once. Subsequent visits will be skipped if

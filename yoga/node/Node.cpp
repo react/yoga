@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <iostream>
 
+#include <yoga/algorithm/FastPath.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
@@ -128,6 +129,14 @@ bool Node::isLayoutDimensionDefined(const FlexDirection axis) {
 }
 
 // Setters
+
+void Node::setNodeType(NodeType nodeType) {
+  if (nodeType != nodeType_) {
+    // Pixel rounding depends on the node type.
+    fastPathNoteNodeTypeChanged(this);
+  }
+  nodeType_ = nodeType;
+}
 
 void Node::setMeasureFunc(YGMeasureFunc measureFunc) {
   if (measureFunc == nullptr) {
