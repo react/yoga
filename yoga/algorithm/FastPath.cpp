@@ -1199,6 +1199,73 @@ void refresh(Cache& t) {
 // Layout
 // ---------------------------------------------------------------------------
 
+// Measure-function constraints (content box) for border-box sizes
+// `availW`/`availH` offered to node p (undefined = max-content); `exactW`/
+// `exactH` select StretchFit/Exactly.
+struct TextQuery {
+  float w, h;
+  MeasureMode wm, hm;
+};
+
+TextQuery textQuery(
+    const GLPacked& p,
+    float availW,
+    bool exactW,
+    float availH,
+    bool exactH) {
+  const float pbW = p.padding[0] + p.padding[2];
+  const float pbH = p.padding[1] + p.padding[3];
+  // constrainMaxSizeForMode: the offered size (exact or not) is capped by the
+  // max size; the min size is applied only to the result.
+  if (p.maxv[0] < kUndef * 0.5f) {
+    availW = defined(availW) ? std::min(availW, p.maxv[0]) : p.maxv[0];
+  }
+  if (p.maxv[1] < kUndef * 0.5f) {
+    availH = defined(availH) ? std::min(availH, p.maxv[1]) : p.maxv[1];
+  }
+  TextQuery q{
+      YGUndefined, YGUndefined, MeasureMode::Undefined, MeasureMode::Undefined};
+  if (exactW && defined(availW)) {
+    q.w = std::max(0.0f, availW - pbW);
+    q.wm = MeasureMode::Exactly;
+  } else if (p.size[0] >= 0.0f) {
+    q.w = std::max(0.0f, std::min(p.size[0], p.maxv[0]) - pbW);
+    q.wm = MeasureMode::Exactly;
+  } else if (defined(availW)) {
+    q.w = std::max(0.0f, availW - pbW);
+    q.wm = MeasureMode::AtMost;
+  }
+  if (exactH && defined(availH)) {
+    q.h = std::max(0.0f, availH - pbH);
+    q.hm = MeasureMode::Exactly;
+  } else if (p.size[1] >= 0.0f) {
+    q.h = std::max(0.0f, std::min(p.size[1], p.maxv[1]) - pbH);
+    q.hm = MeasureMode::Exactly;
+  } else if (defined(availH)) {
+    q.h = std::max(0.0f, availH - pbH);
+    q.hm = MeasureMode::AtMost;
+  }
+  return q;
+}
+
+// The measurement-cache entry Yoga would reuse for q (canUseCachedMeasurement),
+// or nullptr.
+const TextCache::Entry*
+textCacheFind(const Cache& t, uint32_t i, const TextQuery& q) {
+  if (t.tc[i] == kNone) {
+    return nullptr;
+  }
+  const TextCache& c = t.tcPool[t.tc[i]];
+  for (uint8_t k = 0; k < c.n; ++k) {
+    const TextCache::Entry& e = c.e[k];
+    if (axisReusable(q.wm, q.w, e.wm, e.w, e.rw) &&
+        axisReusable(q.hm, q.h, e.hm, e.h, e.rh)) {
+      return &e;
+    }
+  }
+  return nullptr;
+}
+
 // Calls a node's measure function the way measureNodeWithMeasureFunc would,
 // through its measurement cache. `availW`/`availH` are the border-box sizes
 // offered (undefined = max-content); `exactW` selects StretchFit/Exactly for
@@ -1210,48 +1277,25 @@ float2 measureText(
     bool exactW,
     float availH,
     bool exactH = false) {
-  yoga::Node* n = t.nodes[i];
-  const GLPacked& p = t.st[i];
-  const float pbW = p.padding[0] + p.padding[2];
-  const float pbH = p.padding[1] + p.padding[3];
-  // constrainMaxSizeForMode: the offered size (exact or not) is capped by the
-  // max size; the min size is applied only to the result.
-  if (p.maxv[0] < kUndef * 0.5f) {
-    availW = defined(availW) ? std::min(availW, p.maxv[0]) : p.maxv[0];
-  }
-  if (p.maxv[1] < kUndef * 0.5f) {
-    availH = defined(availH) ? std::min(availH, p.maxv[1]) : p.maxv[1];
-  }
-  float w = YGUndefined;
-  MeasureMode wm = MeasureMode::Undefined;
-  if (exactW && defined(availW)) {
-    w = std::max(0.0f, availW - pbW);
-    wm = MeasureMode::Exactly;
-  } else if (p.size[0] >= 0.0f) {
-    w = std::max(0.0f, std::min(p.size[0], p.maxv[0]) - pbW);
-    wm = MeasureMode::Exactly;
-  } else if (defined(availW)) {
-    w = std::max(0.0f, availW - pbW);
-    wm = MeasureMode::AtMost;
-  }
-  float h = YGUndefined;
-  MeasureMode hm = MeasureMode::Undefined;
-  if (exactH && defined(availH)) {
-    h = std::max(0.0f, availH - pbH);
-    hm = MeasureMode::Exactly;
-  } else if (p.size[1] >= 0.0f) {
-    h = std::max(0.0f, std::min(p.size[1], p.maxv[1]) - pbH);
-    hm = MeasureMode::Exactly;
-  } else if (defined(availH)) {
-    h = std::max(0.0f, availH - pbH);
-    hm = MeasureMode::AtMost;
+  const TextQuery q = textQuery(t.st[i], availW, exactW, availH, exactH);
+  // Yoga consults the measurement cache first and reuses the cached size,
+  // even for an exact constraint that is only inexactly equal to it.
+  if (const TextCache::Entry* e = textCacheFind(t, i, q)) {
+    if (q.wm == MeasureMode::AtMost && e->rw > q.w &&
+        !inexactEquals(e->rw, q.w)) {
+      t.degenerate = true; // text overflow, see checkDegenerate
+    }
+    float2 r;
+    r.x = e->rw;
+    r.y = e->rh;
+    return r;
   }
   // Both sizes exact: Yoga sizes the node without calling its measure
   // function (measureNodeWithMeasureFunc).
-  if (wm == MeasureMode::Exactly && hm == MeasureMode::Exactly) {
+  if (q.wm == MeasureMode::Exactly && q.hm == MeasureMode::Exactly) {
     float2 r;
-    r.x = w;
-    r.y = h;
+    r.x = q.w;
+    r.y = q.h;
     return r;
   }
   if (t.tc[i] == kNone) {
@@ -1259,27 +1303,16 @@ float2 measureText(
     t.tc[i] = static_cast<uint32_t>(t.tcPool.size() - 1);
   }
   TextCache& c = t.tcPool[t.tc[i]];
-  float2 r;
-  for (uint8_t k = 0; k < c.n; ++k) {
-    const TextCache::Entry& e = c.e[k];
-    if (axisReusable(wm, w, e.wm, e.w, e.rw) &&
-        axisReusable(hm, h, e.hm, e.h, e.rh)) {
-      r.x = wm == MeasureMode::Exactly ? w : e.rw;
-      r.y = hm == MeasureMode::Exactly ? h : e.rh;
-      if (wm == MeasureMode::AtMost && r.x > w) {
-        t.degenerate = true; // text overflow, see checkDegenerate
-      }
-      return r;
-    }
-  }
-  const YGSize m = n->measure(w, wm, h, hm);
-  if (wm == MeasureMode::AtMost && m.width > w) {
+  const YGSize m = t.nodes[i]->measure(q.w, q.wm, q.h, q.hm);
+  if (q.wm == MeasureMode::AtMost && m.width > q.w &&
+      !inexactEquals(m.width, q.w)) {
     t.degenerate = true; // text overflow, see checkDegenerate
   }
-  r.x = wm == MeasureMode::Exactly ? w : m.width;
-  r.y = hm == MeasureMode::Exactly ? h : m.height;
+  float2 r;
+  r.x = q.wm == MeasureMode::Exactly ? q.w : m.width;
+  r.y = q.hm == MeasureMode::Exactly ? q.h : m.height;
   TextCache::Entry& e = c.e[c.next];
-  e = {wm, hm, w, h, r.x, r.y};
+  e = {q.wm, q.hm, q.w, q.h, r.x, r.y};
   c.next = static_cast<uint8_t>((c.next + 1) % TextCache::kSize);
   c.n = std::min<uint8_t>(c.n + 1, TextCache::kSize);
   return r;
@@ -1310,15 +1343,25 @@ float measureX(Cache& t, uint32_t i, float X, float H, bool exactH = false) {
     const float inner = defined(X) ? gl_inner(p, 0, X) : kUndef;
     const float innerH = defined(H) ? gl_inner(p, 1, H) : kUndef;
     const uint32_t main = gl_dir(p.flags) & 1u;
+    const bool rev = gl_dir(p.flags) >= 2u;
     const uint32_t f = t.first[i], k = t.count[i];
-    float acc = 0.0f;
-    uint32_t inflow = 0;
+    // Row: same running total as gl_measure_axis (Yoga justifyMainAxis).
+    float acc = main == 0u ? p.padding[rev ? 2 : 0] : 0.0f;
+    uint32_t last = k;
+    for (uint32_t j = k; j-- > 0;) {
+      if (!gl_hidden(t.st[f + j].flags)) {
+        last = j;
+        break;
+      }
+    }
     for (uint32_t j = 0; j < k; ++j) {
       const GLPacked& d = t.st[f + j];
       if (gl_hidden(d.flags)) {
         continue;
       }
-      ++inflow;
+      if (main == 0u && j != last) {
+        acc += p.gap;
+      }
       const float sd = measureX(
           t,
           f + j,
@@ -1330,10 +1373,8 @@ float measureX(Cache& t, uint32_t i, float X, float H, bool exactH = false) {
         acc = std::max(acc, sd + gl_mg(d, 0));
       }
     }
-    if (main == 0u && inflow > 1) {
-      acc += p.gap * float(inflow - 1);
-    }
-    r = gl_bound(p, 0, acc + gl_pb(p, 0));
+    r = main == 0u ? gl_bound(p, 0, acc + p.padding[rev ? 0 : 2])
+                   : gl_bound(p, 0, acc + gl_pb(p, 0));
   }
   t.memoX[i] = X;
   t.memoS[i] = r;
@@ -1438,6 +1479,44 @@ void checkDegenerate(Cache& t, uint32_t i) {
   }
 }
 
+// A measure-function child laid out with an exact size reuses a cached
+// measurement whose size is inexactly equal to it (canUseCachedMeasurement),
+// and keeps the cached size: Yoga's final-layout constraints for child c of p,
+// looked up without measuring.
+struct CachedTextSize {
+  Cache& t;
+  uint32_t p;
+  void operator()(uint32_t c, float4& r) const {
+    const GLPacked& cs = t.st[c];
+    if ((cs.flags & GL_FLAG_MEASURE) == 0u || t.tc[c] == kNone) {
+      return;
+    }
+    const GLPacked& ps = t.st[p];
+    const uint32_t pma = gl_dir(ps.flags) & 1u;
+    const bool stretch = alignOf(cs, ps) == GL_ALIGN_STRETCH;
+    float av[2];
+    bool ex[2];
+    for (uint32_t a = 0; a < 2; ++a) {
+      const float pav = a == 0 ? t.avW[p] : t.avH[p];
+      ex[a] = a == pma || cs.size[a] >= 0.0f || stretch;
+      av[a] = ex[a]      ? t.A[c][a]
+          : defined(pav) ? gl_inner(ps, a, pav) - gl_mg(cs, a)
+                         : kUndef;
+    }
+    const TextQuery q = textQuery(cs, av[0], ex[0], av[1], ex[1]);
+    const TextCache::Entry* e = textCacheFind(t, c, q);
+    if (e == nullptr) {
+      return;
+    }
+    if (q.wm == MeasureMode::Exactly) {
+      r.z = gl_bound(cs, 0, e->rw + cs.padding[0] + cs.padding[2]);
+    }
+    if (q.hm == MeasureMode::Exactly) {
+      r.w = gl_bound(cs, 1, e->rh + cs.padding[1] + cs.padding[3]);
+    }
+  }
+};
+
 // Lays out the children of slot i (text-aware).
 inline void layoutParent(Cache& t, uint32_t i, bool anyText) {
   GLPacked* st = t.st.data();
@@ -1486,9 +1565,16 @@ inline void layoutParent(Cache& t, uint32_t i, bool anyText) {
           exactH);
     }
   }
-  t.ownOv[i] =
-      gl_layout_children(
-          st, t.S.data(), t.A.data(), t.rect.data(), i, f, k, mainExact)
+  t.ownOv[i] = gl_layout_children(
+                   st,
+                   t.S.data(),
+                   t.A.data(),
+                   t.rect.data(),
+                   i,
+                   f,
+                   k,
+                   mainExact,
+                   CachedTextSize{t, i})
       ? 1
       : 0;
 }

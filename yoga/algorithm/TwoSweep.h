@@ -200,20 +200,30 @@ GL_INL float gl_measure_axis(
     return gl_bound(s, a, s.size[a]);
   const uint main = gl_dir(s.flags) & 1u;
   float acc = s.content[a];
-  if (a == main) {
-    uint inflow = 0;
+  if (a == main && count != 0) {
+    // Yoga's fit-content main size is the line's running total from
+    // justifyMainAxis, in its order: leading padding+border, then per item
+    // the gap (all but the last) and its size with margins (laid-out sizes,
+    // floored at their padding+border), then trailing padding+border.
+    const bool rev = gl_dir(s.flags) >= 2u;
+    acc = s.padding[rev ? a + 2u : a];
+    uint last = count;
+    for (uint i = count; i-- > 0;) {
+      if (!gl_hidden(st[first + i].flags)) {
+        last = i;
+        break;
+      }
+    }
     for (uint i = 0; i < count; ++i) {
       GL_DEV const GLPacked& c = st[first + i];
       if (gl_hidden(c.flags))
         continue;
-      ++inflow;
-      // A content-sized node sums its children's laid-out sizes, which are
-      // floored at their padding+border.
+      if (i != last)
+        acc += s.gap;
       acc += gl_bound(c, a, gl_basis(c, a, S[first + i][a])) + gl_mg(c, a);
     }
-    if (inflow > 1)
-      acc += s.gap * float(inflow - 1);
-  } else {
+    return gl_bound(s, a, acc + s.padding[rev ? a : a + 2u]);
+  } else if (a != main) {
     for (uint i = 0; i < count; ++i) {
       if (gl_hidden(st[first + i].flags))
         continue;
@@ -245,6 +255,13 @@ GL_INL float2 gl_measure(
 // from it (gl_inner), while n's own border-box size is floored at padding.
 // mainExact: the parent's main size is exact (Yoga StretchFit) in its final
 // layout. Returns true if the children overflow the main axis (hadOverflow).
+// snap(c, r) may adjust child c's final size in r (after A[c] is set) before
+// it is positioned; the default leaves it as is.
+struct GLNoSnap {
+  GL_INL void operator()(uint, float4&) const {}
+};
+
+template <typename Snap = GLNoSnap>
 GL_INL bool gl_layout_children(
     GL_DEV const GLPacked* st,
     GL_DEV const float2* S,
@@ -253,7 +270,8 @@ GL_INL bool gl_layout_children(
     uint p,
     uint first,
     uint count,
-    bool mainExact) {
+    bool mainExact,
+    const Snap& snap = Snap()) {
   if (count == 0)
     return false;
   GL_DEV const GLPacked& s = st[p];
@@ -306,16 +324,16 @@ GL_INL bool gl_layout_children(
     GL_DEV const GLPacked& c = st[first + i];
     if (gl_hidden(c.flags))
       continue;
-    ++inflow;
+    // Yoga calculateFlexLine: (basis + margin) + leading gap, per item.
     const float b = GL_BASIS(i, c, S[first + i][ma]);
-    consumed += gl_bound_mm(c, ma, b) + gl_mg(c, ma);
+    consumed +=
+        gl_bound_mm(c, ma, b) + gl_mg(c, ma) + (inflow > 0 ? s.gap : 0.0f);
+    ++inflow;
     if (c.grow != 0.0f || c.shrink != 0.0f) {
       totalGrow += c.grow;
       totalShrink += -c.shrink * b;
     }
   }
-  if (inflow > 1)
-    consumed += s.gap * float(inflow - 1);
   if (totalGrow > 0.0f && totalGrow < 1.0f)
     totalGrow = 1.0f;
   if (totalShrink > 0.0f && totalShrink < 1.0f)
@@ -402,10 +420,11 @@ GL_INL bool gl_layout_children(
     r.y = 0.0f;
     r.z = ma == 0u ? mainSize : crossSize;
     r.w = ma == 0u ? crossSize : mainSize;
+    snap(first + i, r);
     // Cross position.
     float cpos = s.padding[ca] + c.margin[ca];
     if (al != 4u) {
-      const float rem = innerCross - (crossSize + gl_mg(c, ca));
+      const float rem = innerCross - ((ca == 0u ? r.z : r.w) + gl_mg(c, ca));
       if (al == 2u)
         cpos += rem * 0.5f;
       else if (al == 3u)
@@ -444,7 +463,6 @@ GL_INL bool gl_layout_children(
 
   // Main-axis start edge: left/top, or right/bottom for *-reverse.
   const uint se = rev ? ma + 2u : ma;
-  const uint ee = rev ? ma : ma + 2u;
   float pos = s.padding[se] + leading;
   const float pmain = psz[ma];
   uint placed = 0;
@@ -461,9 +479,10 @@ GL_INL bool gl_layout_children(
     else
       r.y = mpos;
     rect[first + i] = r;
-    pos += c.margin[se] + msz + c.margin[ee];
+    // Yoga justifyMainAxis order: the gap first, then size with margins.
     if (++placed < inflow)
       pos += between;
+    pos += msz + gl_mg(c, ma);
   }
   return remaining < 0.0f;
 }
