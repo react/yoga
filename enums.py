@@ -81,7 +81,7 @@ ENUMS = {
         # Takes the limit, in points
         "FitContent",
     ],
-    "GridAutoFlow": ["Row", "RowDense"],
+    "GridAutoFlow": ["Row", "RowDense", "Column", "ColumnDense"],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [
