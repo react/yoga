@@ -115,6 +115,14 @@ ENUMS = {
         # configs to preserve the previous geometry. Clear this bit to flex
         # from the flex base size.
         ("FlexFromClampedFlexBasis", 1 << 8),
+        # Leave the percentage widths, margins, paddings and offsets of the
+        # children of a box sized by its content unresolved, or resolved against
+        # the width available to the box, instead of against the width its
+        # content gives it (CSS Sizing 3 §5.2.1). Set by default on new configs
+        # to preserve existing layouts. Clearing it currently fixes a root that
+        # has no definite width: it is measured first and then laid out at that
+        # width.
+        ("ContentSizedPercentWidthUnresolved", 1 << 9),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
