@@ -133,3 +133,43 @@ TEST_F(YogaTest_HadOverflowTests, spacing_overflow_in_nested_nodes) {
 
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
 }
+
+TEST_F(YogaTest_HadOverflowTests, grid_tracks_larger_than_container) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 1);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 150);
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 150);
+  YGNodeInsertChild(root, YGNodeNewWithConfig(config), 0);
+
+  // The row is taller than the container
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  // The column is wider than the container
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 250);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+// A grid container reports the overflow of an item, as a flex container does
+TEST_F(YogaTest_HadOverflowTests, grid_item_overflow_reaches_container) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(item, 100);
+  YGNodeStyleSetHeight(item, 50);
+  YGNodeInsertChild(root, item, 0);
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(content, 100);
+  YGNodeStyleSetHeight(content, 80);
+  YGNodeInsertChild(item, content, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(item));
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
