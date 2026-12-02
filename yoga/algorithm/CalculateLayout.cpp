@@ -3644,6 +3644,7 @@ void calculateLayout(
   // lay it out at the width the measurement finds, as a node inside a tree is.
   // Measuring within a maximum width would resolve the percentages against it.
   if (widthSizingMode != SizingMode::StretchFit &&
+      !node->hasErrata(Errata::ContentSizedPercentWidthUnresolved) &&
       hasChildWithPercentageOfWidth(node)) {
     calculateLayoutInternal(
         node,

@@ -291,12 +291,14 @@ TEST(YogaTest, config_errata_bitmask_add_remove_operations) {
   // (MinSizeUndefinedInsteadOfAuto for CSS §4.5 auto-min,
   // FlexFirstPassUsesRunningTotals for free-space distribution,
   // FitContentRowKeepsMaxContentWidth for rows sized to fit their content,
-  // FlexFromClampedFlexBasis for the size items flex from). Clear them for
-  // this test so we can assert exact equality at the end.
+  // FlexFromClampedFlexBasis for the size items flex from,
+  // ContentSizedPercentWidthUnresolved for a content-sized root). Clear them
+  // for this test so we can assert exact equality at the end.
   config->removeErrata(yoga::Errata::MinSizeUndefinedInsteadOfAuto);
   config->removeErrata(yoga::Errata::FlexFirstPassUsesRunningTotals);
   config->removeErrata(yoga::Errata::FitContentRowKeepsMaxContentWidth);
   config->removeErrata(yoga::Errata::FlexFromClampedFlexBasis);
+  config->removeErrata(yoga::Errata::ContentSizedPercentWidthUnresolved);
 
   // Initially no errata
   ASSERT_FALSE(config->hasErrata(yoga::Errata::StretchFlexBasis));
