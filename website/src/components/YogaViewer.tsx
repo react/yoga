@@ -11,7 +11,9 @@ import {useMemo} from 'react';
 import Yoga, {
   Direction,
   Display,
+  Errata,
   Overflow,
+  Config as YogaConfig,
   Node as YogaNode,
 } from 'yoga-layout';
 import {FlexStyle, applyStyle} from './FlexStyle';
@@ -19,12 +21,21 @@ import LayoutBox from './LayoutBox';
 
 import type {LayoutMetrics} from './LayoutBox';
 
+export type ErrataName = keyof typeof Errata;
+
+export type LayoutConfig = Readonly<{
+  useWebDefaults?: boolean;
+  // The errata to set in place of a new config's defaults, by name: one, or
+  // several to combine. 'None' clears them all.
+  errata?: ErrataName | readonly ErrataName[];
+}>;
+
 export type Props = Readonly<{
   rootNode: StyleNode;
   width?: number;
   height?: number;
   className?: string;
-  useWebDefaults?: boolean;
+  config?: LayoutConfig | null;
 }>;
 
 export type StyleNode = {
@@ -37,27 +48,24 @@ export default function YogaViewer({
   width,
   height,
   className,
-  useWebDefaults,
+  config,
 }: Props) {
+  const yogaConfig = yogaConfigFromLayoutConfig(config);
   const layout = useMemo(
-    () => layoutStyleTree(rootNode, width, height, {useWebDefaults}),
-    [rootNode, width, height, useWebDefaults],
+    () => layoutStyleTree(rootNode, width, height, yogaConfig),
+    [rootNode, width, height, yogaConfig],
   );
   return <LayoutBox metrics={layout} depth={0} className={className} />;
 }
-
-type LayoutConfig = Readonly<{
-  useWebDefaults?: boolean;
-}>;
 
 // This is not efficient and not a good real-world-example for the best way to use Yoga, but sufficient for a playground
 function layoutStyleTree(
   node: StyleNode,
   rootWidth: number | undefined,
   rootHeight: number | undefined,
-  layoutConfig: LayoutConfig,
+  config: YogaConfig,
 ): LayoutMetrics {
-  const root = yogaNodeFromStyleNode(node, layoutConfig);
+  const root = yogaNodeFromStyleNode(node, config);
   root.calculateLayout(rootWidth, rootHeight, Direction.LTR);
 
   const layoutMetrics = metricsFromYogaNode(root);
@@ -68,16 +76,14 @@ function layoutStyleTree(
 
 function yogaNodeFromStyleNode(
   styleNode: StyleNode,
-  layoutConfig: LayoutConfig,
+  config: YogaConfig,
 ): YogaNode {
-  const node = Yoga.Node.create(
-    layoutConfig.useWebDefaults ? webDefaultsConfig : undefined,
-  );
+  const node = Yoga.Node.create(config);
   applyStyle(node, styleNode.style);
 
   for (const child of styleNode.children ?? []) {
     node.insertChild(
-      yogaNodeFromStyleNode(child, layoutConfig),
+      yogaNodeFromStyleNode(child, config),
       node.getChildCount(),
     );
   }
@@ -85,8 +91,50 @@ function yogaNodeFromStyleNode(
   return node;
 }
 
-const webDefaultsConfig = Yoga.Config.create();
-webDefaultsConfig.setUseWebDefaults(true);
+// Yoga configs are not freed automatically, so keep one for each distinct
+// playground config instead of making one for each layout
+const yogaConfigs = new Map<string, YogaConfig>();
+
+function yogaConfigFromLayoutConfig(
+  layoutConfig: LayoutConfig | null | undefined,
+): YogaConfig {
+  const {useWebDefaults = false, errata} = layoutConfig ?? {};
+  const errataNames =
+    errata == null ? null : typeof errata === 'string' ? [errata] : errata;
+  const key = JSON.stringify([useWebDefaults, errataNames]);
+
+  let config = yogaConfigs.get(key);
+  if (config == null) {
+    config = Yoga.Config.create();
+    config.setUseWebDefaults(useWebDefaults);
+    if (errataNames != null) {
+      config.setErrata(
+        errataNames.reduce(
+          (bits: number, name) => bits | errataFromName(name),
+          Errata.None,
+        ),
+      );
+    }
+    yogaConfigs.set(key, config);
+  }
+  return config;
+}
+
+function errataFromName(name: ErrataName): Errata {
+  // Check the type because a numeric enum also maps its values to names, and
+  // an object has inherited properties
+  const errata: unknown = Object.hasOwn(Errata, name) ? Errata[name] : null;
+  if (typeof errata !== 'number') {
+    throw new Error(
+      `"${name}" is not one of Yoga's errata, so the playground cannot set it. Use one of: ${Object.keys(
+        Errata,
+      )
+        .filter(key => Number.isNaN(Number(key)))
+        .join(', ')}.`,
+    );
+  }
+  return errata;
+}
 
 function metricsFromYogaNode(node: YogaNode): LayoutMetrics {
   const children: LayoutMetrics[] = [];

@@ -4,6 +4,7 @@ sidebar_position: 2
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import Playground from '@site/src/components/Playground';
 
 # Configuring Yoga
 
@@ -117,6 +118,22 @@ config.setErrata(Errata.Classic);
 
 </TabItem>
 </Tabs>
+
+A playground on this site takes the errata as names in its `config`: one name, such as `'None'` or `'Classic'`, or a list of names to combine. Without `errata`, it has a new config's defaults. The row below is in a column that does not stretch it. With `StretchFlexBasis` its item grows to the column's width, and without it the row is as wide as its content. Change `'All'` to `'None'` to see the difference.
+
+<Playground code={`<Layout config={{errata: 'All'}}>
+  <Node
+    style={{
+      width: 200,
+      height: 200,
+      padding: 10,
+      alignItems: 'flex-start',
+    }}>
+    <Node style={{flexDirection: 'row'}}>
+      <Node style={{flexGrow: 1, width: 50, height: 50}} />
+    </Node>
+  </Node>
+</Layout>`} />
 
 ## Point Scale Factor
 
