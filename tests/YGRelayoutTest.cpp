@@ -63,6 +63,32 @@ TEST(YogaTest, relayout_of_unchanged_tree_keeps_rounded_root_size) {
   }
 }
 
+TEST(YogaTest, relayout_of_unchanged_tree_keeps_rounded_descendants) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetPointScaleFactor(config, 3.0f);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeSetNodeType(child, YGNodeTypeText);
+  YGNodeStyleSetMargin(child, YGEdgeLeft, 1024.7f);
+  YGNodeStyleSetWidth(child, 1024.3f);
+  YGNodeStyleSetHeight(child, 20.0f);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const float left = YGNodeLayoutGetLeft(child);
+  const float width = YGNodeLayoutGetWidth(child);
+  ASSERT_FLOAT_EQ(3074.0f / 3.0f, left);
+  ASSERT_FLOAT_EQ(3073.0f / 3.0f, width);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(left, YGNodeLayoutGetLeft(child));
+  ASSERT_FLOAT_EQ(width, YGNodeLayoutGetWidth(child));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
 TEST(YogaTest, layout_of_unchanged_child_keeps_its_position_in_owner) {
   YGNodeRef root = YGNodeNew();
   YGNodeStyleSetPadding(root, YGEdgeLeft, 50.3f);
