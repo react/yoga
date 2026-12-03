@@ -13,7 +13,9 @@ public enum class YogaDisplay(public val intValue: Int) {
   FLEX(0),
   NONE(1),
   CONTENTS(2),
-  GRID(3);
+  GRID(3),
+  BLOCK(4),
+  FLOW_ROOT(5);
 
   public fun intValue(): Int = intValue
 
@@ -25,6 +27,8 @@ public enum class YogaDisplay(public val intValue: Int) {
           1 -> NONE
           2 -> CONTENTS
           3 -> GRID
+          4 -> BLOCK
+          5 -> FLOW_ROOT
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }

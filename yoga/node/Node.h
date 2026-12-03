@@ -263,8 +263,17 @@ class YG_EXPORT Node : public ::YGNode {
     style_ = style;
   }
 
-  void setLayout(const LayoutResults& layout) {
-    layout_ = layout;
+  void resetLayout() {
+    layout_ = {};
+    staticPositionTop_ = 0.0f;
+  }
+
+  float getStaticPositionTop() const {
+    return staticPositionTop_;
+  }
+
+  void setStaticPositionTop(float position) {
+    staticPositionTop_ = position;
   }
 
   void setLineIndex(size_t lineIndex) {
@@ -381,6 +390,9 @@ class YG_EXPORT Node : public ::YGNode {
   bool isDirty_ : 1 = true;
   bool alwaysFormsContainingBlock_ : 1 = false;
   NodeType nodeType_ : bitCount<NodeType>() = NodeType::Default;
+  // Store the block flow offset of an absolute child in the padding before
+  // context_ on 64-bit targets.
+  float staticPositionTop_ = 0.0f;
   void* context_ = nullptr;
   YGMeasureFunc measureFunc_ = nullptr;
   YGMinContentMeasureFunc minContentMeasureFunc_ = nullptr;

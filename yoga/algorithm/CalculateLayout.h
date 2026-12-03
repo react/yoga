@@ -24,7 +24,7 @@ bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
-    Direction ownerDirection,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
@@ -34,6 +34,36 @@ bool calculateLayoutInternal(
     LayoutData& layoutMarkerData,
     uint32_t depth,
     uint32_t generationCount);
+
+inline bool calculateLayoutInternal(
+    yoga::Node* node,
+    float availableWidth,
+    float availableHeight,
+    Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool performLayout,
+    LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  return calculateLayoutInternal(
+      node,
+      availableWidth,
+      availableHeight,
+      layoutOwnerContext(ownerDirection),
+      widthSizingMode,
+      heightSizingMode,
+      ownerWidth,
+      ownerHeight,
+      performLayout,
+      reason,
+      layoutMarkerData,
+      depth,
+      generationCount);
+}
 
 void constrainMaxSizeForMode(
     const yoga::Node* node,
