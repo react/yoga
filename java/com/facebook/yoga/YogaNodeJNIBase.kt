@@ -264,6 +264,18 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
       YogaNative.jni_YGNodeStyleSetBoxSizingJNI(nativePointer, value.intValue())
     }
 
+  override var floatSide: YogaFloatSide
+    get() = YogaFloatSide.fromInt(YogaNative.jni_YGNodeStyleGetFloatSideJNI(nativePointer))
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetFloatSideJNI(nativePointer, value.intValue())
+    }
+
+  override var clear: YogaClear
+    get() = YogaClear.fromInt(YogaNative.jni_YGNodeStyleGetClearJNI(nativePointer))
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetClearJNI(nativePointer, value.intValue())
+    }
+
   override var wrap: YogaWrap
     get() = YogaWrap.fromInt(YogaNative.jni_YGNodeStyleGetFlexWrapJNI(nativePointer))
     set(value) {
