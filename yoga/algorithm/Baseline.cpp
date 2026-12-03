@@ -9,6 +9,7 @@
 
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/event/event.h>
@@ -38,6 +39,12 @@ float calculateBaseline(const yoga::Node* node) {
     // their line index is stale: only flex items are assigned to lines.
     if (child->style().positionType() == PositionType::Absolute ||
         child->style().display() == Display::None) {
+      continue;
+    }
+    // Skip a float, which is out of its block container's flow and gives it
+    // no baseline
+    if (isBlockContainer(node) &&
+        child->style().floatSide() != FloatSide::None) {
       continue;
     }
     if (child->getLineIndex() > 0) {
