@@ -229,3 +229,292 @@ TEST(YogaTest, flex_basis_percent_in_content_sized_row_needs_web_flex_basis) {
 
   YGConfigFree(config);
 }
+
+// The row's config and the item's must both turn the feature on.
+TEST(
+    YogaTest,
+    flex_basis_length_flexes_in_fit_content_row_needs_web_flex_basis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigRef itemConfig = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 200);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root_child0, YGFlexDirectionRow);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(itemConfig);
+  YGNodeStyleSetFlexBasis(root_child0_child0, 0);
+  YGNodeStyleSetFlexGrow(root_child0_child0, 1);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+
+  YGNodeRef root_child0_child0_child0 = YGNodeNewWithConfig(itemConfig);
+  YGNodeStyleSetWidth(root_child0_child0_child0, 60);
+  YGNodeStyleSetHeight(root_child0_child0_child0, 10);
+  YGNodeInsertChild(root_child0_child0, root_child0_child0_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0));
+
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0));
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, false);
+
+  // Change a style as well, so that the row is laid out again
+  YGConfigSetExperimentalFeatureEnabled(
+      itemConfig, YGExperimentalFeatureWebFlexBasis, true);
+  YGNodeStyleSetFlexGrow(root_child0_child0, 2);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0));
+
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetWidth(root_child0_child0));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(itemConfig);
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, row_contributions_use_config_after_child_cloning) {
+  for (const bool initiallyEnabled : {false, true}) {
+    SCOPED_TRACE(initiallyEnabled);
+    YGConfigRef rowConfig = YGConfigNew();
+    YGConfigSetExperimentalFeatureEnabled(
+        rowConfig, YGExperimentalFeatureWebFlexBasis, initiallyEnabled);
+    YGConfigSetCloneNodeFunc(
+        rowConfig,
+        [](YGNodeConstRef item, YGNodeConstRef, size_t) -> YGNodeRef {
+          auto config = static_cast<YGConfigRef>(YGNodeGetContext(item));
+          YGConfigSetExperimentalFeatureEnabled(
+              config,
+              YGExperimentalFeatureWebFlexBasis,
+              !YGConfigIsExperimentalFeatureEnabled(
+                  config, YGExperimentalFeatureWebFlexBasis));
+          return YGNodeClone(item);
+        });
+    YGConfigRef itemConfig = YGConfigNew();
+    YGConfigSetExperimentalFeatureEnabled(
+        itemConfig, YGExperimentalFeatureWebFlexBasis, true);
+
+    YGNodeRef row = YGNodeNewWithConfig(rowConfig);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetMaxWidth(row, 200);
+    YGNodeRef item = YGNodeNewWithConfig(itemConfig);
+    YGNodeSetContext(item, rowConfig);
+    YGNodeStyleSetFlexBasis(item, 0);
+    YGNodeStyleSetFlexGrow(item, 1);
+    YGNodeStyleSetWidth(item, 60);
+    YGNodeStyleSetHeight(item, 10);
+    YGNodeInsertChild(row, item, 0);
+
+    YGNodeRef clone = YGNodeClone(row);
+    const float expectedWidth = initiallyEnabled ? 0 : 60;
+    for (int pass = 0; pass < 2; pass++) {
+      YGNodeCalculateLayout(clone, YGUndefined, YGUndefined, YGDirectionLTR);
+      EXPECT_FLOAT_EQ(expectedWidth, YGNodeLayoutGetWidth(clone));
+      EXPECT_FLOAT_EQ(
+          expectedWidth, YGNodeLayoutGetWidth(YGNodeGetChild(clone, 0)));
+    }
+    YGNodeFreeRecursive(clone);
+    YGNodeFreeRecursive(row);
+    YGConfigFree(itemConfig);
+    YGConfigFree(rowConfig);
+  }
+}
+
+TEST(
+    YogaTest,
+    flex_basis_length_in_fit_content_row_keeps_flex_basis_with_stretch_flex_basis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+  YGConfigSetErrata(config, YGErrataStretchFlexBasis);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 200);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root_child0, YGFlexDirectionRow);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0_child0, 50);
+  YGNodeStyleSetFlexShrink(root_child0_child0, 1);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+
+  YGNodeRef root_child0_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0_child0_child0, 10);
+  YGNodeStyleSetHeight(root_child0_child0_child0, 10);
+  YGNodeInsertChild(root_child0_child0, root_child0_child0_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetWidth(root_child0_child0));
+
+  // A wrapping column lays the row out at its measured width
+  YGNodeStyleSetAlignItems(root, YGAlignStretch);
+  YGNodeStyleSetFlexWrap(root, YGWrapWrap);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetWidth(root_child0_child0));
+
+  YGConfigSetErrata(config, YGErrataNone);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetWidth(root_child0));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// Once a row sized by its content has its width, its items are laid out as
+// Yoga lays them out in a row with that width set, including where that
+// differs from a browser.
+TEST(
+    YogaTest,
+    flex_basis_length_flexes_in_content_sized_row_as_in_row_of_that_width) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 200);
+
+  YGNodeRef items[2];
+  for (size_t i = 0; i < 2; i++) {
+    YGNodeRef row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeInsertChild(root, row, i);
+
+    items[i] = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasis(items[i], 40);
+    YGNodeStyleSetFlexGrow(items[i], 0.5f);
+    YGNodeStyleSetFlexShrink(items[i], 1);
+    YGNodeStyleSetMinWidth(items[i], 0);
+    YGNodeInsertChild(row, items[i], 0);
+
+    YGNodeRef content = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(content, 20);
+    YGNodeStyleSetHeight(content, 10);
+    YGNodeInsertChild(items[i], content, 0);
+
+    YGNodeRef sibling = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(sibling, 40);
+    YGNodeStyleSetHeight(sibling, 10);
+    YGNodeInsertChild(row, sibling, 1);
+  }
+  YGNodeStyleSetWidth(YGNodeGetChild(root, 1), 60);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(60, YGNodeLayoutGetWidth(YGNodeGetChild(root, 0)));
+  ASSERT_FLOAT_EQ(
+      YGNodeLayoutGetWidth(items[1]), YGNodeLayoutGetWidth(items[0]));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// A row whose minimum width is above its maximum width keeps its items' flex
+// bases, as it does without this handling of contributions.
+TEST(
+    YogaTest,
+    flex_basis_length_in_row_with_conflicting_bounds_keeps_flex_basis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 200);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root_child0, YGFlexDirectionRow);
+  YGNodeStyleSetMinWidth(root_child0, 80);
+  YGNodeStyleSetMaxWidth(root_child0, 40);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0_child0, 0);
+  YGNodeStyleSetFlexGrow(root_child0_child0, 1);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+
+  YGNodeRef root_child0_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0_child0_child0, 60);
+  YGNodeStyleSetHeight(root_child0_child0_child0, 10);
+  YGNodeInsertChild(root_child0_child0, root_child0_child0_child0, 0);
+
+  YGNodeRef root_child0_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0_child1, 0);
+  YGNodeStyleSetFlexGrow(root_child0_child1, 1);
+  YGNodeInsertChild(root_child0, root_child0_child1, 1);
+
+  YGNodeRef root_child0_child1_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0_child1_child0, 20);
+  YGNodeStyleSetHeight(root_child0_child1_child0, 10);
+  YGNodeInsertChild(root_child0_child1, root_child0_child1_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(40, YGNodeLayoutGetWidth(root_child0));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+// A row with a display: contents child keeps its items' flex bases, because
+// its min-content width does not come from its flattened items.
+TEST(YogaTest, flex_basis_length_in_row_with_contents_child_keeps_flex_basis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureWebFlexBasis, true);
+  YGConfigSetErrata(config, YGErrataNone);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 100);
+
+  YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root_child0, YGFlexDirectionRow);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child0_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0_child0, 150);
+  YGNodeStyleSetHeight(root_child0_child0, 10);
+  YGNodeInsertChild(root_child0, root_child0_child0, 0);
+
+  YGNodeRef root_child0_child1 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(root_child0_child1, 0);
+  YGNodeStyleSetFlexGrow(root_child0_child1, 1);
+  YGNodeStyleSetMinWidth(root_child0_child1, 0);
+  YGNodeInsertChild(root_child0, root_child0_child1, 1);
+
+  YGNodeRef root_child0_child1_child0 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root_child0_child1_child0, 40);
+  YGNodeStyleSetHeight(root_child0_child1_child0, 10);
+  YGNodeInsertChild(root_child0_child1, root_child0_child1_child0, 0);
+
+  YGNodeRef root_child0_child2 = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(root_child0_child2, YGDisplayContents);
+  YGNodeInsertChild(root_child0, root_child0_child2, 2);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(150, YGNodeLayoutGetWidth(root_child0));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0_child1));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
