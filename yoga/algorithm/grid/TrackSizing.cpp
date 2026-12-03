@@ -74,6 +74,21 @@ void TrackSizing::runGridSizingAlgorithm() {
   }
 }
 
+void TrackSizing::runTrackSizingInOneAxis(Dimension dimension) {
+  // Items that stack along the other axis share no baseline
+  alignsBaselines = false;
+  computeItemTrackCrossingFlags();
+
+  const auto& crossAxisTracks =
+      dimension == Dimension::Width ? rowTracks : columnTracks;
+  const CrossAxisTrackSizes unknownSizes{
+      .dimension =
+          dimension == Dimension::Width ? Dimension::Height : Dimension::Width,
+      .trackSizes = std::vector<float>(crossAxisTracks.size(), YGUndefined),
+      .gap = 0.0f};
+  runTrackSizing(dimension, unknownSizes);
+}
+
 // 11.3. Track Sizing Algorithm
 // https://www.w3.org/TR/css-grid-1/#algo-track-sizing
 
@@ -177,7 +192,7 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
 
   // Step 1: Shim baseline-aligned items (only for height dimension i.e.
   // align-items/align-self)
-  if (dimension == Dimension::Height) {
+  if (dimension == Dimension::Height && alignsBaselines) {
     shimBaselineAlignedItems();
   }
 
@@ -1202,7 +1217,19 @@ float TrackSizing::contentBasedMinimum(
     const ItemConstraint& itemConstraints) {
   const float baselineShim =
       dimension == Dimension::Height ? item.baselineShim : 0.0f;
-  float result = measureItem(item, dimension, itemConstraints);
+  // The content size suggestion is the item's min-content size. In the inline
+  // axis that is the min-content width of its content, such as the longest
+  // word of a text. In the block axis the item is measured, because its height
+  // follows from the width it is given.
+  float result = dimension == Dimension::Width
+      ? calculateMinContentContribution(
+            item.node,
+            FlexDirection::Row,
+            direction,
+            itemConstraints.containingBlockWidth,
+            itemConstraints.containingBlockHeight,
+            generationCount)
+      : measureItem(item, dimension, itemConstraints);
   auto fixedLimit = computeFixedTracksLimit(item, dimension);
   if (yoga::isDefined(fixedLimit)) {
     // Limit the size to the grid area less the margins and baseline shim when
