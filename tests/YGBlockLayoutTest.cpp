@@ -1,0 +1,194 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+#include <gtest/gtest.h>
+#include <yoga/Yoga.h>
+
+static YGNodeRef newBox(YGNodeRef parent, YGDisplay display) {
+  YGNodeRef node = YGNodeNew();
+  YGNodeStyleSetDisplay(node, display);
+  YGNodeInsertChild(parent, node, YGNodeGetChildCount(parent));
+  return node;
+}
+
+// Whether a child's margin collapses through its parent's edge depends on the
+// display of the parent's owner, which is not a constraint the layout cache
+// keys on.
+TEST(YogaTest, block_lays_out_again_when_its_owner_changes_display) {
+  // A row lays `parent` out as a block container does: at its definite width
+  // and the height of its content.
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeRef parent = newBox(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(parent, 100);
+  YGNodeRef child = newBox(parent, YGDisplayFlex);
+  YGNodeStyleSetHeight(child, 10);
+  YGNodeStyleSetMargin(child, YGEdgeTop, 20);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(parent));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(parent));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(child));
+
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(parent));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetHeight(parent));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(child));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root));
+
+  YGNodeStyleSetDisplay(root, YGDisplayFlex);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(parent));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(parent));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(child));
+
+  YGNodeFreeRecursive(root);
+}
+
+static YGSize measureNothing(
+    YGNodeConstRef /*node*/,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  return YGSize{0, 0};
+}
+
+// A measured leaf is the box its display says: margins collapse through an
+// empty block, and not through an empty flex container.
+TEST(YogaTest, block_margins_collapse_through_empty_measured_block) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef leaf = newBox(root, YGDisplayBlock);
+  YGNodeSetMeasureFunc(leaf, measureNothing);
+  YGNodeStyleSetMargin(leaf, YGEdgeTop, 20);
+  YGNodeStyleSetMargin(leaf, YGEdgeBottom, 30);
+  YGNodeRef last = newBox(root, YGDisplayFlex);
+  YGNodeStyleSetHeight(last, 10);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetTop(last));
+
+  YGNodeStyleSetDisplay(leaf, YGDisplayFlex);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetTop(last));
+
+  YGNodeFreeRecursive(root);
+}
+
+static YGSize measureAndCount(
+    YGNodeConstRef node,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  (*static_cast<int*>(YGNodeGetContext(node)))++;
+  return YGSize{30, 10};
+}
+
+// A measured leaf that is a block keeps its cached measurements, as any other
+// leaf does.
+TEST(YogaTest, block_measured_leaf_is_measured_once) {
+  int measureCount = 0;
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeRef container = newBox(root, YGDisplayBlock);
+  YGNodeRef leaf = newBox(container, YGDisplayBlock);
+  YGNodeSetContext(leaf, &measureCount);
+  YGNodeSetMeasureFunc(leaf, measureAndCount);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_EQ(1, measureCount);
+
+  YGNodeFreeRecursive(root);
+}
+
+// Laid out on its own, a block is the root of its formatting context even when
+// its owner is a block container.
+TEST(YogaTest, block_laid_out_as_a_root_contains_its_margins) {
+  YGNodeRef owner = YGNodeNew();
+  YGNodeStyleSetDisplay(owner, YGDisplayBlock);
+  YGNodeRef root = newBox(owner, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef child = newBox(root, YGDisplayFlex);
+  YGNodeStyleSetHeight(child, 10);
+  YGNodeStyleSetMargin(child, YGEdgeTop, 20);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(child));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetHeight(root));
+
+  YGNodeFreeRecursive(owner);
+}
+
+// With web defaults `align-content` is `stretch`, which on a block container
+// stands for `normal` as `flex-start` does without them: the block still shares
+// its parent's formatting context.
+TEST(YogaTest, block_margins_collapse_through_parent_with_web_defaults) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetUseWebDefaults(config, true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeRef parent = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(parent, YGDisplayBlock);
+  YGNodeInsertChild(root, parent, 0);
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(child, 10);
+  YGNodeStyleSetMargin(child, YGEdgeTop, 20);
+  YGNodeInsertChild(parent, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(parent));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetHeight(parent));
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetTop(child));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+static YGSize measureFixed(
+    YGNodeConstRef /*node*/,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  return YGSize{30, 80};
+}
+
+// The automatic minimum size of a flex item that is a block container is the
+// height of its stacked children, whatever its `flex-direction`.
+TEST(YogaTest, block_min_content_is_measured_along_the_block_axis) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(
+      config,
+      static_cast<YGErrata>(
+          YGConfigGetErrata(config) & ~YGErrataMinSizeUndefinedInsteadOfAuto));
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(item, YGDisplayBlock);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeInsertChild(root, item, 0);
+  for (uint32_t i = 0; i < 2; i++) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeSetMeasureFunc(child, measureFixed);
+    YGNodeInsertChild(item, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(160, YGNodeLayoutGetHeight(item));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
