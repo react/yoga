@@ -70,6 +70,8 @@ class StyleValueHandle {
 
   static constexpr uint16_t kLengthTypeMask = 0b100;
 
+  // isResolvableLength() tests only kLengthTypeMask, so a type must set that
+  // bit if and only if StyleValuePool::resolveLength() can resolve it
   enum class Type : uint8_t {
     Undefined = 0b000,
     Auto = 0b001,
@@ -78,6 +80,15 @@ class StyleValueHandle {
     Point = 0b100,
     Percent = 0b110
   };
+
+  static_assert(
+      (static_cast<uint16_t>(Type::Undefined) & kLengthTypeMask) == 0 &&
+          (static_cast<uint16_t>(Type::Auto) & kLengthTypeMask) == 0 &&
+          (static_cast<uint16_t>(Type::Keyword) & kLengthTypeMask) == 0 &&
+          (static_cast<uint16_t>(Type::Number) & kLengthTypeMask) == 0 &&
+          (static_cast<uint16_t>(Type::Point) & kLengthTypeMask) != 0 &&
+          (static_cast<uint16_t>(Type::Percent) & kLengthTypeMask) != 0,
+      "Only Point and Percent may set kLengthTypeMask");
 
   // Intentionally leaving out auto as a fast path
   enum class Keyword : uint8_t { MaxContent, FitContent, Stretch };
