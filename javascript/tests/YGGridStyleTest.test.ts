@@ -7,8 +7,29 @@
  * @format
  */
 
-import Yoga, {Display, GridTrackType, Justify} from 'yoga-layout';
+import Yoga, {Align, Display, GridTrackType, Justify} from 'yoga-layout';
 import type {GridTrackValue} from 'yoga-layout';
+
+test('content_alignment_defaults_to_auto', () => {
+  const node = Yoga.Node.create();
+
+  expect(node.getJustifyContent()).toBe(Justify.Auto);
+  expect(node.getAlignContent()).toBe(Align.Auto);
+});
+
+test('web_defaults_restore_stretch_when_reset', () => {
+  const config = Yoga.Config.create();
+  config.setUseWebDefaults(true);
+  const node = Yoga.Node.create(config);
+
+  expect(node.getAlignContent()).toBe(Align.Stretch);
+  node.setAlignContent(Align.Auto);
+  expect(node.getAlignContent()).toBe(Align.Auto);
+
+  node.reset();
+  expect(node.getAlignContent()).toBe(Align.Stretch);
+  expect(node.getJustifyContent()).toBe(Justify.Auto);
+});
 
 test('grid_line_setters_set_each_line', () => {
   const node = Yoga.Node.create();

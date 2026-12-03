@@ -225,3 +225,31 @@ TEST(YogaTest, grid_filled_by_its_tracks_has_no_overflow) {
   // Six columns of at least 1px do not fit
   ASSERT_TRUE(gridOfSharedColumnsHadOverflow(5.0f, 6));
 }
+
+TEST_F(YogaTest_HadOverflowTests, grid_stretched_auto_tracks_have_no_overflow) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 110.0f);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 6);
+  for (size_t i = 0; i < 6; ++i) {
+    YGNodeStyleSetGridTemplateColumn(root, i, YGGridTrackTypeAuto, 0);
+    YGNodeInsertChild(root, YGNodeNewWithConfig(config), i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, grid_bounded_aspect_ratio_has_no_overflow) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 100.0f);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetMaxHeight(child, 20.0f);
+  YGNodeStyleSetAspectRatio(child, 2.0f);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}

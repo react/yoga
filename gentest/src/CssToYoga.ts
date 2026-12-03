@@ -220,16 +220,21 @@ export function applyStyles(
         break;
 
       case 'justify-content': {
-        const mapped = justifyValue(value);
-        if (mapped !== undefined && value !== 'flex-start') {
+        const mapped =
+          value === 'normal' ? 'YGJustifyAuto' : justifyValue(value);
+        if (mapped !== undefined) {
           emitter.setJustifyContent(nodeName, mapped);
         }
         break;
       }
 
       case 'align-content': {
-        const mapped = alignValue(value);
-        if (mapped !== undefined && value !== 'flex-start') {
+        // Yoga start-aligns flex lines for Auto, whereas CSS normal stretches them.
+        const mapped =
+          value === 'normal'
+            ? alignValue(styles.get('display') === 'grid' ? 'auto' : 'stretch')
+            : alignValue(value);
+        if (mapped !== undefined) {
           emitter.setAlignContent(nodeName, mapped);
         }
         break;

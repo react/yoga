@@ -255,6 +255,7 @@ TEST_F(EventTest, grid_does_not_remeasure_empty_item_width_after_sizing_rows) {
   YGNodeStyleSetDisplay(root, YGDisplayGrid);
   YGNodeStyleSetWidth(root, 100);
   YGNodeStyleSetHeight(root, 100);
+  YGNodeStyleSetJustifyContent(root, YGJustifyStart);
   YGNodeStyleSetGridTemplateRowsCount(root, 1);
   YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypeFr, 1);
 
@@ -276,6 +277,7 @@ TEST_F(EventTest, grid_remeasures_width_when_callback_depends_on_row_size) {
   YGNodeStyleSetDisplay(root, YGDisplayGrid);
   YGNodeStyleSetWidth(root, 100);
   YGNodeStyleSetHeight(root, 100);
+  YGNodeStyleSetJustifyContent(root, YGJustifyStart);
   YGNodeStyleSetGridTemplateRowsCount(root, 1);
   YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypeFr, 1);
 
