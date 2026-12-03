@@ -544,9 +544,16 @@ function parseGridTrackValue(track: string): GridTrackValue {
 
   const minmax = track.match(/^minmax\(([^,]+),([^,]+)\)$/);
   if (minmax) {
+    const min = parseGridTrackValue(minmax[1].trim());
+    // A flexible minimum is invalid (css-grid-1 §7.2.1)
+    if (min.type === GridTrackType.Fr) {
+      throw new Error(
+        `Invalid grid track value: ${track}. The minimum of minmax() cannot be an fr value.`,
+      );
+    }
     return {
       type: GridTrackType.Minmax,
-      min: parseGridTrackValue(minmax[1].trim()),
+      min,
       max: parseGridTrackValue(minmax[2].trim()),
     };
   }
