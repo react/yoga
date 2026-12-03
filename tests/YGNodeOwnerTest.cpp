@@ -99,6 +99,25 @@ TEST(YogaTest, cloned_parent_keeps_shared_child_owner) {
   ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
 }
 
+TEST(YogaTest, freed_clone_releases_only_children_it_owns) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
+  YGNodeRef parent = YGNodeNew();
+  YGNodeRef shared = YGNodeNew();
+  YGNodeInsertChild(parent, shared, 0);
+
+  YGNodeRef clone = YGNodeClone(parent);
+  YGNodeRef owned = YGNodeNew();
+  YGNodeInsertChild(clone, owned, 1);
+
+  YGNodeFree(clone);
+  ASSERT_EQ(nullptr, YGNodeGetOwner(owned));
+  ASSERT_EQ(parent, YGNodeGetOwner(shared));
+
+  YGNodeFree(owned);
+  YGNodeFreeRecursive(parent);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
+}
+
 TEST(YogaTest, reset_node_has_no_owner) {
   YGNodeRef parent = YGNodeNew();
   YGNodeRef child = YGNodeNew();
