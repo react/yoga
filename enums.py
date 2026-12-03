@@ -153,6 +153,15 @@ ENUMS = {
         # Let the flex item's aspect ratio override definite and stretched cross
         # sizes. Set by default to preserve existing layouts.
         ("FlexAspectRatioOverridesCrossSize", 1 << 11),
+        # Keep Yoga's legacy distribution of free space, which floors a line's
+        # total grow factor to one, and the zero flex basis of a sole flexible
+        # item in a container with an exact main size. CSS gives the items that
+        # can still flex only the fraction of the initial free space that their
+        # flex factors give when those sum below one (css-flexbox-1 §9.7). Set
+        # by default on new configs to preserve existing layouts. Clear this bit
+        # to apply that fraction in each distribution pass, with the first pass
+        # dividing by one snapshot of the line's totals.
+        ("FlexFactorSumBelowOneIgnored", 1 << 12),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
