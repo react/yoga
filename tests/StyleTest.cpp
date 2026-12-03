@@ -103,6 +103,22 @@ TEST(Style, each_kind_of_edge_applies_alone) {
       FlexDirection::Row, Direction::LTR));
   EXPECT_TRUE(autoPositionOnly.isInlineStartPositionDefined(
       FlexDirection::Row, Direction::LTR));
+
+  yoga::Style autoMarginOnly;
+  autoMarginOnly.setMargin(Edge::Start, StyleLength::ofAuto());
+  EXPECT_TRUE(autoMarginOnly.inlineStartMarginIsAuto(
+      FlexDirection::Row, Direction::LTR));
+  EXPECT_TRUE(
+      autoMarginOnly.flexStartMarginIsAuto(FlexDirection::Row, Direction::LTR));
+  EXPECT_FALSE(
+      autoMarginOnly.inlineEndMarginIsAuto(FlexDirection::Row, Direction::LTR));
+  EXPECT_FALSE(
+      autoMarginOnly.flexEndMarginIsAuto(FlexDirection::Row, Direction::LTR));
+
+  yoga::Style percentMarginOnly;
+  percentMarginOnly.setMargin(Edge::Top, StyleLength::percent(10.0f));
+  EXPECT_TRUE(percentMarginOnly.hasPercentMargin());
+  EXPECT_TRUE(percentMarginOnly.resolvesAgainstOwnerWidth());
 }
 
 TEST(Style, computed_margin_is_not_floored) {
