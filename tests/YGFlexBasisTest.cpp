@@ -125,9 +125,10 @@ TEST(YogaTest, flex_shrink_with_infinite_share_by_default) {
   YGConfigFree(config);
 }
 
-// The second item's flex basis is infinite: it is a row sized by its content
-// whose only child is absolute, under `justify-content: space-around`. The
-// free space must not count the difference of two infinite sizes, which is NaN.
+// The second item is a row sized by its content whose only child is absolute,
+// under `justify-content: space-around`. Its flex basis used to be infinite
+// (https://github.com/react/yoga/issues/2220). It now grows to fill the row, as
+// it does in Chrome.
 TEST(YogaTest, flex_from_infinite_flex_basis_is_not_nan) {
   YGConfigRef config = YGConfigNew();
   YGConfigSetErrata(config, YGErrataNone);
@@ -154,7 +155,7 @@ TEST(YogaTest, flex_from_infinite_flex_basis_is_not_nan) {
   YGNodeCalculateLayout(root, 333.3f, 200, YGDirectionLTR);
 
   ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(root_child1));
-  ASSERT_FLOAT_EQ(300, YGNodeLayoutGetWidth(root_child1));
+  ASSERT_FLOAT_EQ(333, YGNodeLayoutGetWidth(root_child1));
 
   YGNodeFreeRecursive(root);
 
