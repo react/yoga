@@ -14,6 +14,14 @@ Display controls which layout specification to follow.
 
 **None**: The node is removed from the layout tree and will not be visible.
 
+**Block**: CSS block layout. Children are stacked vertically and fill the
+node's width unless they have a width of their own. The flex properties of the
+node and of its children do not apply. See [block layout](/docs/styling/block-layout).
+
+**Flow root**: Block layout in a formatting context of its own: the node keeps
+its children's margins inside it and grows to contain its floats. See
+[block layout](/docs/styling/block-layout).
+
 <Playground code={`<Layout config={{useWebDefaults: false}}>
   <Node
     style={{
