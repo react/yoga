@@ -20,11 +20,13 @@ enum class Display : uint8_t {
   None = YGDisplayNone,
   Contents = YGDisplayContents,
   Grid = YGDisplayGrid,
+  Block = YGDisplayBlock,
+  FlowRoot = YGDisplayFlowRoot,
 };
 
 template <>
 constexpr int32_t ordinalCount<Display>() {
-  return 4;
+  return 6;
 }
 
 constexpr Display scopedEnum(YGDisplay unscoped) {

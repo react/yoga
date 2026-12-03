@@ -24,6 +24,37 @@ namespace facebook::yoga {
 // "Freeze over-flexed items")
 enum class FlexFreeze : uint8_t { None, AtMinimum, AtMaximum };
 
+// Cache identity for a node's owner. A block in a parent's flow collapses
+// margins through its edges, so its measurements use a distinct context.
+constexpr uint8_t ownerDirectionMask = 0x3f;
+static_assert(yoga::to_underlying(Direction::Inherit) <= ownerDirectionMask);
+static_assert(yoga::to_underlying(Direction::LTR) <= ownerDirectionMask);
+static_assert(yoga::to_underlying(Direction::RTL) <= ownerDirectionMask);
+
+enum class LayoutOwnerContext : uint8_t {
+  BlockFlow = 0x40,
+};
+
+constexpr LayoutOwnerContext layoutOwnerContext(Direction direction) {
+  return static_cast<LayoutOwnerContext>(yoga::to_underlying(direction));
+}
+
+constexpr LayoutOwnerContext blockFlowOwnerContext(Direction direction) {
+  return static_cast<LayoutOwnerContext>(
+      yoga::to_underlying(direction) |
+      yoga::to_underlying(LayoutOwnerContext::BlockFlow));
+}
+
+constexpr Direction ownerDirectionFromContext(LayoutOwnerContext context) {
+  return static_cast<Direction>(
+      yoga::to_underlying(context) & ownerDirectionMask);
+}
+
+constexpr bool isBlockFlowContext(LayoutOwnerContext context) {
+  return (yoga::to_underlying(context) &
+          yoga::to_underlying(LayoutOwnerContext::BlockFlow)) != 0;
+}
+
 struct LayoutResults {
   // This value was chosen based on empirical data:
   // 98% of analyzed layouts require less than 8 entries.
@@ -57,7 +88,7 @@ struct LayoutResults {
   // information to break early when nothing changed
   uint32_t generationCount = 0;
   uint32_t configVersion = 0;
-  Direction lastOwnerDirection = Direction::Inherit;
+  LayoutOwnerContext lastOwnerContext = layoutOwnerContext(Direction::Inherit);
 
   uint32_t nextCachedMeasurementsIndex = 0;
   std::array<CachedMeasurement, MaxCachedMeasurements> cachedMeasurements = {};
@@ -74,6 +105,16 @@ struct LayoutResults {
 
   bool hadOverflow() const {
     return hadOverflow_;
+  }
+
+  // Whether the margins at the bottom of a block container's content collapsed
+  // through its bottom edge in its last layout, for its owner to fold
+  bool marginsCollapseThroughBottom() const {
+    return marginsCollapseThroughBottom_;
+  }
+
+  void setMarginsCollapseThroughBottom(bool marginsCollapseThroughBottom) {
+    marginsCollapseThroughBottom_ = marginsCollapseThroughBottom;
   }
 
   void setHadOverflow(bool hadOverflow) {
@@ -176,6 +217,7 @@ struct LayoutResults {
   bool minContentWidthResolvesAgainstOwnerWidth_ : 1 = false;
   bool minContentHeightResolvesAgainstOwnerWidth_ : 1 = false;
   FlexFreeze flexFreeze_ : 2 = FlexFreeze::None;
+  bool marginsCollapseThroughBottom_ : 1 = false;
 
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};
