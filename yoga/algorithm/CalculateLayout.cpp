@@ -393,15 +393,10 @@ static void computeFlexBasisForChild(
     childHeightSizingMode = SizingMode::MaxContent;
 
     const auto aspectRatio = child->style().aspectRatio();
-    const auto marginForMeasurement = [&](FlexDirection axis, bool hasSize) {
-      return hasSize || aspectRatio.isDefined()
-          ? child->style().computeMarginForAxis(axis, ownerWidth)
-          : 0.0f;
-    };
     const float marginRow =
-        marginForMeasurement(FlexDirection::Row, isRowStyleDimDefined);
+        child->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
     const float marginColumn =
-        marginForMeasurement(FlexDirection::Column, isColumnStyleDimDefined);
+        child->style().computeMarginForAxis(FlexDirection::Column, ownerWidth);
 
     if (isRowStyleDimDefined) {
       childWidth = child
