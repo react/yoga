@@ -45,7 +45,7 @@ ENUMS = {
         "End",
     ],
     "PositionType": ["Static", "Relative", "Absolute"],
-    "Display": ["Flex", "None", "Contents", "Grid"],
+    "Display": ["Flex", "None", "Contents", "Grid", "Block", "FlowRoot"],
     "Wrap": ["NoWrap", "Wrap", "WrapReverse"],
     "BoxSizing": ["BorderBox", "ContentBox"],
     "MeasureMode": ["Undefined", "Exactly", "AtMost"],
