@@ -34,25 +34,20 @@ inline FloatOptional boundAxisWithinMinAndMax(
     const FloatOptional value,
     const float axisSize,
     const float widthSize) {
-  FloatOptional min;
-  FloatOptional max;
-
-  if (isColumn(axis)) {
-    min = node->style().resolvedMinDimension(
-        direction, Dimension::Height, axisSize, widthSize);
-    max = node->style().resolvedMaxDimension(
-        direction, Dimension::Height, axisSize, widthSize);
-  } else if (isRow(axis)) {
-    min = node->style().resolvedMinDimension(
-        direction, Dimension::Width, axisSize, widthSize);
-    max = node->style().resolvedMaxDimension(
-        direction, Dimension::Width, axisSize, widthSize);
+  const bool isColumnAxis = isColumn(axis);
+  if (!isColumnAxis && !isRow(axis)) {
+    return value;
   }
-
+  const auto axisDimension =
+      isColumnAxis ? Dimension::Height : Dimension::Width;
+  const auto& style = node->style();
+  const auto max =
+      style.resolvedMaxDimension(direction, axisDimension, axisSize, widthSize);
   if (max >= FloatOptional{0} && value > max) {
     return max;
   }
-
+  const auto min =
+      style.resolvedMinDimension(direction, axisDimension, axisSize, widthSize);
   if (min >= FloatOptional{0} && value < min) {
     return min;
   }

@@ -28,6 +28,7 @@
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
+#include <yoga/algorithm/grid/GridLanesLayout.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
@@ -1155,6 +1156,42 @@ static MinContentSize measureOrWalkMinContentMainSize(
     return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
   }
 
+  const Display display = node->style().display();
+  if (display == Display::Grid ||
+      (display == Display::GridLanes &&
+       node->getConfig()->isExperimentalFeatureEnabled(
+           ExperimentalFeature::GridLanes))) {
+    // A grid container's min-content size is the size of its tracks under a
+    // min-content constraint, which only grid layout can find. Its max-content
+    // size stands in for it: in the inline axis that is no smaller, so nothing
+    // becomes narrower than the grid's tracks. The walk carries no layout
+    // statistics, so this measurement is not counted in them, as the measure
+    // callbacks above are not, and it passes a depth below the root's, which
+    // is all that a measurement reads of the depth.
+    LayoutData layoutData{};
+    calculateLayoutInternal(
+        node,
+        YGUndefined,
+        YGUndefined,
+        ownerDirection,
+        SizingMode::MaxContent,
+        SizingMode::MaxContent,
+        ownerWidth,
+        ownerHeight,
+        /* performLayout */ false,
+        LayoutPassReason::kMeasureChild,
+        layoutData,
+        /* depth */ 2,
+        generationCount);
+    layout.minContent[axisIndex] =
+        layout.measuredDimension(dimension(requestedAxis));
+    layout.minContentOwnerWidth[axisIndex] = ownerWidth;
+    layout.setMinContentResolvesAgainstOwnerWidth(
+        dimension(requestedAxis), true);
+    layout.minContentGeneration[axisIndex] = generationCount;
+    return {layout.minContent[axisIndex], true};
+  }
+
   const Direction direction = node->resolveDirection(ownerDirection);
   // Children add up along the container's main axis; across it the largest
   // counts. A wrapping row can put each child on a line of its own, so its
@@ -1268,6 +1305,30 @@ static FloatOptional statedSize(
           direction, dimension, ownerWidth)};
 }
 
+static float minContentWithAspectRatio(
+    const Style& style,
+    FlexDirection axis,
+    Direction direction,
+    float ownerWidth,
+    float contentSize) {
+  const auto aspectRatio = style.aspectRatio();
+  if (aspectRatio.isUndefined()) {
+    return contentSize;
+  }
+  const auto crossSize = statedSize(
+      style,
+      direction,
+      isRow(axis) ? Dimension::Height : Dimension::Width,
+      ownerWidth);
+  if (crossSize.isUndefined()) {
+    return contentSize;
+  }
+  return std::max(
+      contentSize,
+      isRow(axis) ? crossSize.unwrap() * aspectRatio.unwrap()
+                  : crossSize.unwrap() / aspectRatio.unwrap());
+}
+
 // The min-content contribution along `axis` of the child of `node` at `index`,
 // without its margins (css-sizing-3 §5.2): the size the child states on that
 // axis, else its content's min-content size or, where that is larger, the size
@@ -1283,7 +1344,8 @@ static MinContentSize computeChildMinContentContribution(
     const float ownerHeight,
     const uint32_t generationCount) {
   // A clone made below has the same style.
-  const Style& style = node->getChild(index)->style();
+  const auto* child = node->getChild(index);
+  const Style& style = child->style();
   MinContentSize contribution{0.0f, false};
   const FloatOptional stated =
       statedSize(style, direction, dimension(axis), ownerWidth);
@@ -1292,28 +1354,13 @@ static MinContentSize computeChildMinContentContribution(
   } else {
     contribution = computeChildMinContentMainSize(
         node, index, axis, direction, ownerWidth, ownerHeight, generationCount);
-    const FloatOptional aspectRatio = style.aspectRatio();
-    const FloatOptional statedAcross = statedSize(
-        style,
-        direction,
-        isRow(axis) ? Dimension::Height : Dimension::Width,
-        ownerWidth);
-    if (aspectRatio.isDefined() && statedAcross.isDefined()) {
-      contribution.size = std::max(
-          contribution.size,
-          isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
-                      : statedAcross.unwrap() / aspectRatio.unwrap());
-    }
+    contribution.size = minContentWithAspectRatio(
+        style, axis, direction, ownerWidth, contribution.size);
   }
 
   return {
       boundAxis(
-          node->getChild(index),
-          axis,
-          direction,
-          contribution.size,
-          YGUndefined,
-          ownerWidth),
+          child, axis, direction, contribution.size, YGUndefined, ownerWidth),
       contribution.resolvesAgainstOwnerWidth || style.hasPercentPadding()};
 }
 
@@ -1376,6 +1423,31 @@ static MinContentSize computeMinContentMainSize(
       ownerWidth,
       ownerHeight,
       generationCount);
+}
+
+float calculateMinContentContribution(
+    yoga::Node* const node,
+    const FlexDirection axis,
+    const Direction direction,
+    const float ownerWidth,
+    const float ownerHeight,
+    const uint32_t generationCount) {
+  const Style& style = node->style();
+  const FloatOptional stated =
+      statedSize(style, direction, dimension(axis), ownerWidth);
+  float contribution;
+  if (stated.isDefined()) {
+    contribution = stated.unwrap();
+  } else {
+    contribution =
+        computeMinContentMainSize(
+            node, axis, direction, ownerWidth, ownerHeight, generationCount)
+            .size;
+    contribution = minContentWithAspectRatio(
+        style, axis, direction, ownerWidth, contribution);
+  }
+  return boundAxis(
+      node, axis, direction, contribution, YGUndefined, ownerWidth);
 }
 
 // Computes the CSS Flexbox §4.5 automatic minimum main-axis size for
@@ -2516,6 +2588,25 @@ static void calculateLayoutImpl(
   // Clean and update all display: contents nodes with a direct path to the
   // current node as they will not be traversed
   cleanupContentsNodesRecursively(node, performLayout);
+
+  if (node->style().display() == Display::GridLanes &&
+      node->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::GridLanes)) {
+    calculateGridLanesLayoutInternal(
+        node,
+        availableWidth,
+        availableHeight,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        performLayout,
+        layoutMarkerData,
+        depth,
+        generationCount);
+    return;
+  }
 
   if (node->style().display() == Display::Grid) {
     calculateGridLayoutInternal(

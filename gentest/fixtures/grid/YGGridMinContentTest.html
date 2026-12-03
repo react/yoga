@@ -1,0 +1,164 @@
+<div
+  id="grid_auto_column_wraps_text"
+  style="display: grid; width: 100px">
+  <div>Lorem ipsum dolor sit</div>
+</div>
+
+<div
+  id="grid_fr_column_wraps_text"
+  style="display: grid; width: 100px; grid-template-columns: 1fr 20px">
+  <div>Lorem ipsum dolor sit</div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_not_below_longest_word"
+  style="display: grid; width: 30px">
+  <div>Lorem ipsum dolor sit</div>
+</div>
+
+<div
+  id="grid_auto_columns_grow_from_min_content"
+  style="display: grid; width: 200px; grid-template-columns: auto auto">
+  <div>Lorem ipsum dolor sit</div>
+  <div>consectetur elit</div>
+</div>
+
+<div
+  id="grid_auto_columns_spanning_text"
+  style="display: grid; width: 100px; grid-template-columns: auto auto">
+  <div style="grid-column: span 2">Lorem ipsum dolor sit</div>
+  <div style="width: 20px; height: 10px"></div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_item_sizes_and_text"
+  style="display: grid; width: 100px; grid-template-columns: auto auto auto 1fr">
+  <div style="width: 30px">Lorem ipsum dolor sit</div>
+  <div style="min-width: 60px">dolor sit</div>
+  <div style="max-width: 20px">dolor sit</div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_item_margin_and_padding"
+  style="display: grid; width: 100px; grid-template-columns: auto 1fr">
+  <div style="margin-left: 5px; padding-right: 10px; border-left-width: 2px; border-style: solid">Lorem ipsum dolor sit</div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_nested_text_and_box"
+  style="display: grid; width: 100px; grid-template-columns: auto 1fr">
+  <div style="padding: 5px">
+    <div>Lorem ipsum dolor sit</div>
+    <div style="width: 60px; height: 10px"></div>
+  </div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_max_content_width_item"
+  style="display: grid; width: 100px; grid-template-columns: auto 1fr">
+  <div style="width: max-content">Lorem ipsum dolor sit</div>
+  <div style="height: 10px"></div>
+</div>
+
+<div id="grid_fit_content_width_wraps_text" style="width: 100px; align-items: flex-start">
+  <div style="display: grid">
+    <div>Lorem ipsum dolor sit</div>
+  </div>
+</div>
+
+<div
+  id="grid_sized_as_max_content_keeps_text_on_one_line"
+  style="width: 100px; flex-direction: row; overflow: scroll">
+  <div style="display: grid; flex-shrink: 0; grid-template-columns: auto minmax(auto, 30px)">
+    <div>Lorem ipsum</div>
+    <div>dolor sit amet</div>
+  </div>
+</div>
+
+<div
+  id="grid_auto_column_of_scroll_container_with_text"
+  style="display: grid; width: 100px; grid-template-columns: auto 1fr">
+  <div style="overflow: hidden">Lorem ipsum dolor sit</div>
+  <div>dolor sit</div>
+</div>
+
+<div
+  id="grid_lanes_auto_column_wraps_text"
+  data-experiments="GridLanes"
+  style="display: grid-lanes; fit-tolerance: 0; align-items: normal; width: 100px; grid-template-columns: auto auto">
+  <div>Lorem ipsum dolor sit</div>
+  <div>amet</div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_columns_item_percentage_padding_and_width"
+  style="display: grid; width: 200px; grid-template-columns: auto auto auto">
+  <div style="padding-left: 20%">Lorem ipsum dolor sit</div>
+  <div style="width: 50%">consectetur elit</div>
+  <div>sed do eiusmod</div>
+</div>
+
+<div
+  id="grid_auto_column_display_contents_item"
+  style="display: grid; width: 100px; grid-template-columns: auto 1fr">
+  <div style="display: contents">
+    <div>Lorem ipsum dolor sit</div>
+  </div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_minmax_columns_with_text"
+  style="display: grid; width: 200px; grid-template-columns: minmax(auto, 80px) minmax(40px, auto)">
+  <div>Lorem ipsum dolor sit</div>
+  <div>consectetur elit sed</div>
+</div>
+
+<div
+  id="grid_auto_column_nested_grid"
+  style="display: grid; width: 150px; grid-template-columns: auto 1fr">
+  <div style="display: grid; grid-template-columns: 100px 100px">
+    <div style="height: 10px"></div>
+    <div style="height: 10px"></div>
+  </div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_column_grid_in_wrapper"
+  style="display: grid; width: 150px; grid-template-columns: auto 1fr">
+  <div>
+    <div style="display: grid; grid-template-columns: 100px 100px">
+      <div style="height: 10px"></div>
+      <div style="height: 10px"></div>
+    </div>
+  </div>
+  <div style="height: 10px"></div>
+</div>
+
+<div
+  id="flex_item_grid_keeps_its_tracks"
+  data-errata="None"
+  style="width: 150px; flex-direction: row">
+  <div style="display: grid; flex-shrink: 1; grid-template-columns: 100px 100px">
+    <div style="height: 10px"></div>
+    <div style="height: 10px"></div>
+  </div>
+</div>
+
+<div
+  id="grid_auto_column_nested_grid_lanes"
+  data-experiments="GridLanes"
+  style="display: grid; width: 150px; grid-template-columns: auto 1fr">
+  <div style="display: grid-lanes; fit-tolerance: 0; align-items: normal; grid-template-columns: 100px 100px">
+    <div style="height: 10px"></div>
+    <div style="height: 10px"></div>
+  </div>
+  <div style="height: 10px"></div>
+</div>

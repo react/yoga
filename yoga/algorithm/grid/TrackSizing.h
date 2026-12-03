@@ -79,6 +79,11 @@ class TrackSizing {
   // Sizes the column tracks and then the row tracks (css-grid-1 §11.1).
   void runGridSizingAlgorithm();
 
+  // Sizes the tracks of one axis alone, for a layout whose other axis has no
+  // tracks to size, as grid lanes has. The size of an item's area in the other
+  // axis is then not known.
+  void runTrackSizingInOneAxis(Dimension dimension);
+
   // The size of the grid in an axis: its tracks and the gaps between them.
   float getTotalBaseSize(Dimension dimension);
 
@@ -98,6 +103,10 @@ class TrackSizing {
   // container has clamped the width that a run without one found.
   void setContainerInnerWidth(float width) {
     containerInnerWidth = width;
+  }
+
+  void setContainerInnerHeight(float height) {
+    containerInnerHeight = height;
   }
 
   ContentDistribution calculateContentDistribution(
@@ -120,6 +129,8 @@ class TrackSizing {
   // among those an item spans, by their sizing function for the affected size
   enum class AffectedTracks {
     Intrinsic,
+    // The min-content and max-content minimums
+    ContentBased,
     MaxContent,
     // The max-content maximums, without the fit-content() tracks that have
     // reached their limit
@@ -168,9 +179,11 @@ class TrackSizing {
       AffectedSize affectedSizeType,
       AffectedTracks affectedTracks);
 
+  // `affectedTracks` selects the minimum sizing functions eligible for growth
   void distributeSpaceToFlexibleTracksForItems(
       Dimension dimension,
-      const std::vector<ItemSizeContribution>& gridItemSizeContributions);
+      const std::vector<ItemSizeContribution>& gridItemSizeContributions,
+      AffectedTracks affectedTracks);
 
   void maximizeTrackSizes(Dimension dimension);
 
@@ -197,6 +210,12 @@ class TrackSizing {
       const GridItem& item,
       Dimension dimension,
       const ItemConstraint& constraints);
+
+  // The width the item states, or else the min-content width of its content,
+  // without its margins
+  float itemMinContentWidth(
+      const GridItem& item,
+      const ItemConstraint& itemConstraints);
 
   float minContentContribution(
       const GridItem& item,
@@ -245,8 +264,7 @@ class TrackSizing {
       float referenceLength);
 
   // Whether a max track sizing function takes max-content contributions.
-  // `auto` and `fit-content()` are treated as `max-content` there, which with
-  // no `min-content` is every intrinsic one.
+  // `auto` and `fit-content()` are treated as `max-content` there.
   static bool isMaxContentMaximum(
       const StyleSizeLength& sizingFunction,
       float referenceLength);
@@ -297,6 +315,9 @@ class TrackSizing {
   uint32_t generationCount;
   // The other axis's track sizes while runTrackSizing runs, and null otherwise
   const CrossAxisTrackSizes* crossAxisTrackSizes = nullptr;
+  // Whether the rows shim their baseline-aligned items, which a layout that
+  // sizes one axis alone does not do
+  bool alignsBaselines = true;
   // Set by runTrackSizing for the columns
   float minContentWidth = 0.0f;
   // Set by initializeTrackSizes for the axis being sized, to skip steps that
