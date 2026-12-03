@@ -61,6 +61,11 @@ def main() -> int:
     parser.add_argument("--head", required=True, help="benchmark built from PR")
     parser.add_argument("--captures", required=True, help="directory of captures")
     parser.add_argument(
+        "--base-captures",
+        default=None,
+        help="directory of captures present on base; captures absent there skip base if unsupported",
+    )
+    parser.add_argument(
         "--threshold",
         type=float,
         default=3.0,
@@ -73,14 +78,29 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    base_captures_dir = (
+        Path(args.base_captures) if args.base_captures is not None else None
+    )
     rows = []
     regressions = []
     for capture in sorted(Path(args.captures).glob("*.json")):
+        is_new_capture = (
+            base_captures_dir is not None
+            and not (base_captures_dir / capture.name).exists()
+        )
         for errata in ERRATA_MODES:
-            base = count_instructions(args.base, capture, errata)
-            head = count_instructions(args.head, capture, errata)
-            change = (head - base) / base * 100 if base else 0.0
             label = errata or "as captured"
+            base = None
+            try:
+                base = count_instructions(args.base, capture, errata)
+            except subprocess.CalledProcessError:
+                if not is_new_capture:
+                    raise
+            head = count_instructions(args.head, capture, errata)
+            if base is None:
+                rows.append(f"| {capture.stem} | {label} | n/a | {head:,} | new |")
+                continue
+            change = (head - base) / base * 100 if base else 0.0
             flag = ""
             if change > args.threshold:
                 flag = " ⚠️"
