@@ -18,6 +18,11 @@ namespace facebook::yoga {
 
 using namespace nlohmann;
 
+void setGridStyleFromJson(
+    YGNodeRef node,
+    const std::string& key,
+    const json& value);
+
 YGFlexDirection flexDirectionFromString(const std::string& str);
 
 YGJustify justifyContentFromString(const std::string& str);
