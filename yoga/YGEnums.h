@@ -47,7 +47,9 @@ YG_ENUM_DECL(
     YGDisplayFlex,
     YGDisplayNone,
     YGDisplayContents,
-    YGDisplayGrid)
+    YGDisplayGrid,
+    YGDisplayBlock,
+    YGDisplayFlowRoot)
 
 YG_ENUM_DECL(
     YGEdge,

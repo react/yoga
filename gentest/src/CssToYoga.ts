@@ -1099,6 +1099,8 @@ function displayValue(value: string): string {
     none: 'YGDisplayNone',
     contents: 'YGDisplayContents',
     grid: 'YGDisplayGrid',
+    block: 'YGDisplayBlock',
+    'flow-root': 'YGDisplayFlowRoot',
   };
   return map[value] ?? value;
 }

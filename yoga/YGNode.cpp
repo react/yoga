@@ -178,7 +178,7 @@ void YGNodeRemoveChild(
   auto childOwner = excludedChild->getOwner();
   if (owner->removeChild(excludedChild)) {
     if (owner == childOwner) {
-      excludedChild->setLayout({}); // layout is no longer valid
+      excludedChild->resetLayout(); // layout is no longer valid
       excludedChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
       // since the node is being detached from the tree and should not
@@ -206,7 +206,7 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
     // set is unique.
     for (size_t i = 0; i < childCount; i++) {
       yoga::Node* oldChild = owner->getChild(i);
-      oldChild->setLayout({}); // layout is no longer valid
+      oldChild->resetLayout(); // layout is no longer valid
       oldChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
       // since the node is being detached from the tree and should not
@@ -241,7 +241,7 @@ void YGNodeSetChildren(
   if (childrenVector.empty()) {
     if (owner->getChildCount() > 0) {
       for (auto* child : owner->getChildren()) {
-        child->setLayout({});
+        child->resetLayout();
         child->setOwner(nullptr);
       }
       owner->setChildren({});
@@ -254,7 +254,7 @@ void YGNodeSetChildren(
         // don't reset these common nodes.
         if (std::find(childrenVector.begin(), childrenVector.end(), oldChild) ==
             childrenVector.end()) {
-          oldChild->setLayout({});
+          oldChild->resetLayout();
           oldChild->setOwner(nullptr);
         }
       }
