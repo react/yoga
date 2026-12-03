@@ -867,6 +867,7 @@ export function parseValueWithUnit(value: string): ValueWithUnit {
  * Invalid values (e.g. `padding-top: 10` without `px`) return null.
  */
 export function parseCssLength(value: string): ValueWithUnit | null {
+  if (value.startsWith('calc(')) return parseCalc(value);
   if (value === 'auto') return {type: 'auto'};
   if (value === 'undefined') return {type: 'undefined'};
   if (value === 'max-content') return {type: 'max-content'};
@@ -883,12 +884,42 @@ export function parseCssLength(value: string): ValueWithUnit | null {
 }
 
 /**
+ * Parse `calc()` as a sum of `px` and `%` terms, such as
+ * `calc(100% - 20px)`, into the point value and percentage Yoga stores.
+ * Anything else throws, so a fixture cannot hand Yoga a different length from
+ * the one Chrome lays out.
+ */
+function parseCalc(value: string): ValueWithUnit {
+  const sum = /^calc\((.*)\)$/.exec(value)?.[1] ?? '';
+  const term = /\s*([+-]?)\s*(\d+(?:\.\d+)?)(px|%)\s*/y;
+  let points = 0;
+  let percent = 0;
+  while (term.lastIndex < sum.length) {
+    const first = term.lastIndex === 0;
+    const match = term.exec(sum);
+    if (match == null || (!first && match[1] === '')) {
+      throw new Error(`Unsupported calc() in a fixture: ${value}`);
+    }
+    const amount = (match[1] === '-' ? -1 : 1) * parseFloat(match[2]);
+    if (match[3] === '%') {
+      percent += amount;
+    } else {
+      points += amount;
+    }
+  }
+  if (sum.trim() === '') {
+    throw new Error(`Unsupported calc() in a fixture: ${value}`);
+  }
+  return {type: 'calc', points, percent};
+}
+
+/**
  * Parse a CSS border-width value. Rejects unitless non-zero numbers
  * and percentage values (CSS border-width does not accept percentages).
  */
 function parseBorderWidth(value: string): ValueWithUnit | null {
   const parsed = parseCssLength(value);
-  if (parsed != null && parsed.type === 'percent') return null;
+  if (parsed?.type === 'percent' || parsed?.type === 'calc') return null;
   return parsed;
 }
 
@@ -1018,6 +1049,7 @@ function displayValue(value: string): string {
     none: 'YGDisplayNone',
     contents: 'YGDisplayContents',
     grid: 'YGDisplayGrid',
+    'grid-lanes': 'YGDisplayGridLanes',
   };
   return map[value] ?? value;
 }
@@ -1129,7 +1161,7 @@ export function parseGridTrackList(value: string): GridTrackList {
       continue;
     }
 
-    const minmax = part.match(/^minmax\(([^,]+),([^,]+)\)$/);
+    const minmax = part.match(/^minmax\(([^,]+),(.+)\)$/);
     list.tracks.push(
       minmax
         ? {
@@ -1188,6 +1220,12 @@ function rejectUnparsedTrackText(list: string, skipped: string): void {
 }
 
 function parseGridTrackValue(value: string): GridTrackValue {
+  if (value.startsWith('calc(')) {
+    const calc = parseCalc(value);
+    if (calc.type === 'calc') {
+      return calc;
+    }
+  }
   if (value === 'auto') {
     return {type: 'auto'};
   }
@@ -1221,7 +1259,7 @@ function parseGridTrackValue(value: string): GridTrackValue {
     }
   }
   throw new Error(
-    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
+    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, calc(), max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
   );
 }
 

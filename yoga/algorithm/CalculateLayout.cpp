@@ -28,6 +28,7 @@
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
+#include <yoga/algorithm/grid/GridLanesLayout.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
@@ -158,8 +159,10 @@ static bool hasPercentageLength(const Style& style) {
       Edge::Vertical,
       Edge::All};
   for (const auto edge : edges) {
-    if (style.margin(edge).isPercent() || style.position(edge).isPercent() ||
-        style.padding(edge).isPercent() || style.border(edge).isPercent()) {
+    if (style.margin(edge).hasPercentage() ||
+        style.position(edge).hasPercentage() ||
+        style.padding(edge).hasPercentage() ||
+        style.border(edge).hasPercentage()) {
       return true;
     }
   }
@@ -167,16 +170,17 @@ static bool hasPercentageLength(const Style& style) {
   constexpr std::array<Dimension, 2> dimensions = {
       Dimension::Width, Dimension::Height};
   for (const auto dimension : dimensions) {
-    if (style.dimension(dimension).isPercent() ||
-        style.minDimension(dimension).isPercent() ||
-        style.maxDimension(dimension).isPercent()) {
+    if (style.dimension(dimension).hasPercentage() ||
+        style.minDimension(dimension).hasPercentage() ||
+        style.maxDimension(dimension).hasPercentage()) {
       return true;
     }
   }
 
-  return style.flexBasis().isPercent() ||
-      style.gap(Gutter::Column).isPercent() ||
-      style.gap(Gutter::Row).isPercent() || style.gap(Gutter::All).isPercent();
+  return style.flexBasis().hasPercentage() ||
+      style.gap(Gutter::Column).hasPercentage() ||
+      style.gap(Gutter::Row).hasPercentage() ||
+      style.gap(Gutter::All).hasPercentage();
 }
 
 static bool hasNonZeroFlex(const yoga::Node& node) {
@@ -200,10 +204,10 @@ static bool isHeightFitContentIndependent(const yoga::Node& node) {
   const auto height = style.dimension(Dimension::Height);
   const auto flexBasis = style.flexBasis();
   const bool hasRelativePercentPosition =
-      style.position(Edge::Top).isPercent() ||
-      style.position(Edge::Bottom).isPercent() ||
-      style.position(Edge::Vertical).isPercent() ||
-      style.position(Edge::All).isPercent();
+      style.position(Edge::Top).hasPercentage() ||
+      style.position(Edge::Bottom).hasPercentage() ||
+      style.position(Edge::Vertical).hasPercentage() ||
+      style.position(Edge::All).hasPercentage();
   return !node.hasMeasureFunc() && !node.hasMinContentMeasureFunc() &&
       !node.hasBaselineFunc() && !node.isReferenceBaseline() &&
       (height.isAuto() || height.isUndefined()) &&
@@ -1742,7 +1746,7 @@ static float distributeFreeSpaceSecondPass(
           marginCross;
       const bool isLoosePercentageMeasurement =
           currentLineChild->getProcessedDimension(dimension(crossAxis))
-              .isPercent() &&
+              .hasPercentage() &&
           sizingModeCrossDim != SizingMode::StretchFit;
       childCrossSizingMode =
           yoga::isUndefined(childCrossSize) || isLoosePercentageMeasurement
@@ -2516,6 +2520,25 @@ static void calculateLayoutImpl(
   // Clean and update all display: contents nodes with a direct path to the
   // current node as they will not be traversed
   cleanupContentsNodesRecursively(node, performLayout);
+
+  if (node->style().display() == Display::GridLanes &&
+      node->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::GridLanes)) {
+    calculateGridLanesLayoutInternal(
+        node,
+        availableWidth,
+        availableHeight,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        performLayout,
+        layoutMarkerData,
+        depth,
+        generationCount);
+    return;
+  }
 
   if (node->style().display() == Display::Grid) {
     calculateGridLayoutInternal(

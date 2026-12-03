@@ -79,6 +79,8 @@ const char* YGDisplayToString(const YGDisplay value) {
       return "contents";
     case YGDisplayGrid:
       return "grid";
+    case YGDisplayGridLanes:
+      return "grid-lanes";
   }
   return "unknown";
 }
@@ -145,6 +147,8 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
+    case YGExperimentalFeatureGridLanes:
+      return "grid-lanes";
   }
   return "unknown";
 }
@@ -205,6 +209,8 @@ const char* YGGridTrackTypeToString(const YGGridTrackType value) {
       return "max-content";
     case YGGridTrackTypeFitContent:
       return "fit-content";
+    case YGGridTrackTypeCalc:
+      return "calc";
   }
   return "unknown";
 }
@@ -329,6 +335,8 @@ const char* YGUnitToString(const YGUnit value) {
       return "fit-content";
     case YGUnitStretch:
       return "stretch";
+    case YGUnitCalc:
+      return "calc";
   }
   return "unknown";
 }

@@ -74,6 +74,21 @@ void TrackSizing::runGridSizingAlgorithm() {
   }
 }
 
+void TrackSizing::runTrackSizingInOneAxis(Dimension dimension) {
+  // Items that stack along the other axis share no baseline
+  alignsBaselines = false;
+  computeItemTrackCrossingFlags();
+
+  const auto& crossAxisTracks =
+      dimension == Dimension::Width ? rowTracks : columnTracks;
+  const CrossAxisTrackSizes unknownSizes{
+      .dimension =
+          dimension == Dimension::Width ? Dimension::Height : Dimension::Width,
+      .trackSizes = std::vector<float>(crossAxisTracks.size(), YGUndefined),
+      .gap = 0.0f};
+  runTrackSizing(dimension, unknownSizes);
+}
+
 // 11.3. Track Sizing Algorithm
 // https://www.w3.org/TR/css-grid-1/#algo-track-sizing
 
@@ -177,7 +192,7 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
 
   // Step 1: Shim baseline-aligned items (only for height dimension i.e.
   // align-items/align-self)
-  if (dimension == Dimension::Height) {
+  if (dimension == Dimension::Height && alignsBaselines) {
     shimBaselineAlignedItems();
   }
 
@@ -1118,7 +1133,7 @@ float TrackSizing::minimumContribution(
   auto minSize = item.node->style().minDimension(dimension);
 
   // An item with a definite size contributes its content size
-  if (!preferredSize.isAuto() && !preferredSize.isPercent()) {
+  if (!preferredSize.isAuto() && !preferredSize.hasPercentage()) {
     return minContentContribution(item, dimension, itemConstraints);
   }
 
@@ -1306,7 +1321,7 @@ bool TrackSizing::isAutoSizingFunction(
     const StyleSizeLength& sizingFunction,
     float referenceLength) {
   return sizingFunction.isAuto() ||
-      (sizingFunction.isPercent() && !yoga::isDefined(referenceLength));
+      (sizingFunction.hasPercentage() && !yoga::isDefined(referenceLength));
 }
 
 bool TrackSizing::isFlexibleSizingFunction(
@@ -1316,7 +1331,7 @@ bool TrackSizing::isFlexibleSizingFunction(
 
 bool TrackSizing::isPercentageSizingFunction(
     const StyleSizeLength& sizingFunction) {
-  return sizingFunction.isPercent();
+  return sizingFunction.hasPercentage();
 }
 
 float TrackSizing::getTotalBaseSize(Dimension dimension) {
@@ -1740,7 +1755,7 @@ bool TrackSizing::contributionsChanged(
 
 bool TrackSizing::itemSizeDependsOnIntrinsicTracks(const GridItem& item) const {
   auto heightStyle = item.node->style().dimension(Dimension::Height);
-  if (heightStyle.isPercent()) {
+  if (heightStyle.hasPercentage()) {
     for (size_t i = item.rowStart; i < item.rowEnd && i < rowTracks.size();
          i++) {
       if (isIntrinsicSizingFunction(

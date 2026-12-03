@@ -16,6 +16,8 @@ function toValueJavascript(value: ValueWithUnit): string {
       return String(value.value);
     case 'percent':
       return JSON.stringify(value.value + '%');
+    case 'calc':
+      return value.points + ', ' + value.percent;
     case 'auto':
       return '"auto"';
     case 'max-content':
@@ -27,6 +29,11 @@ function toValueJavascript(value: ValueWithUnit): string {
     case 'undefined':
       return 'undefined';
   }
+}
+
+// A calc has no string form, so it goes to the setter that takes its terms
+function calcSuffix(value: ValueWithUnit): string {
+  return value.type === 'calc' ? 'Calc' : '';
 }
 
 function formatGridTrackValueJS(track: GridTrackValue): string {
@@ -288,6 +295,10 @@ export class JavascriptEmitter extends Emitter {
   }
 
   setDisplay(node: string, value: string): void {
+    if (value === 'YGDisplayGridLanes') {
+      // Grid lanes tests are generated in C++ only while it is a proposal
+      throw new UnsupportedStyleError('display: grid-lanes');
+    }
     this.push(node + '.setDisplay(' + this.tr(value) + ');');
   }
 
@@ -308,37 +319,88 @@ export class JavascriptEmitter extends Emitter {
   }
 
   setFlexBasis(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setFlexBasis(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setFlexBasis' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setWidth(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setWidth(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setWidth' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setHeight(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setHeight(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setHeight' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setMinWidth(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setMinWidth(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setMinWidth' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setMinHeight(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setMinHeight(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setMinHeight' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setMaxWidth(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setMaxWidth(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setMaxWidth' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setMaxHeight(node: string, value: ValueWithUnit): void {
-    this.push(node + '.setMaxHeight(' + toValueJavascript(value) + ');');
+    this.push(
+      node +
+        '.setMaxHeight' +
+        calcSuffix(value) +
+        '(' +
+        toValueJavascript(value) +
+        ');',
+    );
   }
 
   setMargin(node: string, edge: string, value: ValueWithUnit): void {
     this.push(
       node +
-        '.setMargin(' +
+        '.setMargin' +
+        calcSuffix(value) +
+        '(' +
         this.tr(edge) +
         ', ' +
         toValueJavascript(value) +
@@ -349,7 +411,9 @@ export class JavascriptEmitter extends Emitter {
   setPadding(node: string, edge: string, value: ValueWithUnit): void {
     this.push(
       node +
-        '.setPadding(' +
+        '.setPadding' +
+        calcSuffix(value) +
+        '(' +
         this.tr(edge) +
         ', ' +
         toValueJavascript(value) +
@@ -362,7 +426,16 @@ export class JavascriptEmitter extends Emitter {
     if (v === '"auto"') {
       this.push(node + '.setPositionAuto(' + this.tr(edge) + ');');
     } else {
-      this.push(node + '.setPosition(' + this.tr(edge) + ', ' + v + ');');
+      this.push(
+        node +
+          '.setPosition' +
+          calcSuffix(value) +
+          '(' +
+          this.tr(edge) +
+          ', ' +
+          v +
+          ');',
+      );
     }
   }
 
@@ -380,7 +453,9 @@ export class JavascriptEmitter extends Emitter {
   setGap(node: string, gutter: string, value: ValueWithUnit): void {
     this.push(
       node +
-        '.setGap(' +
+        '.setGap' +
+        calcSuffix(value) +
+        '(' +
         this.tr(gutter) +
         ', ' +
         toValueJavascript(value) +

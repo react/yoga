@@ -42,6 +42,7 @@ export enum Display {
   None = 1,
   Contents = 2,
   Grid = 3,
+  GridLanes = 4,
 }
 
 export enum Edge {
@@ -75,6 +76,7 @@ export enum Errata {
 export enum ExperimentalFeature {
   WebFlexBasis = 0,
   FixFlexBasisFitContent = 1,
+  GridLanes = 2,
 }
 
 export enum FlexDirection {
@@ -105,6 +107,7 @@ export enum GridTrackType {
   Minmax = 4,
   MaxContent = 5,
   FitContent = 6,
+  Calc = 7,
 }
 
 export enum Gutter {
@@ -167,6 +170,7 @@ export enum Unit {
   MaxContent = 4,
   FitContent = 5,
   Stretch = 6,
+  Calc = 7,
 }
 
 export enum Wrap {
@@ -198,6 +202,7 @@ const constants = {
   DISPLAY_NONE: Display.None,
   DISPLAY_CONTENTS: Display.Contents,
   DISPLAY_GRID: Display.Grid,
+  DISPLAY_GRID_LANES: Display.GridLanes,
   EDGE_LEFT: Edge.Left,
   EDGE_TOP: Edge.Top,
   EDGE_RIGHT: Edge.Right,
@@ -222,6 +227,7 @@ const constants = {
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
   EXPERIMENTAL_FEATURE_FIX_FLEX_BASIS_FIT_CONTENT: ExperimentalFeature.FixFlexBasisFitContent,
+  EXPERIMENTAL_FEATURE_GRID_LANES: ExperimentalFeature.GridLanes,
   FLEX_DIRECTION_COLUMN: FlexDirection.Column,
   FLEX_DIRECTION_COLUMN_REVERSE: FlexDirection.ColumnReverse,
   FLEX_DIRECTION_ROW: FlexDirection.Row,
@@ -240,6 +246,7 @@ const constants = {
   GRID_TRACK_TYPE_MINMAX: GridTrackType.Minmax,
   GRID_TRACK_TYPE_MAX_CONTENT: GridTrackType.MaxContent,
   GRID_TRACK_TYPE_FIT_CONTENT: GridTrackType.FitContent,
+  GRID_TRACK_TYPE_CALC: GridTrackType.Calc,
   GUTTER_COLUMN: Gutter.Column,
   GUTTER_ROW: Gutter.Row,
   GUTTER_ALL: Gutter.All,
@@ -278,6 +285,7 @@ const constants = {
   UNIT_MAX_CONTENT: Unit.MaxContent,
   UNIT_FIT_CONTENT: Unit.FitContent,
   UNIT_STRETCH: Unit.Stretch,
+  UNIT_CALC: Unit.Calc,
   WRAP_NO_WRAP: Wrap.NoWrap,
   WRAP_WRAP: Wrap.Wrap,
   WRAP_WRAP_REVERSE: Wrap.WrapReverse,

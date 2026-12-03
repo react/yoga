@@ -19,6 +19,8 @@ function toMethodName(value: ValueWithUnit): string {
   switch (value.type) {
     case 'percent':
       return 'Percent';
+    case 'calc':
+      return 'Calc';
     case 'auto':
       return 'Auto';
     case 'max-content':
@@ -38,6 +40,8 @@ function valueWithUnitToString(value: ValueWithUnit): string {
       return toValueJava(value.value);
     case 'percent':
       return toValueJava(value.value);
+    case 'calc':
+      return toValueJava(value.points) + 'f, ' + toValueJava(value.percent);
     case 'auto':
       return 'YogaConstants.AUTO';
     case 'max-content':
@@ -332,6 +336,10 @@ export class JavaEmitter extends Emitter {
   }
 
   setDisplay(node: string, value: string): void {
+    if (value === 'YGDisplayGridLanes') {
+      // Grid lanes tests are generated in C++ only while it is a proposal
+      throw new UnsupportedStyleError('display: grid-lanes');
+    }
     this.push(node + '.setDisplay(' + this.tr(value) + ');');
   }
 
@@ -472,7 +480,15 @@ export class JavaEmitter extends Emitter {
     const suffix = toMethodName(value);
     const v = valueWithUnitToString(value);
     this.push(
-      node + '.setPadding' + suffix + '(' + this.tr(edge) + ', ' + v + ');',
+      node +
+        '.setPadding' +
+        suffix +
+        '(' +
+        this.tr(edge) +
+        ', ' +
+        v +
+        (value.type === 'calc' ? 'f' : '') +
+        ');',
     );
   }
 

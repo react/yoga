@@ -16,6 +16,7 @@ ENUMS = {
         "MaxContent",
         "FitContent",
         "Stretch",
+        "Calc",
     ],
     "FlexDirection": ["Column", "ColumnReverse", "Row", "RowReverse"],
     "Justify": [
@@ -45,7 +46,7 @@ ENUMS = {
         "End",
     ],
     "PositionType": ["Static", "Relative", "Absolute"],
-    "Display": ["Flex", "None", "Contents", "Grid"],
+    "Display": ["Flex", "None", "Contents", "Grid", "GridLanes"],
     "Wrap": ["NoWrap", "Wrap", "WrapReverse"],
     "BoxSizing": ["BorderBox", "ContentBox"],
     "MeasureMode": ["Undefined", "Exactly", "AtMost"],
@@ -69,6 +70,11 @@ ENUMS = {
         # Fix flex basis computation to not apply FitContent constraint in the
         # main axis for non-measure container nodes
         "FixFlexBasisFitContent",
+        # Lay out `display: grid-lanes` as css-grid-3, an Editor's Draft,
+        # describes. Without it the value lays out as `display: flex`, except
+        # that in a column `align-items: baseline` is not treated as
+        # `flex-start`.
+        "GridLanes",
     ],
     "Gutter": ["Column", "Row", "All"],
     "GridTrackType": [
@@ -80,6 +86,8 @@ ENUMS = {
         "MaxContent",
         # Takes the limit, in points
         "FitContent",
+        # Takes points and a percentage, through the Calc setters
+        "Calc",
     ],
     "GridAutoFlow": ["Row", "RowDense", "Column", "ColumnDense"],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
