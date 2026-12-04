@@ -37,6 +37,7 @@ jobs:
           # Build the base Yoga with this PR's benchmark program, so that only
           # Yoga differs between the two builds. If that program uses an API
           # the base does not have yet, use the base's own benchmark program.
+          cp -r ../base/benchmark/captures ../base-captures
           mv ../base/benchmark ../base-benchmark
           cp -r benchmark ../base/benchmark
           if ! (cmake -S ../base/benchmark -B build-base -G Ninja -D CMAKE_BUILD_TYPE=Release &&
@@ -55,4 +56,5 @@ jobs:
           python3 benchmark/compare_instructions.py \
             --base build-base/benchmark \
             --head build-head/benchmark \
-            --captures benchmark/captures
+            --captures benchmark/captures \
+            --base-captures ../base-captures

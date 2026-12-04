@@ -22,6 +22,7 @@
 #include <yoga/algorithm/AbsoluteLayout.h>
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
@@ -2300,6 +2301,57 @@ static float contentSizedRowWidth(
 //    caller passes an available size of undefined then it must also pass a
 //    measure mode of SizingMode::MaxContent in that dimension.
 //
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
+static void calculateGridOrBlockLayout(
+    yoga::Node* const node,
+    const float availableWidth,
+    const float availableHeight,
+    const Direction ownerDirection,
+    const SizingMode widthSizingMode,
+    const SizingMode heightSizingMode,
+    const float ownerWidth,
+    const float ownerHeight,
+    const bool performLayout,
+    const LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    const uint32_t depth,
+    const uint32_t generationCount) {
+  if (node->style().display() == Display::Grid) {
+    calculateGridLayoutInternal(
+        node,
+        availableWidth,
+        availableHeight,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        performLayout,
+        reason,
+        layoutMarkerData,
+        depth,
+        generationCount);
+    return;
+  }
+  calculateBlockLayout(
+      node,
+      availableWidth,
+      availableHeight,
+      node->getLayout().direction(),
+      widthSizingMode,
+      heightSizingMode,
+      ownerWidth,
+      ownerHeight,
+      performLayout,
+      layoutMarkerData,
+      depth,
+      generationCount);
+}
+
 static std::optional<float> calculateLayoutImpl(
     yoga::Node* const node,
     const float availableWidth,
@@ -2464,8 +2516,9 @@ static std::optional<float> calculateLayoutImpl(
   // current node as they will not be traversed
   cleanupContentsNodesRecursively(node, performLayout);
 
-  if (node->style().display() == Display::Grid) {
-    calculateGridLayoutInternal(
+  if (const Display display = node->style().display();
+      display == Display::Grid || isBlockContainer(display)) [[unlikely]] {
+    calculateGridOrBlockLayout(
         node,
         availableWidth,
         availableHeight,
