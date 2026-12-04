@@ -261,21 +261,8 @@ void Node::setLayoutPadding(float padding, PhysicalEdge edge) {
   layout_.setPadding(edge, padding);
 }
 
-void Node::setLayoutLastOwnerDirection(Direction direction) {
-  layout_.lastOwnerDirection = direction;
-}
-
-void Node::setLayoutComputedFlexBasis(const FloatOptional computedFlexBasis) {
-  layout_.computedFlexBasis = computedFlexBasis;
-}
-
 void Node::setLayoutPosition(float position, PhysicalEdge edge) {
   layout_.setPosition(edge, position);
-}
-
-void Node::setLayoutComputedFlexBasisGeneration(
-    uint32_t computedFlexBasisGeneration) {
-  layout_.computedFlexBasisGeneration = computedFlexBasisGeneration;
 }
 
 void Node::setLayoutMeasuredDimension(

@@ -450,6 +450,9 @@ class YG_EXPORT Style {
   FloatOptional aspectRatio() const {
     return pool_.getNumber(aspectRatio_);
   }
+  bool hasAspectRatio() const {
+    return aspectRatio_.isDefined();
+  }
   void setAspectRatio(FloatOptional value) {
     // degenerate aspect ratios act as auto.
     // see https://drafts.csswg.org/css-sizing-4/#valdef-aspect-ratio-ratio
