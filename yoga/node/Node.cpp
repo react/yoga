@@ -262,7 +262,7 @@ void Node::setLayoutPadding(float padding, PhysicalEdge edge) {
 }
 
 void Node::setLayoutLastOwnerDirection(Direction direction) {
-  layout_.lastOwnerDirection = direction;
+  layout_.lastOwnerContext = layoutOwnerContext(direction);
 }
 
 void Node::setLayoutComputedFlexBasis(const FloatOptional computedFlexBasis) {
