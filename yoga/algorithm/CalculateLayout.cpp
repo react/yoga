@@ -2305,7 +2305,7 @@ static std::optional<float> calculateLayoutImpl(
     const float availableWidth,
     const float availableHeight,
     const Direction ownerDirection,
-    const SizingMode widthSizingMode,
+    const SizingMode widthSizingModeKey,
     const SizingMode heightSizingMode,
     const float ownerWidth,
     const float ownerHeight,
@@ -2315,6 +2315,10 @@ static std::optional<float> calculateLayoutImpl(
     LayoutData& layoutMarkerData,
     const uint32_t depth,
     const uint32_t generationCount) {
+  // Use the untagged constraint for layout. Only the cache and basis refresh
+  // distinguish the two content-sized root passes from ordinary requests.
+  const SizingMode widthSizingMode =
+      CachedMeasurement::widthSizingModeForLayout(widthSizingModeKey);
   yoga::assertFatalWithNode(
       node,
       yoga::isUndefined(availableWidth)
@@ -2567,6 +2571,11 @@ static std::optional<float> calculateLayoutImpl(
       isMainAxisRow && sizingModeMainDim != SizingMode::StretchFit &&
       !node->hasContentsChildren() &&
       !hasConflictingWidthBounds(node, direction, ownerWidth);
+  // Refresh during either root pass and during the first uncached layout
+  // after it, even if this node is now laid out as a flex item.
+  const bool refreshWidthDependentFlexBasis =
+      CachedMeasurement::needsWidthDependentFlexBasisRefresh(
+          widthSizingModeKey, node->getLayout().cachedLayout.widthSizingMode);
   const auto computeBases = [&](auto& compute) {
     return compute(
         node,
@@ -2585,7 +2594,9 @@ static std::optional<float> calculateLayoutImpl(
   };
   float totalMainDim;
   if (canTakeRowContributions) {
-    const auto bases = computeBases(computeContentSizedRowFlexBases);
+    const auto bases = refreshWidthDependentFlexBasis
+        ? computeBases(computeRefreshedContentSizedRowFlexBases)
+        : computeBases(computeContentSizedRowFlexBases);
     if (bases.hasRowContribution) {
       return contentSizedRowWidth(
           node,
@@ -2604,6 +2615,8 @@ static std::optional<float> calculateLayoutImpl(
           generationCount);
     }
     totalMainDim = bases.totalOuterFlexBasis;
+  } else if (refreshWidthDependentFlexBasis) [[unlikely]] {
+    totalMainDim = computeBases(computeRefreshedFlexBases).totalOuterFlexBasis;
   } else {
     totalMainDim =
         computeBases(computeFlexBasisForChildren<false>).totalOuterFlexBasis;
@@ -3475,7 +3488,7 @@ bool calculateLayoutInternal(
     layout->nextCachedMeasurementsIndex = 0;
     layout->cachedLayout.availableWidth = -1;
     layout->cachedLayout.availableHeight = -1;
-    layout->cachedLayout.widthSizingMode = SizingMode::MaxContent;
+    layout->cachedLayout.invalidateWidthSizingMode();
     layout->cachedLayout.heightSizingMode = SizingMode::MaxContent;
     layout->cachedLayout.computedWidth = -1;
     layout->cachedLayout.computedHeight = -1;
@@ -3782,7 +3795,7 @@ void calculateLayout(
         YGUndefined,
         height,
         ownerDirection,
-        SizingMode::MaxContent,
+        CachedMeasurement::contentSizedRootWidthMode(SizingMode::MaxContent),
         heightSizingMode,
         ownerWidth,
         ownerHeight,
@@ -3793,7 +3806,8 @@ void calculateLayout(
         generationCount);
     width = node->getLayout().measuredDimension(Dimension::Width) +
         node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
-    widthSizingMode = SizingMode::StretchFit;
+    widthSizingMode =
+        CachedMeasurement::contentSizedRootWidthMode(SizingMode::StretchFit);
   }
   const bool didLayout = calculateLayoutInternal(
       node,
