@@ -82,4 +82,12 @@ FlexLine calculateFlexLine(
     OrderedChildren::Iterator childrenEnd,
     size_t lineCount);
 
+// Recheck a negative residual after the flex items have been measured
+bool flexLineOverflows(
+    const yoga::Node* node,
+    const FlexLine& line,
+    FlexDirection mainAxis,
+    float innerMainSize,
+    float innerWidth);
+
 } // namespace facebook::yoga

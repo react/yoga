@@ -69,6 +69,8 @@ ENUMS = {
         # Fix flex basis computation to not apply FitContent constraint in the
         # main axis for non-measure container nodes
         "FixFlexBasisFitContent",
+        # Allow for rounding error when reporting whether a flex line overflows
+        "FlexOverflowTolerance",
     ],
     "Gutter": ["Column", "Row", "All"],
     "GridTrackType": [

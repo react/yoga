@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <limits>
+
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
 
@@ -67,6 +69,106 @@ TEST_F(
   YGNodeCalculateLayout(root, 200, 100, YGDirectionLTR);
 
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_overflow_tolerates_rounding) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 2999.7f);
+
+  for (size_t i = 0; i < 9; i++) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 333.3f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGConfigSetErrata(config, YGErrataNone);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureFlexOverflowTolerance, true);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGap(root, YGGutterColumn, 0.0125f);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGap(root, YGGutterColumn, 0.0f);
+  YGNodeStyleSetMargin(YGNodeGetChild(root, 0), YGEdgeLeft, 0.1f);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_tolerates_rounding_in_long_lines) {
+  YGConfigSetPointScaleFactor(config, 0.0f);
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureFlexOverflowTolerance, true);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 1665.0f);
+
+  for (size_t i = 0; i < 50; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 33.3f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_tolerates_rounded_inputs) {
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureFlexOverflowTolerance, true);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 0.45f);
+
+  for (size_t i = 0; i < 3; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 0.15f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(
+    YogaTest_HadOverflowTests,
+    flex_line_detects_small_overflow_at_large_width) {
+  YGConfigSetPointScaleFactor(config, 0.0f);
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureFlexOverflowTolerance, true);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 3000000.0f);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(child, 3000001.0f);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_infinite_sum_reports_overflow) {
+  const float width = std::numeric_limits<float>::max();
+  YGConfigSetPointScaleFactor(config, 0.0f);
+  YGConfigSetExperimentalFeatureEnabled(
+      config, YGExperimentalFeatureFlexOverflowTolerance, true);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, width);
+
+  for (size_t i = 0; i < 2; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, width);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
 }
 
 TEST_F(YogaTest_HadOverflowTests, no_overflow_no_wrap_and_flex_children) {

@@ -151,6 +151,8 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
+    case YGExperimentalFeatureFlexOverflowTolerance:
+      return "flex-overflow-tolerance";
   }
   return "unknown";
 }

@@ -1484,9 +1484,9 @@ static float distributeFreeSpaceSecondPass(
         layoutMarkerData,
         depth,
         generationCount);
-    node->setLayoutHadOverflow(
-        node->getLayout().hadOverflow() ||
-        currentLineChild->getLayout().hadOverflow());
+    if (currentLineChild->getLayout().hadOverflow()) {
+      node->getLayout().setHadOverflow(true);
+    }
   }
   return deltaFreeSpace;
 }
@@ -2769,9 +2769,17 @@ static std::optional<float> calculateLayoutImpl(
           generationCount);
     }
 
-    node->setLayoutHadOverflow(
-        node->getLayout().hadOverflow() ||
-        (flexLine.layout.remainingFreeSpace < 0));
+    if (!node->getLayout().hadOverflow() &&
+        flexLine.layout.remainingFreeSpace < 0.0f &&
+        (canSkipFlex ||
+         flexLineOverflows(
+             node,
+             flexLine,
+             mainAxis,
+             availableInnerMainDim,
+             availableInnerWidth))) {
+      node->getLayout().setHadOverflow(true);
+    }
 
     // STEP 6: MAIN-AXIS JUSTIFICATION & CROSS-AXIS SIZE DETERMINATION
 
