@@ -69,7 +69,9 @@ class YG_EXPORT Config : public ::YGConfig {
   void setContext(void* context);
   void* getContext() const;
 
-  uint32_t getVersion() const noexcept;
+  uint32_t getVersion() const noexcept {
+    return version_;
+  }
 
   void setLogger(YGLogger logger);
   void log(
@@ -79,6 +81,9 @@ class YG_EXPORT Config : public ::YGConfig {
       va_list args) const;
 
   void setCloneNodeCallback(YGCloneNodeFunc cloneNode);
+  bool hasCloneNodeCallback() const {
+    return cloneNodeCallback_ != nullptr;
+  }
   YGNodeRef
   cloneNode(YGNodeConstRef node, YGNodeConstRef owner, size_t childIndex) const;
 
@@ -112,7 +117,8 @@ class YG_EXPORT Config : public ::YGConfig {
       Errata::FlexItemPercentMinMaxAgainstContainerOwner |
       Errata::FlexAspectRatioUsesBorderBox |
       Errata::FlexAspectRatioOverridesCrossSize |
-      Errata::FlexFactorSumBelowOneIgnored;
+      Errata::FlexFactorSumBelowOneIgnored |
+      Errata::FlexColumnIntrinsicWidthUsesFlexedHeight;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };

@@ -71,6 +71,7 @@ export enum Errata {
   FlexAspectRatioUsesBorderBox = 1024,
   FlexAspectRatioOverridesCrossSize = 2048,
   FlexFactorSumBelowOneIgnored = 4096,
+  FlexColumnIntrinsicWidthUsesFlexedHeight = 8192,
   All = 2147483647,
   Classic = 2147483646,
 }
@@ -224,6 +225,7 @@ const constants = {
   ERRATA_FLEX_ASPECT_RATIO_USES_BORDER_BOX: Errata.FlexAspectRatioUsesBorderBox,
   ERRATA_FLEX_ASPECT_RATIO_OVERRIDES_CROSS_SIZE: Errata.FlexAspectRatioOverridesCrossSize,
   ERRATA_FLEX_FACTOR_SUM_BELOW_ONE_IGNORED: Errata.FlexFactorSumBelowOneIgnored,
+  ERRATA_FLEX_COLUMN_INTRINSIC_WIDTH_USES_FLEXED_HEIGHT: Errata.FlexColumnIntrinsicWidthUsesFlexedHeight,
   ERRATA_ALL: Errata.All,
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,

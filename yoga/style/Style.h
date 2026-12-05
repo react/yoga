@@ -375,6 +375,12 @@ class YG_EXPORT Style {
     pool_.store(maxDimensions_[yoga::to_underlying(axis)], value);
   }
 
+  bool hasMinOrMaxDimension(Dimension axis) const {
+    const auto index = yoga::to_underlying(axis);
+    return minDimensions_[index].isDefined() ||
+        maxDimensions_[index].isDefined();
+  }
+
   FloatOptional resolvedMaxDimension(
       Direction direction,
       Dimension axis,
@@ -443,6 +449,9 @@ class YG_EXPORT Style {
 
   FloatOptional aspectRatio() const {
     return pool_.getNumber(aspectRatio_);
+  }
+  bool hasAspectRatio() const {
+    return aspectRatio_.isDefined();
   }
   void setAspectRatio(FloatOptional value) {
     // degenerate aspect ratios act as auto.
