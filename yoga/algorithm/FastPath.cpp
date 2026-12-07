@@ -300,6 +300,20 @@ void makeDormant(yoga::Node* root, uint32_t level) {
   d->remaining = 64u << d->level;
 }
 
+// The errata the fast path models: Yoga's default (see Config.h). Each of them
+// keeps an older behaviour, which is what the fast path reproduces. Any other
+// set falls back.
+constexpr Errata kModelledErrata = Errata::MinSizeUndefinedInsteadOfAuto |
+    Errata::FlexFirstPassUsesRunningTotals |
+    Errata::FitContentRowKeepsMaxContentWidth |
+    Errata::FlexFromClampedFlexBasis |
+    Errata::PercentHeightAgainstIndefiniteOwner |
+    Errata::ContentSizedPercentWidthUnresolved |
+    Errata::FlexItemPercentMinMaxAgainstContainerOwner |
+    Errata::FlexAspectRatioUsesBorderBox |
+    Errata::FlexAspectRatioOverridesCrossSize |
+    Errata::FlexFactorSumBelowOneIgnored;
+
 bool fail(const char* why) {
   gLastReason.store(why, std::memory_order_relaxed);
   return false;
@@ -340,6 +354,7 @@ bool eligible(const yoga::Node* n, const Config* rootConfig) {
     return fail("order");
   }
   switch (s.justifyContent()) {
+    case Justify::Auto: // the default; flex-start in a flex container
     case Justify::FlexStart:
     case Justify::Center:
     case Justify::FlexEnd:
@@ -2586,9 +2601,7 @@ static bool tryFastPathLayoutImpl(
   decayCounts();
   const Config* config = root->getConfig();
   if (root->getOwner() != nullptr || config->getEnabledExperiments().any() ||
-      config->getErrata() !=
-          (Errata::MinSizeUndefinedInsteadOfAuto |
-           Errata::FlexFirstPassUsesRunningTotals) ||
+      config->getErrata() != kModelledErrata ||
       root->resolveDirection(ownerDirection) != Direction::LTR) {
     return fail("root/config not supported");
   }

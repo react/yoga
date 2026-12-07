@@ -145,6 +145,14 @@ GL_INL float gl_mg(GL_DEV const GLPacked& s, uint a) {
 GL_INL float gl_bound(GL_DEV const GLPacked& s, uint a, float v) {
   return GL_FMAX(gl_bound_mm(s, a, v), gl_pb(s, a));
 }
+// gl_bound for Yoga's first flex pass. Without a max size Yoga keeps an
+// infinite share infinite, so it equals its proposed size and the item is not
+// frozen; gl_bound would clamp it to the 1e30 "no max" sentinel.
+GL_INL float gl_bound_share(GL_DEV const GLPacked& s, uint a, float v) {
+  if (v > 3.0e38f && s.maxv[a] > 1.0e29f)
+    return v;
+  return gl_bound(s, a, v);
+}
 // Yoga calculateAvailableInnerDimension: content-box size from available size.
 GL_INL float gl_inner(GL_DEV const GLPacked& s, uint a, float avail) {
   const float pb = gl_pb(s, a);
@@ -353,7 +361,7 @@ GL_INL bool gl_layout_children(
         const float sf = -c.shrink * hyp;
         if (sf != 0.0f) {
           const float base = hyp + freeSpace / totalShrink * sf;
-          const float bnd = gl_bound(c, ma, base);
+          const float bnd = gl_bound_share(c, ma, base);
           if (base != bnd) {
             delta += bnd - hyp;
             totalShrink -= -c.shrink * b;
@@ -361,7 +369,7 @@ GL_INL bool gl_layout_children(
         }
       } else if (c.grow != 0.0f) {
         const float base = hyp + freeSpace / totalGrow * c.grow;
-        const float bnd = gl_bound(c, ma, base);
+        const float bnd = gl_bound_share(c, ma, base);
         if (base != bnd) {
           delta += bnd - hyp;
           totalGrow -= c.grow;
