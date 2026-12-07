@@ -8,6 +8,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -34,6 +35,11 @@ struct YogaNodeAndConfig {
 struct BenchmarkResult {
   std::chrono::steady_clock::duration treeCreationDuration;
   std::chrono::steady_clock::duration layoutDuration;
+  // Zero unless relayouts are enabled
+  std::chrono::steady_clock::duration relayoutDuration{};
+  // Hashes of the layouts of all nodes, to compare two builds
+  uint64_t layoutHash = 0;
+  uint64_t relayoutHash = 0;
 };
 
 } // namespace facebook::yoga

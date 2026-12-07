@@ -8,12 +8,14 @@
 Compares two builds of the benchmark for each capture, using Valgrind's
 callgrind tool:
 
-- the CPU instructions spent in YGNodeCalculateLayout;
-- the simulated data cache misses in YGNodeCalculateLayout, which the
-  instruction count does not show, for example when a change makes nodes
-  larger;
+- the CPU instructions spent in YGNodeCalculateLayout, in the first layout of
+  a new tree and in relayouts after common changes (see relayout() in
+  Benchmark.cpp);
 - the number of measure calls, which cost almost nothing in the benchmark but
-  can cost more than the layout itself in an app, for example to lay out text.
+  can cost more than the layout itself in an app, for example to lay out text;
+- the simulated data cache misses in the first layout, which the instruction
+  count does not show, for example when a change makes nodes larger;
+- whether the layouts of all nodes are the same.
 
 Unlike time, these counts barely change from run to run, so small regressions
 show up even on shared CI machines.
@@ -47,17 +49,21 @@ CACHE_OPTIONS = [
 
 
 @dataclass
-class Counts:
+class Run:
     instructions: int
     # Reads and writes that miss the first-level data cache
     l1_data_misses: int
     # Instruction and data accesses that miss the last-level cache
     last_level_misses: int
-    # None when the benchmark program does not report measure calls
+    # The values below are None when the benchmark program does not report them,
+    # because it was built from a base that is older than they are.
     measure_calls: Optional[int]
+    layout_hash: Optional[str]
+    relayout_measure_calls: Optional[int]
+    relayout_hash: Optional[str]
 
 
-def run_benchmark(benchmark: str, capture: Path, errata) -> Counts:
+def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
     with tempfile.TemporaryDirectory() as tmp:
         out_file = os.path.join(tmp, "callgrind.out")
         command = [
@@ -73,6 +79,8 @@ def run_benchmark(benchmark: str, capture: Path, errata) -> Counts:
         ]
         if errata is not None:
             command += ["--errata", errata]
+        if relayout:
+            command.append("--relayout")
         command.append(str(capture))
 
         result = subprocess.run(command, check=True, capture_output=True, text=True)
@@ -91,19 +99,41 @@ def run_benchmark(benchmark: str, capture: Path, errata) -> Counts:
 
     # Events that are zero are left out at the end of the line
     counts = dict(zip(events, totals + [0] * (len(events) - len(totals))))
-    measure_calls = re.search(r"^Measure calls: (\d+) per run", result.stdout, re.M)
-    return Counts(
+
+    def output(label: str) -> Optional[str]:
+        match = re.search(rf"^{label}: (\w+)", result.stdout, re.M)
+        return match.group(1) if match else None
+
+    def output_count(label: str) -> Optional[int]:
+        value = output(label)
+        return int(value) if value is not None else None
+
+    return Run(
         instructions=counts["Ir"],
         l1_data_misses=counts.get("D1mr", 0) + counts.get("D1mw", 0),
         last_level_misses=counts.get("ILmr", 0)
         + counts.get("DLmr", 0)
         + counts.get("DLmw", 0),
-        measure_calls=int(measure_calls.group(1)) if measure_calls else None,
+        measure_calls=output_count("Measure calls"),
+        layout_hash=output("Layout hash"),
+        relayout_measure_calls=output_count("Relayout measure calls"),
+        relayout_hash=output("Relayout hash"),
     )
 
 
 def percent_change(base: int, head: int) -> float:
     return (head - base) / base * 100 if base else 0.0
+
+
+def count_row(capture: str, label: str, base: Optional[int], head: Optional[int]):
+    if base is None or head is None:
+        return f"| {capture} | {label} | n/a | n/a | |", False
+    increased = head > base
+    flag = " ⚠️" if increased else ""
+    return (
+        f"| {capture} | {label} | {base:,} | {head:,} | {head - base:+,}{flag} |",
+        increased,
+    )
 
 
 def main() -> int:
@@ -125,15 +155,27 @@ def main() -> int:
     args = parser.parse_args()
 
     instruction_rows = []
-    cache_rows = []
+    relayout_rows = []
     measure_rows = []
+    relayout_measure_rows = []
+    cache_rows = []
+    layout_changes = []
+    layouts_compared = False
     regressions = []
     for capture in sorted(Path(args.captures).glob("*.json")):
         for errata in ERRATA_MODES:
-            base = run_benchmark(args.base, capture, errata)
-            head = run_benchmark(args.head, capture, errata)
             label = errata or "as captured"
             name = f"{capture.stem} ({label})"
+            base = run_benchmark(args.base, capture, errata, relayout=False)
+            head = run_benchmark(args.head, capture, errata, relayout=False)
+            # A base benchmark program without the layout hash does not know
+            # --relayout either
+            base_relayout = (
+                run_benchmark(args.base, capture, errata, relayout=True)
+                if base.layout_hash is not None
+                else None
+            )
+            head_relayout = run_benchmark(args.head, capture, errata, relayout=True)
 
             change = percent_change(base.instructions, head.instructions)
             flag = ""
@@ -145,6 +187,48 @@ def main() -> int:
                 f"| {head.instructions:,} | {change:+.2f}%{flag} |"
             )
 
+            # The relayout run repeats the first layout, which gives the same
+            # counts as the run without relayouts.
+            if base_relayout is None:
+                relayout_rows.append(f"| {capture.stem} | {label} | n/a | n/a | |")
+            else:
+                base_count = base_relayout.instructions - base.instructions
+                head_count = head_relayout.instructions - head.instructions
+                change = percent_change(base_count, head_count)
+                flag = ""
+                if change > args.threshold:
+                    flag = " ⚠️"
+                    regressions.append(
+                        f"Relayout instructions in {name}: {change:+.2f}%"
+                    )
+                relayout_rows.append(
+                    f"| {capture.stem} | {label} | {base_count:,} "
+                    f"| {head_count:,} | {change:+.2f}%{flag} |"
+                )
+
+            row, increased = count_row(
+                capture.stem, label, base.measure_calls, head.measure_calls
+            )
+            measure_rows.append(row)
+            if increased:
+                regressions.append(
+                    f"Measure calls in {name}: "
+                    f"{base.measure_calls:,} → {head.measure_calls:,}"
+                )
+            row, increased = count_row(
+                capture.stem,
+                label,
+                base_relayout.relayout_measure_calls if base_relayout else None,
+                head_relayout.relayout_measure_calls,
+            )
+            relayout_measure_rows.append(row)
+            if increased:
+                regressions.append(
+                    f"Relayout measure calls in {name}: "
+                    f"{base_relayout.relayout_measure_calls:,} → "
+                    f"{head_relayout.relayout_measure_calls:,}"
+                )
+
             l1_change = percent_change(base.l1_data_misses, head.l1_data_misses)
             ll_change = percent_change(base.last_level_misses, head.last_level_misses)
             cache_rows.append(
@@ -154,24 +238,39 @@ def main() -> int:
                 f"| {ll_change:+.2f}% |"
             )
 
-            if base.measure_calls is None or head.measure_calls is None:
-                measure_rows.append(f"| {capture.stem} | {label} | n/a | n/a | |")
-                continue
-            flag = ""
-            if head.measure_calls > base.measure_calls:
-                flag = " ⚠️"
-                regressions.append(
-                    f"Measure calls in {name}: "
-                    f"{base.measure_calls:,} → {head.measure_calls:,}"
-                )
-            difference = head.measure_calls - base.measure_calls
-            measure_rows.append(
-                f"| {capture.stem} | {label} | {base.measure_calls:,} "
-                f"| {head.measure_calls:,} | {difference:+,}{flag} |"
-            )
+            layouts_compared = base.layout_hash is not None
+            if layouts_compared and base.layout_hash != head.layout_hash:
+                layout_changes.append(f"First layout in {name}")
+            if (
+                base_relayout is not None
+                and base_relayout.relayout_hash != head_relayout.relayout_hash
+            ):
+                layout_changes.append(f"Relayouts in {name}")
+
+    if not layouts_compared:
+        layout_report = [
+            "The base benchmark program does not report layouts, so they were "
+            "not compared.",
+        ]
+    elif layout_changes:
+        layout_report = [
+            "⚠️ These layouts differ from the base. This is expected only when "
+            "the PR changes layout behavior.",
+            "",
+            *[f"- {change}" for change in layout_changes],
+        ]
+    else:
+        layout_report = ["All layouts and relayouts are the same as in the base."]
 
     report = "\n".join(
         [
+            "## Layouts",
+            "",
+            "Compares the position and size of every node after the first "
+            "layout and after each relayout.",
+            "",
+            *layout_report,
+            "",
             "## Layout instruction count",
             "",
             "Instructions spent in `YGNodeCalculateLayout`, counted with "
@@ -183,23 +282,43 @@ def main() -> int:
             "",
             f"Changes above +{args.threshold:g}% are marked with ⚠️.",
             "",
+            "## Relayout instruction count",
+            "",
+            "Instructions spent in `YGNodeCalculateLayout` when the tree is laid "
+            "out again: with no change, after one measured node is marked dirty, "
+            "at 80% of the root width, and at the full width again. Lower is "
+            "better.",
+            "",
+            "| Capture | Errata | Base | PR | Change |",
+            "| --- | --- | ---: | ---: | ---: |",
+            *relayout_rows,
+            "",
+            f"Changes above +{args.threshold:g}% are marked with ⚠️.",
+            "",
             "## Measure calls",
             "",
-            "Calls to measure functions in one layout. In an app, each call can "
-            "cost more than the layout itself. Lower is better.",
+            "Calls to measure functions. In an app, each call can cost more than "
+            "the layout itself. Lower is better. Any increase is marked with ⚠️.",
+            "",
+            "### First layout",
             "",
             "| Capture | Errata | Base | PR | Change |",
             "| --- | --- | ---: | ---: | ---: |",
             *measure_rows,
             "",
-            "Any increase is marked with ⚠️.",
+            "### Relayouts",
+            "",
+            "| Capture | Errata | Base | PR | Change |",
+            "| --- | --- | ---: | ---: | ---: |",
+            *relayout_measure_rows,
             "",
             "## Data cache misses",
             "",
-            "Cache misses in `YGNodeCalculateLayout`, simulated by callgrind "
-            "with a 32 KiB L1 data cache and an 8 MiB last-level cache. They "
-            "show memory costs that the instruction count does not, for "
-            "example when a change makes nodes larger. Lower is better.",
+            "Cache misses in `YGNodeCalculateLayout` in the first layout, "
+            "simulated by callgrind with a 32 KiB L1 data cache and an 8 MiB "
+            "last-level cache. They show memory costs that the instruction count "
+            "does not, for example when a change makes nodes larger. Lower is "
+            "better.",
             "",
             "| Capture | Errata | L1 base | L1 PR | L1 change "
             "| Last level base | Last level PR | Last level change |",
@@ -215,6 +334,8 @@ def main() -> int:
         with open(summary, "a") as f:
             f.write(report)
 
+    for change in layout_changes:
+        print(f"::warning title=Layout changed::{change}")
     for regression in regressions:
         print(f"::warning title=Layout performance::{regression}")
 
