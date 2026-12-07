@@ -53,8 +53,11 @@ static bool inputsMatch(
       actualHeightMode == expectedHeightMode;
 }
 
-// Measure calls that the capture did not record. They are counted rather than
-// printed, so that printing does not add to the measured layout time.
+// All measure calls, and those that the capture did not record. They are
+// counted rather than printed, so that printing does not add to the measured
+// layout time. In an app, a measure call can cost more than the layout itself,
+// for example to lay out text, so the count matters on its own.
+static uint32_t gMeasureCalls = 0;
 static uint32_t gUnrecordedMeasureCalls = 0;
 
 YGSize defaultMeasureFunctionResult() {
@@ -68,7 +71,7 @@ YGSize mockMeasureFunc(
     YGMeasureMode widthMode,
     float availableHeight,
     YGMeasureMode heightMode) {
-  (void)node;
+  gMeasureCalls++;
   auto fnsPtr = static_cast<SerializedMeasureFuncMap*>(YGNodeGetContext(node));
 
   if (fnsPtr == nullptr) {
@@ -397,6 +400,9 @@ static void benchmarkCapture(const std::filesystem::path& capturePath) {
   printBenchmarkResult(captureName + " layout", layoutDurations);
   printBenchmarkResult(captureName + " total", totalDurations);
 
+  std::cout << "Measure calls: " << gMeasureCalls / repetitions << " per run"
+            << std::endl;
+  gMeasureCalls = 0;
   if (gUnrecordedMeasureCalls > 0) {
     std::cout << "Measure calls not in the capture: "
               << gUnrecordedMeasureCalls / repetitions
