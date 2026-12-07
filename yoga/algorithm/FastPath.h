@@ -6,7 +6,7 @@
  */
 
 /*
- * Experimental two-sweep fast path (see yoga/YGFastPath.h).
+ * Two-sweep fast path (see yoga/YGFastPath.h).
  */
 
 #pragma once
@@ -29,6 +29,9 @@ void fastPathNoteNodeFreed(const yoga::Node* node);
 // node's type on each layout, while the fast path only re-rounds what
 // changed, so the tree's next fast layout re-rounds every node.
 void fastPathNoteNodeTypeChanged(yoga::Node* node);
+
+// Called by YGNodeClone before it copies `node`.
+void fastPathNoteNodeCloned(const yoga::Node* node);
 
 // Lays out the whole tree rooted at `root` if it is eligible; returns false
 // (touching nothing) otherwise. Does not round to the pixel grid.

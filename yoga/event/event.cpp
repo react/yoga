@@ -75,6 +75,10 @@ void Event::subscribe(std::function<Subscriber>&& subscriber) {
   push(new Node{std::move(subscriber)});
 }
 
+bool Event::hasSubscribers() {
+  return subscribers.load(std::memory_order_relaxed) != nullptr;
+}
+
 void Event::publish(
     YGNodeConstRef node,
     Type eventType,

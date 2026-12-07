@@ -6,8 +6,7 @@
  */
 
 /*
- * Experimental two-sweep fast path for YGNodeCalculateLayout (see
- * YGFastPath.h).
+ * Two-sweep fast path for YGNodeCalculateLayout (see YGFastPath.h).
  *
  * For trees that only use the supported subset, Yoga's recursive measure and
  * layout is equivalent to two sweeps over the tree (see TwoSweep.h):
@@ -56,7 +55,7 @@ using namespace twosweep;
 
 namespace {
 
-std::atomic<bool> gEnabled{false};
+std::atomic<bool> gEnabled{true};
 std::atomic<int> gMode{0}; // 0 incremental, 1 full sweeps on cache, 2 rebuild
 std::atomic<uint64_t> gHits{0};
 std::atomic<uint64_t> gFallbacks{0};
@@ -220,6 +219,11 @@ struct Cache {
   // Incremental layout: fit-content memos of containers are also keyed on
   // the offered height (a full layout recomputes them all anyway).
   bool memoKeyH = false;
+  // seedBasisMeasurement: the last parent's available inner sizes (valid
+  // during one fastPathNoteNodeCloned call).
+  uint32_t seedPar = UINT32_MAX;
+  float seedInner[2] = {0.0f, 0.0f};
+  uint8_t seedExact = 0;
   // Roots of removed subtrees whose (dead) slots are kept until the next
   // compaction, so that re-attaching them costs O(1) per node.
   std::unordered_map<const yoga::Node*, uint32_t> detachedRoots;
@@ -1669,6 +1673,37 @@ struct CachedTextSize {
   }
 };
 
+// Yoga computeFlexBasisForChildren: if the main size of slot i is exact and
+// exactly one child is flexible and can both grow and shrink, that child's
+// flex basis is 0 and its content is not measured for it. Returns the child's
+// index among i's children, or kNone.
+inline uint32_t singleFlexChild(const Cache& t, uint32_t i) {
+  const uint32_t ma = gl_dir(t.st[i].flags) & 1u;
+  if (((t.exact[i] >> ma) & 1u) == 0u) {
+    return kNone;
+  }
+  uint32_t single = kNone;
+  for (uint32_t j = 0; j < t.count[i]; ++j) {
+    const GLPacked& c = t.st[t.first[i] + j];
+    if (c.grow != 0.0f || c.shrink != 0.0f) {
+      if (single != kNone || std::fabs(c.grow) < 1e-4f ||
+          std::fabs(c.shrink) < 1e-4f) {
+        return kNone;
+      }
+      single = j;
+    }
+  }
+  return single;
+}
+
+// Whether slot c is that child of its parent p (cheap unless c can both grow
+// and shrink: the scan stops at the second flexible child).
+inline bool isSingleFlexChild(const Cache& t, uint32_t p, uint32_t c) {
+  const GLPacked& cs = t.st[c];
+  return std::fabs(cs.grow) >= 1e-4f && std::fabs(cs.shrink) >= 1e-4f &&
+      singleFlexChild(t, p) == c - t.first[p];
+}
+
 // Lays out the children of slot i (text-aware).
 inline void layoutParent(Cache& t, uint32_t i, bool anyText) {
   GLPacked* st = t.st.data();
@@ -1682,18 +1717,7 @@ inline void layoutParent(Cache& t, uint32_t i, bool anyText) {
     // The single flexible child of an exact row gets basis 0 and its width is
     // not measured (see gl_layout_children). In a column its width (cross
     // size) still is.
-    uint32_t single = kNone;
-    for (uint32_t j = 0; mainExact && ma == 0u && j < k; ++j) {
-      const GLPacked& c = st[f + j];
-      if (c.grow != 0.0f || c.shrink != 0.0f) {
-        if (single != kNone || std::fabs(c.grow) < 1e-4f ||
-            std::fabs(c.shrink) < 1e-4f) {
-          single = kNone;
-          break;
-        }
-        single = j;
-      }
-    }
+    const uint32_t single = ma == 0u ? singleFlexChild(t, i) : kNone;
     for (uint32_t j = 0; j < k; ++j) {
       const uint32_t c = f + j;
       if (!t.hasText[c] || j == single) {
@@ -1792,10 +1816,15 @@ bool updateTextHeight(Cache& t, uint32_t ti) {
   const GLPacked& ps = t.st[par];
   const bool exactW = (t.exact[ti] & 1u) != 0;
   // Content height is measured with an exact height only when the text is
-  // stretched (or sized) across a row whose height is exact.
-  const bool exactH = (gl_dir(ps.flags) & 1u) == 0u &&
-      (p.size[1] >= 0.0f ||
-       (alignOf(p, ps) == GL_ALIGN_STRETCH && heightFixed(t, par)));
+  // stretched (or sized) across a row whose height is exact, or when it is
+  // the single flexible child of a column whose height does not depend on
+  // its content: Yoga then never measures its content height (flex basis 0)
+  // and lays it out with its flexed height. Its content height is then not
+  // needed either.
+  const bool exactH = (gl_dir(ps.flags) & 1u) == 0u
+      ? (p.size[1] >= 0.0f ||
+         (alignOf(p, ps) == GL_ALIGN_STRETCH && heightFixed(t, par)))
+      : (heightFixed(t, par) && isSingleFlexChild(t, par, ti));
   // Exact sizes are the ones Yoga passes down (before the min size applies).
   const float availW = exactW ? t.A[ti].x : t.avW[ti];
   const float innerH = childMeasureInnerH(t, par);
@@ -1808,6 +1837,122 @@ bool updateTextHeight(Cache& t, uint32_t ti) {
   }
   p.content[1] = h;
   return true;
+}
+
+// Adds the measurement-cache entry the regular algorithm records when it
+// measures slot i for its flex basis in its parent's final layout
+// (computeFlexBasisForChild), unless an equal entry exists. Called for nodes
+// about to be cloned (fastPathNoteNodeCloned): a regular layout of the clone
+// then reuses it as it would its own entry, instead of laying the subtree out
+// again and cloning its children. Only for subtrees without measure
+// functions, whose content size does not depend on the space offered, and
+// only when the result is the content size the sweeps computed (S) or a fixed
+// size; otherwise nothing is added, which only costs a recomputation.
+void seedBasisMeasurement(Cache& t, uint32_t i, LayoutResults& L) {
+  if (i == 0 || t.hasText[i]) {
+    return;
+  }
+  const GLPacked& c = t.st[i];
+  const uint32_t par = t.parent[i];
+  const GLPacked& ps = t.st[par];
+  const uint32_t ma = gl_dir(ps.flags) & 1u, ca = 1u - ma;
+  if (c.basis >= 0.0f || c.size[ma] >= 0.0f || isSingleFlexChild(t, par, i)) {
+    return; // no measurement
+  }
+  // The parent's available inner sizes and sizing modes in its final layout
+  // (see the cachedLayout entry above).
+  if (t.seedPar != par) {
+    t.seedPar = par;
+    t.seedExact = t.exact[par];
+    for (uint32_t a = 0; a < 2; ++a) {
+      const float pav = a == 0 ? t.avW[par] : t.avH[par];
+      t.seedInner[a] = ((t.exact[par] >> a) & 1u) ? gl_inner(ps, a, t.A[par][a])
+          : defined(pav)                          ? gl_inner(ps, a, pav)
+                                                  : YGUndefined;
+    }
+  }
+  const float* inner = t.seedInner;
+  const bool innerExact[2] = {(t.seedExact & 1u) != 0, (t.seedExact & 2u) != 0};
+  float key[2];
+  SizingMode mode[2];
+  for (uint32_t a = 0; a < 2; ++a) {
+    if (c.size[a] >= 0.0f) {
+      key[a] = c.size[a] + gl_mg(c, a);
+      mode[a] = SizingMode::StretchFit;
+    } else if (!std::isnan(inner[a])) {
+      key[a] = inner[a];
+      mode[a] = SizingMode::FitContent;
+    } else {
+      key[a] = YGUndefined;
+      mode[a] = SizingMode::MaxContent;
+    }
+  }
+  // A stretched child is measured with the exact cross size.
+  if (c.size[ca] < 0.0f && innerExact[ca] && !std::isnan(inner[ca]) &&
+      alignOf(c, ps) == GL_ALIGN_STRETCH) {
+    key[ca] = inner[ca];
+    mode[ca] = SizingMode::StretchFit;
+  }
+  // constrainMaxSizeForMode
+  for (uint32_t a = 0; a < 2; ++a) {
+    if (c.maxv[a] < kUndef * 0.5f) {
+      const float mx = c.maxv[a] + gl_mg(c, a);
+      if (mode[a] == SizingMode::MaxContent) {
+        mode[a] = SizingMode::FitContent;
+        key[a] = mx;
+      } else if (!(key[a] < mx)) {
+        key[a] = mx;
+      }
+    }
+  }
+  float val[2];
+  const auto fixedAxis = [&](uint32_t a) {
+    return mode[a] == SizingMode::StretchFit ||
+        (mode[a] == SizingMode::FitContent && key[a] <= 0.0f);
+  };
+  if (fixedAxis(0) && fixedAxis(1)) {
+    // measureNodeWithFixedSize
+    for (uint32_t a = 0; a < 2; ++a) {
+      val[a] = gl_bound(
+          c,
+          a,
+          mode[a] == SizingMode::FitContent && key[a] < 0.0f
+              ? 0.0f
+              : key[a] - gl_mg(c, a));
+    }
+  } else {
+    for (uint32_t a = 0; a < 2; ++a) {
+      if (mode[a] == SizingMode::StretchFit) {
+        val[a] = gl_bound(c, a, key[a] - gl_mg(c, a));
+      } else if (
+          mode[a] == SizingMode::MaxContent ||
+          (key[a] > 0.0f && t.S[i][a] <= key[a] - gl_mg(c, a))) {
+        val[a] = t.S[i][a];
+      } else {
+        return; // content does not fit: not reproduced here
+      }
+    }
+  }
+  for (uint32_t k = 0; k < L.nextCachedMeasurementsIndex; ++k) {
+    const CachedMeasurement& m = L.cachedMeasurements[k];
+    if (yoga::inexactEquals(m.availableWidth, key[0]) &&
+        yoga::inexactEquals(m.availableHeight, key[1]) &&
+        m.widthSizingMode == mode[0] && m.heightSizingMode == mode[1]) {
+      return;
+    }
+  }
+  if (L.nextCachedMeasurementsIndex == LayoutResults::MaxCachedMeasurements) {
+    L.nextCachedMeasurementsIndex = 0;
+  }
+  CachedMeasurement& m = L.cachedMeasurements[L.nextCachedMeasurementsIndex++];
+  m.availableWidth = key[0];
+  m.availableHeight = key[1];
+  m.widthSizingMode = mode[0];
+  m.heightSizingMode = mode[1];
+  m.computedWidth = val[0];
+  m.computedHeight = val[1];
+  m.ownerWidth = inner[0];
+  m.ownerHeight = inner[1];
 }
 
 // Pixel-grid rounding of one node (same math as roundLayoutResultsToPixelGrid)
@@ -1965,9 +2110,14 @@ bool roundAndWrite(Cache& t, uint32_t i, double scale) {
 // updateTextHeight), besides its own constraints.
 inline uint8_t textCtxFlags(const Cache& t, uint32_t p) {
   const GLPacked& ps = t.st[p];
+  const bool fixed = heightFixed(t, p);
+  const uint32_t ma = gl_dir(ps.flags) & 1u;
+  // The single flexible child of such a column is measured with its flexed
+  // height, any other child with the offered one.
+  const bool single = fixed && ma == 1u && singleFlexChild(t, p) != kNone;
   return static_cast<uint8_t>(
-      (heightFixed(t, p) ? 1u : 0u) | ((gl_dir(ps.flags) & 1u) << 1) |
-      (gl_align_items(ps.flags) << 2));
+      (fixed ? 1u : 0u) | (ma << 1) | (gl_align_items(ps.flags) << 2) |
+      (single ? 0x80u : 0u));
 }
 
 // Records the text context of parent p; true if it changed.
@@ -2330,6 +2480,37 @@ void fastPathNoteNodeTypeChanged(yoga::Node* node) {
   }
 }
 
+void fastPathNoteNodeCloned(const yoga::Node* node) {
+  if (tCaches.empty() || node->isDirty()) {
+    return;
+  }
+  // The clone shares this node's children and copies its layout caches:
+  // record the measurements a regular layout of the clone would otherwise
+  // redo (for the node and the children it shares), from the last fast
+  // layout if the cache is still in sync with the tree.
+  auto* n = const_cast<yoga::Node*>(node);
+  yoga::Node* root = n;
+  while (root->getOwner() != nullptr) {
+    root = root->getOwner();
+  }
+  Cache* c = findCache(root);
+  if (c == nullptr || !c->haveLayout || !c->trusted || c->outStale) {
+    return;
+  }
+  const uint32_t i = liveSlotByPath(*c, n);
+  if (i == kNone || c->A[i].x == GL_HIDDEN_A) {
+    return;
+  }
+  c->seedPar = UINT32_MAX;
+  seedBasisMeasurement(*c, i, n->getLayout());
+  for (uint32_t j = 0; j < c->count[i]; ++j) {
+    const uint32_t k = c->first[i] + j;
+    if (c->A[k].x != GL_HIDDEN_A) {
+      seedBasisMeasurement(*c, k, c->nodes[k]->getLayout());
+    }
+  }
+}
+
 void fastPathNoteStockLayout(yoga::Node* node) {
   // The regular algorithm is about to lay out (and clear the dirty flags of)
   // this tree. A cached copy we did not just hand over is no longer in sync.
@@ -2410,6 +2591,17 @@ static bool tryFastPathLayoutImpl(
            Errata::FlexFirstPassUsesRunningTotals) ||
       root->resolveDirection(ownerDirection) != Direction::LTR) {
     return fail("root/config not supported");
+  }
+  // A clone callback marks a persistent (copy-on-write) tree: the regular
+  // algorithm lays out its commits, cloning only the nodes it visits, and
+  // relies on the measurement caches of the nodes it shares.
+  if (config->hasCloneNodeCallback()) {
+    return fail("clone callback (persistent tree)");
+  }
+  // A text laid out on its own (for example a detached subtree measured
+  // before it is mounted): its height is measured only as a child.
+  if (root->hasMeasureFunc()) {
+    return fail("measure-function root");
   }
 
   // Clean tree, same constraints and config, our layout still in place.

@@ -81,6 +81,9 @@ class YG_EXPORT Config : public ::YGConfig {
       va_list args) const;
 
   void setCloneNodeCallback(YGCloneNodeFunc cloneNode);
+  bool hasCloneNodeCallback() const {
+    return cloneNodeCallback_ != nullptr;
+  }
   YGNodeRef
   cloneNode(YGNodeConstRef node, YGNodeConstRef owner, size_t childIndex) const;
 

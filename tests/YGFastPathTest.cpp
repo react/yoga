@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 #include <yoga/YGFastPath.h>
 #include <yoga/Yoga.h>
+#include <yoga/event/event.h>
 
 #include <cmath>
 #include <random>
@@ -209,8 +210,10 @@ YGNodeRef cloneTree(YGNodeRef n, YGConfigConstRef config) {
 
 std::vector<Rect> stockLayoutOfClone(YGNodeRef root, YGConfigConstRef config) {
   YGNodeRef fresh = cloneTree(root, config);
+  const bool enabled = YGFastPathIsEnabled();
   YGFastPathSetEnabled(false);
   YGNodeCalculateLayout(fresh, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGFastPathSetEnabled(enabled);
   auto out = layoutOf(fresh);
   YGNodeFreeRecursive(fresh);
   return out;
@@ -229,7 +232,7 @@ void expectSame(const std::vector<Rect>& a, const std::vector<Rect>& b) {
 class YGFastPathTest : public ::testing::Test {
  protected:
   void TearDown() override {
-    YGFastPathSetEnabled(false);
+    YGFastPathSetEnabled(true); // the default
   }
 };
 
@@ -1931,4 +1934,230 @@ TEST_F(YGFastPathTest, text_is_measured_again_when_ancestor_height_shrinks) {
   expectIdenticalToFreshStock(root, cfg, measureWords, 413, 793);
   YGNodeFreeRecursive(root);
   YGConfigFree(cfg);
+}
+
+TEST_F(YGFastPathTest, is_enabled_by_default) {
+  EXPECT_TRUE(YGFastPathIsEnabled());
+}
+
+TEST_F(YGFastPathTest, layout_events_are_published_while_subscribed) {
+  // The fast path publishes no per-node events: the regular algorithm lays
+  // out while anyone subscribes to them.
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 100.0f);
+  YGNodeStyleSetHeight(root, 100.0f);
+  YGNodeRef child = YGNodeNew();
+  YGNodeStyleSetHeight(child, 10.0f);
+  YGNodeInsertChild(root, child, 0);
+  int nodeLayouts = 0;
+  facebook::yoga::Event::subscribe([&](YGNodeConstRef,
+                                       facebook::yoga::Event::Type type,
+                                       facebook::yoga::Event::Data) {
+    if (type == facebook::yoga::Event::NodeLayout) {
+      ++nodeLayouts;
+    }
+  });
+  EXPECT_FALSE(layoutFast(root, YGUndefined, YGUndefined));
+  EXPECT_GT(nodeLayouts, 0);
+  facebook::yoga::Event::reset();
+  YGNodeRef root2 = YGNodeNew();
+  YGNodeStyleSetWidth(root2, 100.0f);
+  YGNodeStyleSetHeight(root2, 100.0f);
+  YGNodeInsertChild(root2, YGNodeNew(), 0);
+  EXPECT_TRUE(layoutFast(root2, YGUndefined, YGUndefined));
+  YGNodeFreeRecursive(root2);
+  YGNodeFreeRecursive(root);
+}
+
+TEST_F(YGFastPathTest, trees_with_clone_callback_use_regular_algorithm) {
+  // A clone callback marks a persistent tree: the regular algorithm clones
+  // only the nodes it visits and reuses the caches of the shared ones.
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetCloneNodeFunc(
+      config, [](YGNodeConstRef node, YGNodeConstRef, size_t) {
+        return YGNodeClone(node);
+      });
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100.0f);
+  YGNodeStyleSetHeight(root, 100.0f);
+  YGNodeInsertChild(root, YGNodeNewWithConfig(config), 0);
+  EXPECT_FALSE(layoutFast(root, YGUndefined, YGUndefined));
+  EXPECT_STREQ(
+      "clone callback (persistent tree)", YGFastPathLastFallbackReason());
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST_F(YGFastPathTest, text_laid_out_alone_then_mounted_matches_stock) {
+  // A text laid out on its own (here capped by a max height) is measured by
+  // the regular algorithm; mounting it afterwards must not reuse a wrong
+  // size.
+  static Words w;
+  w.words = {75.0f, 65.5f, 58.5f, 44.0f, 10.6f, 35.9f, 38.5f, 12.0f};
+  w.lineH = 15.0f;
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetPointScaleFactor(config, 3.0f);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 400.0f);
+  YGNodeRef text = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(text, 69.3333359f);
+  YGNodeStyleSetMaxHeight(text, 116.333336f);
+  YGNodeSetContext(text, &w);
+  YGNodeSetMeasureFunc(text, measureWords);
+  EXPECT_FALSE(layoutFast(text, YGUndefined, YGUndefined));
+  EXPECT_STREQ("measure-function root", YGFastPathLastFallbackReason());
+  expectIdenticalToFreshStock(text, config, measureWords);
+  YGNodeInsertChild(root, text, 0);
+  layoutFast(root, YGUndefined, YGUndefined);
+  expectIdenticalToFreshStock(root, config, measureWords);
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+namespace {
+int gMeasureCalls = 0;
+YGSize countingMeasure(
+    YGNodeConstRef node,
+    float w,
+    YGMeasureMode wm,
+    float h,
+    YGMeasureMode hm) {
+  ++gMeasureCalls;
+  return measureWords(node, w, wm, h, hm);
+}
+} // namespace
+
+TEST_F(YGFastPathTest, single_flexible_text_is_measured_as_often_as_in_stock) {
+  // The single flexible child of an exact column gets flex basis 0: Yoga
+  // never measures its content height, and measures it at all only if its
+  // width is not exact. (When it is not stretched, the fast path measures it
+  // once more than Yoga, with the same results; see the PR notes.)
+  for (YGAlign align : {YGAlignStretch, YGAlignCenter}) {
+    static Words w;
+    w.words = {40.0f, 50.0f, 60.0f};
+    int calls[2];
+    float sizes[2][2];
+    for (int fast = 0; fast < 2; ++fast) {
+      YGNodeRef root = YGNodeNew();
+      YGNodeStyleSetWidth(root, 100.0f);
+      YGNodeStyleSetHeight(root, 100.0f);
+      YGNodeStyleSetAlignItems(root, align);
+      YGNodeRef text = YGNodeNew();
+      YGNodeSetContext(text, &w);
+      YGNodeSetMeasureFunc(text, countingMeasure);
+      YGNodeStyleSetFlexGrow(text, 1.0f);
+      YGNodeStyleSetFlexShrink(text, 1.0f);
+      YGNodeInsertChild(root, text, 0);
+      gMeasureCalls = 0;
+      YGFastPathSetEnabled(fast != 0);
+      const uint64_t hits = YGFastPathHits();
+      YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+      EXPECT_EQ(fast != 0, YGFastPathHits() == hits + 1);
+      calls[fast] = gMeasureCalls;
+      sizes[fast][0] = YGNodeLayoutGetWidth(text);
+      sizes[fast][1] = YGNodeLayoutGetHeight(text);
+      YGNodeFreeRecursive(root);
+    }
+    EXPECT_EQ(calls[0] + (align == YGAlignStretch ? 0 : 1), calls[1])
+        << "align " << align;
+    EXPECT_EQ(sizes[0][0], sizes[1][0]);
+    EXPECT_EQ(sizes[0][1], sizes[1][1]);
+  }
+}
+
+TEST_F(
+    YGFastPathTest,
+    regular_layout_after_fast_reuses_flex_basis_measurements) {
+  // The fast path records the flex-basis measurements the regular algorithm
+  // would make, so that a later regular layout of a clone reuses them as it
+  // would its own: it clones (and lays out again) the same nodes.
+  for (float growB0 : {0.0f, 1.0f}) {
+    bool shared[2];
+    for (int fast = 0; fast < 2; ++fast) {
+      YGConfigRef config = YGConfigNew();
+      YGNodeRef root = YGNodeNewWithConfig(config);
+      YGNodeStyleSetWidth(root, 100.0f);
+      YGNodeStyleSetHeight(root, 100.0f);
+      YGNodeRef a = YGNodeNewWithConfig(config);
+      YGNodeStyleSetFlexGrow(a, 1.0f);
+      YGNodeStyleSetFlexBasis(a, 15.0f);
+      YGNodeInsertChild(root, a, 0);
+      YGNodeRef b = YGNodeNewWithConfig(config);
+      YGNodeStyleSetFlexGrow(b, 1.0f);
+      YGNodeInsertChild(root, b, 1);
+      YGNodeRef b0 = YGNodeNewWithConfig(config);
+      YGNodeStyleSetFlexBasis(b0, 10.0f);
+      YGNodeStyleSetFlexGrow(b0, growB0);
+      YGNodeStyleSetMaxWidth(b0, 50.0f);
+      YGNodeStyleSetMargin(b0, YGEdgeHorizontal, 2.0f);
+      YGNodeInsertChild(b, b0, 0);
+      YGNodeRef b1 = YGNodeNewWithConfig(config);
+      YGNodeStyleSetFlexBasis(b1, 25.0f);
+      YGNodeStyleSetPadding(b1, YGEdgeHorizontal, 3.0f);
+      YGNodeInsertChild(b, b1, 1);
+      if (fast != 0) {
+        EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+      } else {
+        YGFastPathSetEnabled(false);
+        YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+      }
+      YGNodeRef a2 = YGNodeClone(a);
+      YGNodeRef b2 = YGNodeClone(b);
+      YGNodeRef root2 = YGNodeClone(root);
+      YGNodeStyleSetFlexGrow(a2, 0.0f);
+      YGNodeStyleSetFlexBasis(a2, 40.0f);
+      YGNodeRemoveAllChildren(root2);
+      YGNodeInsertChild(root2, a2, 0);
+      YGNodeInsertChild(root2, b2, 1);
+      // Shared children: the regular algorithm lays this tree out.
+      YGFastPathSetEnabled(true);
+      EXPECT_FALSE(layoutFast(root2, YGUndefined, YGUndefined));
+      shared[fast] = YGNodeGetChild(b2, 0) == b0 && YGNodeGetChild(b2, 1) == b1;
+      expectIdenticalToFreshStock(root2, config, measureWords);
+      YGNodeFreeRecursive(root2);
+      YGNodeFreeRecursive(root);
+      YGConfigFree(config);
+    }
+    EXPECT_EQ(shared[0], shared[1]) << growB0;
+  }
+}
+
+TEST_F(YGFastPathTest, text_is_measured_again_when_it_stops_being_single_flex) {
+  // The single flexible child of a fixed-height column is not measured for
+  // its content height; once a flexible sibling joins it, it is.
+  for (int edit = 0; edit < 3; ++edit) {
+    static Words w;
+    w.words = {53.2f, 46.5f, 36.0f, 78.3f, 52.0f, 38.8f, 15.4f, 21.6f};
+    w.lineH = 18.0f;
+    YGConfigRef config = YGConfigNew();
+    YGNodeRef top = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(top, 120.0f);
+    YGNodeStyleSetHeight(top, 700.0f);
+    YGNodeRef root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetHeight(root, 600.0f);
+    YGNodeInsertChild(top, root, 0);
+    YGNodeRef text = YGNodeNewWithConfig(config);
+    YGNodeSetContext(text, &w);
+    YGNodeSetMeasureFunc(text, measureWords);
+    YGNodeStyleSetFlexGrow(text, 2.0f);
+    YGNodeStyleSetFlexShrink(text, 1.0f);
+    YGNodeInsertChild(root, text, 0);
+    YGNodeRef other = YGNodeNewWithConfig(config);
+    YGNodeStyleSetHeight(other, 30.0f);
+    YGNodeInsertChild(root, other, 1);
+    EXPECT_TRUE(layoutFast(top, YGUndefined, YGUndefined));
+    if (edit == 0) {
+      YGNodeStyleSetFlexGrow(other, 1.0f); // a second flexible child
+    } else if (edit == 1) {
+      YGNodeRef sib = YGNodeNewWithConfig(config);
+      YGNodeStyleSetFlexGrow(sib, 1.0f);
+      YGNodeInsertChild(root, sib, 1);
+    } else {
+      YGNodeStyleSetHeightAuto(root); // no longer a fixed height
+    }
+    EXPECT_TRUE(layoutFast(top, YGUndefined, YGUndefined));
+    expectIdenticalToFreshStock(top, config, measureWords);
+    YGNodeFreeRecursive(top);
+    YGConfigFree(config);
+  }
 }

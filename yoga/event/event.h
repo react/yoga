@@ -85,6 +85,9 @@ struct YG_EXPORT Event {
 
   static void subscribe(std::function<Subscriber>&& subscriber);
 
+  // Whether any subscriber is registered.
+  static bool hasSubscribers();
+
   template <Type E>
   static void publish(YGNodeConstRef node, const TypedData<E>& eventData = {}) {
     publish(node, E, Data{eventData});
