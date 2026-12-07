@@ -21,6 +21,8 @@ import {glob} from 'glob';
 import type {LayoutNode} from './types.ts';
 import {createChromePool} from './ChromePool.ts';
 import buildLayoutTree from './buildLayoutTree.ts';
+import type Emitter from './emitters/Emitter.ts';
+import {UnsupportedStyleError} from './emitters/Emitter.ts';
 import {CppEmitter} from './emitters/CppEmitter.ts';
 import {JavaEmitter} from './emitters/JavaEmitter.ts';
 import {JavascriptEmitter} from './emitters/JavascriptEmitter.ts';
@@ -115,37 +117,43 @@ async function processFixture(fixturePath: string): Promise<void> {
     ltrLayout: ltrNode,
     rtlLayout: rtlTree[i],
     experiments: ltrNode.experiments,
+    errata: ltrNode.errata,
     disabled: ltrNode.disabled,
   }));
 
-  const cppCode = new CppEmitter().generateFixture(
-    fileNameNoExtension,
-    testCases,
-  );
-  const javaCode = new JavaEmitter().generateFixture(
-    fileNameNoExtension,
-    testCases,
-  );
-  const jsCode = new JavascriptEmitter().generateFixture(
-    fileNameNoExtension,
-    testCases,
-  );
+  const outputs: Array<[string, Emitter]> = [
+    [`${yogaDir}/tests/generated/${fileNameNoExtension}.cpp`, new CppEmitter()],
+    [
+      `${yogaDir}/java/tests/generated/com/facebook/yoga/${fileNameNoExtension}.java`,
+      new JavaEmitter(),
+    ],
+    [
+      `${yogaDir}/javascript/tests/generated/${fileNameNoExtension}.test.ts`,
+      new JavascriptEmitter(),
+    ],
+  ];
 
   // Sign and write output files
-  await Promise.all([
-    fs.writeFile(
-      `${yogaDir}/tests/generated/${fileNameNoExtension}.cpp`,
-      addSignatureToSourceCode(cppCode),
-    ),
-    fs.writeFile(
-      `${yogaDir}/java/tests/generated/com/facebook/yoga/${fileNameNoExtension}.java`,
-      addSignatureToSourceCode(javaCode),
-    ),
-    fs.writeFile(
-      `${yogaDir}/javascript/tests/generated/${fileNameNoExtension}.test.ts`,
-      addSignatureToSourceCode(jsCode),
-    ),
-  ]);
+  await Promise.all(
+    outputs.map(async ([path, emitter]) => {
+      let code: string;
+      try {
+        code = emitter.generateFixture(fileNameNoExtension, testCases);
+      } catch (e) {
+        if (e instanceof UnsupportedStyleError) {
+          // Write no test in a language whose binding lacks a style the
+          // fixture uses, and remove one generated before the fixture used it
+          await fs.rm(path, {force: true});
+          console.log(
+            `Skipped ${relative(yogaDir, path)}: no binding for ${e.message}`,
+          );
+          return;
+        }
+        throw e;
+      }
+      await fs.writeFile(path, addSignatureToSourceCode(code));
+    }),
+  );
 
   console.log('Generated', fileNameNoExtension);
 

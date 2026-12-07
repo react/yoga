@@ -4,6 +4,7 @@ sidebar_position: 2
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import Playground from '@site/src/components/Playground';
 
 # Configuring Yoga
 
@@ -74,12 +75,24 @@ A future revision of JavaScript bindings for Yoga may move to garbage collection
 
 ## Layout Conformance and Yoga Errata
 
-Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. By default, Yoga will prefer standards compliance.
+Yoga has historically had several behaviors which are not standards compliant, and can lead to styles being laid out differently compared to a web browser. Fixing issues with Yoga's behavior may change the layout of existing applications written against Yoga's previous behaviors. Yoga can be configured with a set of **Errata** which control whether Yoga prefers standard compliance, or backwards compatibility. A new config enables `MinSizeUndefinedInsteadOfAuto`, `FlexFirstPassUsesRunningTotals`, `FitContentRowKeepsMaxContentWidth`, `FlexFromClampedFlexBasis`, `PercentHeightAgainstIndefiniteOwner`, `ContentSizedPercentWidthUnresolved`, `FlexItemPercentMinMaxAgainstContainerOwner`, `FlexAspectRatioUsesBorderBox`, `FlexAspectRatioOverridesCrossSize` and `FlexFactorSumBelowOneIgnored`.
+
+With `FitContentRowKeepsMaxContentWidth` set, a row that is sized to fit its content, such as a row in a column with `align-items: flex-start`, is as wide as its content even when that is wider than the space available, and its items overflow. Without it, the row is as wide as the space available, or as its min-content width if that is larger, and its items shrink to fit, as in a browser. A row that is an item of another row then starts from its max-content width, in any row: it shrinks only if it has `flex-shrink`.
+
+With `ContentSizedPercentWidthUnresolved` set, a root that has no definite width is laid out once, so the percentage widths, margins, paddings and offsets of its children resolve against the width available to the root, or against nothing when that is undefined. Without it, the root is measured first and they resolve against the width its content gives it, as in a browser.
+
+`FlexAspectRatioUsesBorderBox` uses a flex item’s border box for aspect-ratio transfers. Clear it on the item to use the box selected by `box-sizing`.
+
+`FlexAspectRatioOverridesCrossSize` lets a flex item’s aspect ratio override its definite or stretched cross size. Clear it on the item to give that cross size precedence.
+
+With `FlexFactorSumBelowOneIgnored` set, Yoga keeps its legacy distribution of free space, which floors a line's total grow factor to one. Without it, when the grow or shrink factors of the items that can still flex sum below one, those items share that fraction of the initial free space, or the free space left if that is smaller in magnitude, in each of Yoga's two distribution passes, as in a browser. The first pass then divides by one snapshot of the line's totals, as with `FlexFirstPassUsesRunningTotals` cleared. The flex container's config decides.
 
 Errata may be configured granularity, as a set of bit flags, with several common presets available:
-1. `None` (default): Prefer standards compliance. Breaking layout fixes are enabled when updating Yoga.
+1. `None`: Prefer standards compliance. Breaking layout fixes are enabled when updating Yoga.
 2. `Classic`: Operate as close as possible to Yoga 1.x.
 3. `All`: Enable the errata in `Classic`, alongside `StretchFlexBasis`, mapping to `UseLegacyStretchBehaviour` in Yoga 1.x, which was not enabled by default.
+
+`PercentHeightAgainstIndefiniteOwner` resolves a percentage height against the height available to the parent even when the parent's height is `auto`. Clear it to resolve [percentage heights](/docs/styling/width-height#percentage-heights) as CSS does.
 
 <Tabs groupId="language">
 
@@ -117,6 +130,22 @@ config.setErrata(Errata.Classic);
 
 </TabItem>
 </Tabs>
+
+A playground on this site takes the errata as names in its `config`: one name, such as `'None'` or `'Classic'`, or a list of names to combine. Without `errata`, it has a new config's defaults. The row below is in a column that does not stretch it. With `StretchFlexBasis` its item grows to the column's width, and without it the row is as wide as its content. Change `'All'` to `'None'` to see the difference.
+
+<Playground code={`<Layout config={{errata: 'All'}}>
+  <Node
+    style={{
+      width: 200,
+      height: 200,
+      padding: 10,
+      alignItems: 'flex-start',
+    }}>
+    <Node style={{flexDirection: 'row'}}>
+      <Node style={{flexGrow: 1, width: 50, height: 50}} />
+    </Node>
+  </Node>
+</Layout>`} />
 
 ## Point Scale Factor
 

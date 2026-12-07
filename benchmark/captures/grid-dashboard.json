@@ -1,0 +1,392 @@
+{
+  "layout-inputs": {
+    "available-height": 480,
+    "available-width": 640,
+    "owner-direction": "ltr"
+  },
+  "tree": {
+    "children": [
+      {
+        "children": [
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 32
+              },
+              "width": {
+                "unit": "px",
+                "value": 96
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 32
+              },
+              "width": {
+                "unit": "px",
+                "value": 120
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 24
+              }
+            }
+          }
+        ],
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "column-gap": {
+            "unit": "px",
+            "value": 8
+          },
+          "display": "grid",
+          "grid-area": "header",
+          "grid-template-columns": [
+            "max-content",
+            {
+              "fit-content": {
+                "unit": "px",
+                "value": 160
+              }
+            },
+            "auto"
+          ],
+          "justify-content": "stretch",
+          "padding-all": {
+            "unit": "px",
+            "value": 8
+          }
+        }
+      },
+      {
+        "children": [
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          }
+        ],
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "display": "grid",
+          "grid-area": "sidebar",
+          "grid-auto-rows": [
+            {
+              "unit": "px",
+              "value": 32
+            }
+          ],
+          "grid-template-columns": [
+            {
+              "unit": "fr",
+              "value": 1
+            }
+          ],
+          "row-gap": {
+            "unit": "px",
+            "value": 4
+          }
+        }
+      },
+      {
+        "children": [
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "grid-column-end": {
+                "span": 2
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 120
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "grid-row-end": {
+                "span": 2
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {}
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 40
+              },
+              "justify-self": "center",
+              "width": {
+                "unit": "px",
+                "value": 64
+              }
+            }
+          }
+        ],
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "column-gap": {
+            "unit": "px",
+            "value": 8
+          },
+          "display": "grid",
+          "grid-area": "main",
+          "grid-auto-rows": [
+            {
+              "minmax": {
+                "max": "auto",
+                "min": {
+                  "unit": "px",
+                  "value": 80
+                }
+              }
+            }
+          ],
+          "grid-template-columns": [
+            {
+              "repeat": "auto-fill",
+              "tracks": [
+                {
+                  "minmax": {
+                    "max": {
+                      "unit": "fr",
+                      "value": 1
+                    },
+                    "min": {
+                      "unit": "px",
+                      "value": 120
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "row-gap": {
+            "unit": "px",
+            "value": 8
+          }
+        }
+      },
+      {
+        "children": [
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 24
+              },
+              "width": {
+                "unit": "px",
+                "value": 64
+              }
+            }
+          },
+          {
+            "config": {
+              "errata": "all"
+            },
+            "style": {
+              "height": {
+                "unit": "px",
+                "value": 24
+              },
+              "width": {
+                "unit": "px",
+                "value": 64
+              }
+            }
+          }
+        ],
+        "config": {
+          "errata": "all"
+        },
+        "style": {
+          "align-items": "center",
+          "display": "grid",
+          "grid-area": "footer",
+          "grid-template-columns": [
+            {
+              "repeat": "auto-fit",
+              "tracks": [
+                {
+                  "unit": "px",
+                  "value": 120
+                }
+              ]
+            }
+          ],
+          "height": {
+            "unit": "px",
+            "value": 32
+          },
+          "justify-content": "center",
+          "justify-items": "center"
+        }
+      }
+    ],
+    "config": {
+      "errata": "all"
+    },
+    "style": {
+      "column-gap": {
+        "unit": "px",
+        "value": 8
+      },
+      "display": "grid",
+      "grid-template-areas": {
+        "areas": [
+          {
+            "column-end": 3,
+            "column-start": 1,
+            "name": "header",
+            "row-end": 2,
+            "row-start": 1
+          },
+          {
+            "column-end": 2,
+            "column-start": 1,
+            "name": "sidebar",
+            "row-end": 3,
+            "row-start": 2
+          },
+          {
+            "column-end": 3,
+            "column-start": 2,
+            "name": "main",
+            "row-end": 3,
+            "row-start": 2
+          },
+          {
+            "column-end": 3,
+            "column-start": 1,
+            "name": "footer",
+            "row-end": 4,
+            "row-start": 3
+          }
+        ],
+        "columns": 2,
+        "rows": 3
+      },
+      "grid-template-columns": [
+        {
+          "minmax": {
+            "max": {
+              "unit": "pct",
+              "value": 25
+            },
+            "min": {
+              "unit": "px",
+              "value": 120
+            }
+          }
+        },
+        {
+          "unit": "fr",
+          "value": 1
+        }
+      ],
+      "grid-template-rows": [
+        "auto",
+        {
+          "unit": "fr",
+          "value": 1
+        },
+        "auto"
+      ],
+      "row-gap": {
+        "unit": "px",
+        "value": 8
+      }
+    }
+  }
+}

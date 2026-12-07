@@ -14,6 +14,7 @@ import {
   Display,
   Edge,
   FlexDirection,
+  GridTrackType,
   Gutter,
   Justify,
   Overflow,
@@ -22,7 +23,10 @@ import {
   Node as YogaNode,
 } from 'yoga-layout';
 
+import type {GridTrackValue} from 'yoga-layout';
+
 export type AlignContent =
+  | 'normal'
   | 'flex-start'
   | 'flex-end'
   | 'center'
@@ -35,6 +39,7 @@ export type AlignItems =
   'flex-start' | 'flex-end' | 'center' | 'stretch' | 'baseline';
 
 export type JustifyContent =
+  | 'normal'
   | 'flex-start'
   | 'flex-end'
   | 'center'
@@ -59,7 +64,7 @@ export type FlexStyle = {
   bottom?: number | `${number}%`;
   boxSizing?: 'border-box' | 'content-box';
   direction?: 'ltr' | 'rtl';
-  display?: 'none' | 'flex' | 'contents';
+  display?: 'none' | 'flex' | 'contents' | 'grid';
   end?: number | `${number}%`;
   flex?: number;
   flexBasis?: number | 'auto' | `${number}%`;
@@ -86,7 +91,8 @@ export type FlexStyle = {
   maxWidth?: number | `${number}%`;
   minHeight?: number | `${number}%`;
   minWidth?: number | `${number}%`;
-  overflow?: 'visible' | 'hidden' | 'scroll';
+  order?: number;
+  overflow?: 'visible' | 'hidden' | 'scroll' | 'clip';
   padding?: number | `${number}%`;
   paddingBottom?: number | `${number}%`;
   paddingEnd?: number | `${number}%`;
@@ -104,6 +110,14 @@ export type FlexStyle = {
   insetBlock?: number | `${number}%`;
   inset?: number | `${number}%`;
   width?: number | 'auto' | `${number}%`;
+  gridTemplateColumns?: string;
+  gridTemplateRows?: string;
+  gridAutoColumns?: string;
+  gridAutoRows?: string;
+  gridColumnStart?: number | `span ${number}`;
+  gridColumnEnd?: number | `span ${number}`;
+  gridRowStart?: number | `span ${number}`;
+  gridRowEnd?: number | `span ${number}`;
 };
 
 export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
@@ -239,6 +253,9 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
         case 'minWidth':
           node.setMinWidth(style.minWidth);
           break;
+        case 'order':
+          node.setOrder(style.order ?? 0);
+          break;
         case 'overflow':
           node.setOverflow(overflow(style.overflow));
           break;
@@ -293,6 +310,48 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
         case 'width':
           node.setWidth(style.width);
           break;
+        case 'gridTemplateColumns':
+          node.setGridTemplateColumns(
+            parseGridTemplate(style.gridTemplateColumns),
+          );
+          break;
+        case 'gridTemplateRows':
+          node.setGridTemplateRows(parseGridTemplate(style.gridTemplateRows));
+          break;
+        case 'gridAutoColumns':
+          node.setGridAutoColumns(parseGridTemplate(style.gridAutoColumns));
+          break;
+        case 'gridAutoRows':
+          node.setGridAutoRows(parseGridTemplate(style.gridAutoRows));
+          break;
+        case 'gridColumnStart':
+          setGridLine(
+            style.gridColumnStart,
+            line => node.setGridColumnStart(line),
+            span => node.setGridColumnStartSpan(span),
+          );
+          break;
+        case 'gridColumnEnd':
+          setGridLine(
+            style.gridColumnEnd,
+            line => node.setGridColumnEnd(line),
+            span => node.setGridColumnEndSpan(span),
+          );
+          break;
+        case 'gridRowStart':
+          setGridLine(
+            style.gridRowStart,
+            line => node.setGridRowStart(line),
+            span => node.setGridRowStartSpan(span),
+          );
+          break;
+        case 'gridRowEnd':
+          setGridLine(
+            style.gridRowEnd,
+            line => node.setGridRowEnd(line),
+            span => node.setGridRowEndSpan(span),
+          );
+          break;
       }
     } catch (e) {
       // Fail gracefully
@@ -302,6 +361,8 @@ export function applyStyle(node: YogaNode, style: FlexStyle = {}): void {
 
 function alignContent(str?: AlignContent): Align {
   switch (str) {
+    case 'normal':
+      return Align.Auto;
     case 'flex-start':
       return Align.FlexStart;
     case 'flex-end':
@@ -356,7 +417,7 @@ function direction(str?: 'ltr' | 'rtl'): Direction {
   throw new Error(`"${str}" is not a valid value for direction`);
 }
 
-function display(str?: 'none' | 'flex' | 'contents'): Display {
+function display(str?: 'none' | 'flex' | 'contents' | 'grid'): Display {
   switch (str) {
     case 'none':
       return Display.None;
@@ -364,6 +425,8 @@ function display(str?: 'none' | 'flex' | 'contents'): Display {
       return Display.Flex;
     case 'contents':
       return Display.Contents;
+    case 'grid':
+      return Display.Grid;
   }
   throw new Error(`"${str}" is not a valid value for display`);
 }
@@ -398,6 +461,8 @@ function flexWrap(str?: 'wrap' | 'nowrap' | 'wrap-reverse'): Wrap {
 
 function justifyContent(str?: JustifyContent): Justify {
   switch (str) {
+    case 'normal':
+      return Justify.Auto;
     case 'flex-start':
       return Justify.FlexStart;
     case 'flex-end':
@@ -414,7 +479,7 @@ function justifyContent(str?: JustifyContent): Justify {
   throw new Error(`"${str}" is not a valid value for justifyContent`);
 }
 
-function overflow(str?: 'visible' | 'hidden' | 'scroll'): Overflow {
+function overflow(str?: 'visible' | 'hidden' | 'scroll' | 'clip'): Overflow {
   switch (str) {
     case 'visible':
       return Overflow.Visible;
@@ -422,6 +487,8 @@ function overflow(str?: 'visible' | 'hidden' | 'scroll'): Overflow {
       return Overflow.Hidden;
     case 'scroll':
       return Overflow.Scroll;
+    case 'clip':
+      return Overflow.Clip;
   }
   throw new Error(`"${str}" is not a valid value for overflow`);
 }
@@ -436,4 +503,83 @@ function position(str?: 'absolute' | 'relative' | 'static'): PositionType {
       return PositionType.Static;
   }
   throw new Error(`"${str}" is not a valid value for position`);
+}
+
+function setGridLine(
+  line: number | `span ${number}` | undefined,
+  setLine: (line: number) => void,
+  setSpan: (span: number) => void,
+): void {
+  if (typeof line === 'string') {
+    setSpan(parseInt(line.slice('span '.length), 10));
+  } else if (line !== undefined) {
+    setLine(line);
+  }
+}
+
+function parseGridTemplate(template?: string): GridTrackValue[] {
+  // Split between tracks, not at the space inside minmax(a, b)
+  const tracks: string[] = [];
+  let end = 0;
+  for (const track of (template ?? '').matchAll(/[^\s(]+(?:\([^)]*\))?/g)) {
+    const start = track.index ?? 0;
+    rejectUnparsedTrackText(template ?? '', end, start);
+    tracks.push(track[0]);
+    end = start + track[0].length;
+  }
+  rejectUnparsedTrackText(template ?? '', end, template?.length ?? 0);
+  return tracks.map(parseGridTrackValue);
+}
+
+// Reject text that the pattern skipped, such as an unmatched parenthesis: a
+// browser ignores such a list as a whole
+function rejectUnparsedTrackText(
+  template: string,
+  start: number,
+  end: number,
+): void {
+  if (template.slice(start, end).trim() !== '') {
+    throw new Error(`Invalid grid track list: ${template}`);
+  }
+}
+
+function parseGridTrackValue(track: string): GridTrackValue {
+  if (track === 'auto') {
+    return {type: GridTrackType.Auto};
+  }
+
+  const minmax = track.match(/^minmax\(([^,]+),([^,]+)\)$/);
+  if (minmax) {
+    const min = parseGridTrackValue(minmax[1].trim());
+    // A flexible minimum is invalid (css-grid-1 §7.2.1)
+    if (min.type === GridTrackType.Fr) {
+      throw new Error(
+        `Invalid grid track value: ${track}. The minimum of minmax() cannot be an fr value.`,
+      );
+    }
+    return {
+      type: GridTrackType.Minmax,
+      min,
+      max: parseGridTrackValue(minmax[2].trim()),
+    };
+  }
+
+  // A whole number with a unit, or without one for a length in points:
+  // parseFloat alone would accept "1oopsfr"
+  const size = track.match(
+    /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)(px|%|fr)?$/,
+  );
+  const value = size ? Number(size[1]) : NaN;
+  if (size && Number.isFinite(value) && value >= 0) {
+    switch (size[2]) {
+      case 'fr':
+        return {type: GridTrackType.Fr, value};
+      case '%':
+        return {type: GridTrackType.Percent, value};
+      default:
+        return {type: GridTrackType.Points, value};
+    }
+  }
+
+  throw new Error(`Invalid grid track value: ${track}`);
 }

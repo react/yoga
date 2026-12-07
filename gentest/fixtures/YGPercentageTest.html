@@ -123,3 +123,371 @@
 <div id="percent_of_max_cross_unstretched" style="flex-direction: column; max-width: 60px; height: 50px; align-items: flex-start;">
   <div style="width: 50%; height: 20px;"></div>
 </div>
+
+<div id="percent_width_of_child_in_root_with_no_width" data-errata="None" style="height: 200px;">
+  <div style="height: 50px; width: 50%;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="height: 50px; width: 100px;"></div>
+</div>
+
+<div id="percent_width_of_child_in_row_root_with_no_width" data-errata="None" style="height: 100px; flex-direction: row;">
+  <div style="width: 50%;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px;"></div>
+</div>
+
+<div id="percent_margin_and_padding_of_child_in_root_with_no_width" data-errata="None" style="height: 200px;">
+  <div style="height: 50px; margin-left: 10%; padding-right: 20%;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="height: 50px; width: 100px;"></div>
+</div>
+
+<div id="percent_min_width_of_child_in_padded_root_with_no_width" data-errata="None" style="height: 200px; padding: 10px; margin: 5px;">
+  <div style="height: 50px; min-width: 150%; align-self: flex-start;"></div>
+  <div style="height: 50px; width: 100px;"></div>
+</div>
+
+<div id="percent_width_of_child_in_root_with_max_width" data-errata="None" style="height: 200px; max-width: 300px;">
+  <div style="height: 50px; width: 50%;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="height: 50px; width: 100px;"></div>
+</div>
+
+<div id="percent_offset_of_child_in_root_with_no_width" data-errata="None" style="height: 200px;">
+  <div style="height: 50px; width: 20px; left: 10%;"></div>
+  <div style="height: 50px; width: 100px;"></div>
+</div>
+
+<div id="percent_width_of_child_in_row_root_with_max_width" data-errata="None" style="height: 100px; flex-direction: row; max-width: 300px;">
+  <div style="width: 50%;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px;"></div>
+</div>
+
+<div id="percent_margin_of_child_in_root_with_max_width" data-errata="None" style="max-width: 300px;">
+  <div style="height: 10px; margin-left: 50%;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+  <div style="height: 10px; width: 100px;"></div>
+</div>
+
+<div id="percent_height_of_auto_height_item_is_auto" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px;">
+    <div style="height: 50%;">
+      <div style="height: 100px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_in_column_with_tall_sibling" data-errata="None"
+  style="width: 200px; height: 300px;">
+  <div style="flex-direction: row; justify-content: center;">
+    <div>
+      <div style="height: 100%;">
+        <div style="width: 100px; height: 40px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="height: 200px;"></div>
+</div>
+
+<div id="percent_height_of_stretched_item" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row;">
+  <div style="width: 100px;">
+    <div style="height: 50%;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_stretched_item_in_auto_height_row" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="width: 100px; height: 100px;"></div>
+    <div style="display: contents;">
+      <div style="width: 100px;">
+        <div style="height: 50%;">
+          <div style="height: 20px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_definite_column" data-errata="None"
+  style="width: 200px; height: 300px;">
+  <div>
+    <div style="height: 50%;">
+      <div style="height: 100px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_auto_height_column" data-errata="None"
+  style="width: 500px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 500px; flex-direction: row; align-items: flex-start;">
+    <div style="width: 100px;">
+      <div>
+        <div style="height: 50%;">
+          <div style="height: 100px;"></div>
+        </div>
+      </div>
+    </div>
+    <div style="width: 100px;">
+      <div style="height: 100px;">
+        <div style="height: 50%;"></div>
+      </div>
+    </div>
+    <div style="width: 100px;">
+      <div style="flex-basis: 100px;">
+        <div style="height: 50%;">
+          <div style="height: 80px;"></div>
+        </div>
+      </div>
+    </div>
+    <div style="width: 100px; min-height: 200px;">
+      <div style="flex-grow: 1;">
+        <div style="height: 50%;">
+          <div style="height: 80px;"></div>
+        </div>
+      </div>
+    </div>
+    <div style="width: 100px;">
+      <div style="width: 60px; aspect-ratio: 1; align-self: flex-start;">
+        <div style="height: 50%;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_min_max_height_of_auto_height_item" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row; align-items: flex-start;">
+    <div style="width: 50px; max-height: 10%;">
+      <div style="height: 100px;"></div>
+    </div>
+    <div style="width: 50px; min-height: 50%;">
+      <div style="height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_flex_basis_in_auto_height_column" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px;">
+    <div style="flex-basis: 50%;">
+      <div style="height: 100px;"></div>
+    </div>
+    <div style="flex: 1;">
+      <div style="height: 50%;">
+        <div style="height: 40px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_of_absolute_child_of_auto_height_item" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px;">
+    <div style="height: 100px;"></div>
+    <div style="position: absolute; width: 50px; height: 50%;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_stretched_item_in_wrapping_row" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; flex-wrap: wrap; align-content: stretch;">
+  <div style="width: 150px;">
+    <div style="height: 50%;"></div>
+  </div>
+  <div style="width: 150px;">
+    <div style="height: 50%;">
+      <div style="height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_auto_height_row" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="width: 50px; height: 100px;"></div>
+    <div style="width: 50px; height: 50%;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="width: 50px; height: 50%; align-self: flex-start;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="width: 50px; max-height: 10%;">
+      <div style="height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_auto_height_wrapping_row" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px; flex-direction: row; flex-wrap: wrap;">
+    <div style="width: 50px; height: 100px;"></div>
+    <div style="width: 50px; height: 50%;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="width: 50px; min-height: 80%;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="width: 50px; height: 30px;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_row_in_auto_height_column" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px;">
+    <div style="flex-direction: row;">
+      <div style="width: 50px; height: 100px;"></div>
+      <div style="width: 50px; height: 50%;">
+        <div style="height: 20px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_max_height_of_item_in_auto_height_column" data-errata="None"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row; align-items: flex-start;">
+    <div style="width: 100px;">
+      <div style="max-height: 10%;">
+        <div style="height: 100px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="percent_max_height_of_growing_item_in_min_height_column" data-errata="None"
+  style="width: 200px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px; min-height: 200px;">
+    <div style="flex-grow: 1; max-height: 25%;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="height: 50px;"></div>
+  </div>
+</div>
+
+<div id="percent_min_height_of_shrinking_item_in_max_height_column" data-errata="None"
+  style="width: 200px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px; max-height: 100px;">
+    <div style="flex-shrink: 1; min-height: 80%;">
+      <div style="height: 80px;"></div>
+    </div>
+    <div style="height: 80px;"></div>
+  </div>
+</div>
+
+<div id="percent_max_width_of_growing_item_in_auto_height_row" data-errata="None"
+  style="width: 200px; flex-direction: row;">
+  <div style="flex-grow: 1; max-width: 25%; height: 20px;"></div>
+  <div style="flex-grow: 1; height: 20px;"></div>
+</div>
+
+<div id="percent_height_of_item_in_row_with_no_available_height" data-errata="None"
+  style="width: 200px; flex-direction: row;">
+  <div style="width: 50px; height: 100px;"></div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; max-height: 10%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; min-height: 50%; max-height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_measured_in_row_of_indefinite_height" data-errata="None"
+  style="width: 200px;">
+  <div style="flex-direction: row; flex-grow: 1;">
+    <div style="width: 50px; height: 100px;"></div>
+    <div style="height: 50%; aspect-ratio: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_height_of_item_in_wrapping_row_with_no_available_height" data-errata="None"
+  style="width: 100px; flex-direction: row; flex-wrap: wrap;">
+  <div style="width: 50px; height: 100px;"></div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; height: 50%;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="width: 50px; height: 30px;"></div>
+</div>
+
+<div id="percent_min_max_height_of_item_resolves_against_column" data-errata="None"
+  style="width: 100px; height: 300px;">
+  <div style="height: 200px;">
+    <div style="min-height: 25%;"></div>
+    <div style="height: 120px; max-height: 25%;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_min_max_width_of_item_resolves_against_row" data-errata="None"
+  style="width: 300px; height: 100px;">
+  <div style="width: 200px; flex-direction: row;">
+    <div style="min-width: 25%;"></div>
+    <div style="width: 120px; max-width: 25%;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_min_width_of_item_resolves_against_wrapping_row" data-errata="None"
+  style="width: 300px; height: 100px;">
+  <div style="width: 200px; flex-direction: row; flex-wrap: wrap;">
+    <div style="min-width: 50%; height: 10px;"></div>
+    <div style="min-width: 50%; height: 10px;"></div>
+    <div style="min-width: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="percent_padding_in_min_height_of_item_resolves_against_column" data-errata="None"
+  style="width: 300px; height: 300px;">
+  <div style="width: 200px; height: 200px;">
+    <div style="box-sizing: content-box; min-height: 50px; padding-top: 10%;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_max_height_of_growing_item_resolves_against_column" data-errata="None"
+  style="width: 100px; height: 300px;">
+  <div style="height: 200px;">
+    <div style="flex-grow: 1; height: 80px; max-height: 25%;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_min_height_of_item_resolves_against_content_box_of_column" data-errata="None"
+  style="width: 100px; height: 300px;">
+  <div style="height: 200px; padding: 20px;">
+    <div style="min-height: 25%;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+</div>
+
+<div id="percent_min_max_height_of_item_in_auto_height_column" data-errata="None"
+  style="width: 300px; height: 300px; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px;">
+    <div style="min-height: 25%;"></div>
+  </div>
+  <div style="width: 100px; padding: 10px;">
+    <div style="min-height: 50%;"></div>
+  </div>
+  <div style="width: 100px;">
+    <div style="height: 120px; max-height: 25%;"></div>
+  </div>
+</div>
+
+<div id="percent_max_width_of_growing_item_in_content_sized_root" data-errata="None" style="flex-direction: row;">
+  <div style="width: 100px; max-width: 20%; height: 10px; flex-grow: 1;"></div>
+  <div style="width: 100px; height: 20px; flex-grow: 1;"></div>
+</div>

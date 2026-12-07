@@ -31,6 +31,87 @@ TEST(YogaTest, dont_cache_computed_flex_basis_between_layouts) {
   YGConfigFree(config);
 }
 
+// The second layout of each tree is answered from the root's cached layout
+TEST(YogaTest, relayout_of_unchanged_tree_keeps_rounded_root_size) {
+  for (const float pointScaleFactor : {1.0f, 2.0f}) {
+    YGConfigRef config = YGConfigNew();
+    YGConfigSetPointScaleFactor(config, pointScaleFactor);
+
+    YGNodeRef root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetMargin(root, YGEdgeLeft, 0.4f);
+
+    YGNodeRef root_child0 = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(root_child0, 80.4f);
+    YGNodeStyleSetHeight(root_child0, 33.4f);
+    YGNodeInsertChild(root, root_child0, 0);
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    const float width = YGNodeLayoutGetWidth(root);
+    const float height = YGNodeLayoutGetHeight(root);
+    const float left = YGNodeLayoutGetLeft(root);
+    // A size on the pixel grid, unlike the child's 80.4 by 33.4
+    ASSERT_FLOAT_EQ(pointScaleFactor == 1.0f ? 33.0f : 33.5f, height);
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    ASSERT_FLOAT_EQ(width, YGNodeLayoutGetWidth(root));
+    ASSERT_FLOAT_EQ(height, YGNodeLayoutGetHeight(root));
+    ASSERT_FLOAT_EQ(left, YGNodeLayoutGetLeft(root));
+    ASSERT_FLOAT_EQ(height, YGNodeLayoutGetHeight(root_child0));
+
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+}
+
+TEST(YogaTest, relayout_of_unchanged_tree_keeps_rounded_descendants) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetPointScaleFactor(config, 3.0f);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeSetNodeType(child, YGNodeTypeText);
+  YGNodeStyleSetMargin(child, YGEdgeLeft, 1024.7f);
+  YGNodeStyleSetWidth(child, 1024.3f);
+  YGNodeStyleSetHeight(child, 20.0f);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const float left = YGNodeLayoutGetLeft(child);
+  const float width = YGNodeLayoutGetWidth(child);
+  ASSERT_FLOAT_EQ(3074.0f / 3.0f, left);
+  ASSERT_FLOAT_EQ(3073.0f / 3.0f, width);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(left, YGNodeLayoutGetLeft(child));
+  ASSERT_FLOAT_EQ(width, YGNodeLayoutGetWidth(child));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, layout_of_unchanged_child_keeps_its_position_in_owner) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetPadding(root, YGEdgeLeft, 50.3f);
+  YGNodeStyleSetPadding(root, YGEdgeTop, 20.4f);
+
+  YGNodeRef root_child0 = YGNodeNew();
+  YGNodeStyleSetWidth(root_child0, 40.4f);
+  YGNodeStyleSetHeight(root_child0, 30.3f);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+
+  // Neither call has anything to lay out
+  YGNodeCalculateLayout(root_child0, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetLeft(root_child0));
+  ASSERT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+
+  YGNodeFreeRecursive(root);
+}
+
 TEST(YogaTest, recalculate_resolvedDimension_onchange) {
   YGNodeRef root = YGNodeNew();
 
@@ -508,6 +589,161 @@ TEST(
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
   ASSERT_FLOAT_EQ(30, YGNodeLayoutGetPadding(root_child0, YGEdgeTop));
   ASSERT_FLOAT_EQ(40, YGNodeLayoutGetHeight(root_child0));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, percent_min_height_follows_owner_height_becoming_definite) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(
+      config,
+      YGConfigGetErrata(config) & ~YGErrataPercentHeightAgainstIndefiniteOwner);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetHeight(root, 300);
+
+  YGNodeRef row = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(row, YGAlignFlexStart);
+  YGNodeInsertChild(root, row, 0);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(item, 50);
+  YGNodeStyleSetMinHeightPercent(item, 100);
+  YGNodeInsertChild(row, item, 0);
+
+  YGNodeRef tallItem = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(tallItem, 120);
+  YGNodeInsertChild(row, tallItem, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(120, YGNodeLayoutGetHeight(row));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetHeight(item));
+
+  // The row keeps its height, so `item` is offered the same size as before.
+  YGNodeStyleSetHeight(row, 120);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(120, YGNodeLayoutGetHeight(item));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, percent_height_follows_owner_main_size_becoming_indefinite) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(
+      config,
+      YGConfigGetErrata(config) & ~YGErrataPercentHeightAgainstIndefiniteOwner);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetHeight(root, 300);
+
+  YGNodeRef column = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(column, 100);
+  YGNodeStyleSetHeight(column, 100);
+  YGNodeInsertChild(root, column, 0);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeInsertChild(column, item, 0);
+
+  YGNodeRef half = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeightPercent(half, 50);
+  YGNodeInsertChild(item, half, 0);
+
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(content, 100);
+  YGNodeInsertChild(half, content, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(item));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetHeight(half));
+
+  // `item` is laid out at the same size, but that size is no longer definite.
+  YGNodeStyleSetHeightAuto(column);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(item));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(half));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, owner_height_becoming_definite_keeps_cached_layout_by_default) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 100);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeInsertChild(root, item, 0);
+
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(content, 100);
+  YGNodeInsertChild(item, content, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  YGNodeSetHasNewLayout(content, false);
+
+  // With `PercentHeightAgainstIndefiniteOwner`, the root's height becoming
+  // definite changes nothing for `item`, so its cached layout is used.
+  YGNodeCalculateLayout(root, YGUndefined, 300, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(300, YGNodeLayoutGetHeight(root));
+  ASSERT_FALSE(YGNodeGetHasNewLayout(content));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, percent_height_follows_owner_flex_direction) {
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(
+      config,
+      YGConfigGetErrata(config) & ~YGErrataPercentHeightAgainstIndefiniteOwner);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetHeight(root, 300);
+
+  YGNodeRef owner = YGNodeNewWithConfig(config);
+  YGNodeInsertChild(root, owner, 0);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(item, 50);
+  YGNodeInsertChild(owner, item, 0);
+
+  YGNodeRef half = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeightPercent(half, 50);
+  YGNodeInsertChild(item, half, 0);
+
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(content, 100);
+  YGNodeInsertChild(half, content, 0);
+
+  // In a column of indefinite height, the height of `item` is its content's.
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(item));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(half));
+
+  // In a row, `item` is stretched to the same height, which is definite.
+  YGNodeStyleSetFlexDirection(owner, YGFlexDirectionRow);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(item));
+  ASSERT_FLOAT_EQ(50, YGNodeLayoutGetHeight(half));
+
+  YGNodeStyleSetFlexDirection(owner, YGFlexDirectionColumn);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetHeight(half));
 
   YGNodeFreeRecursive(root);
 

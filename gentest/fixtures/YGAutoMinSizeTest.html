@@ -1,0 +1,362 @@
+<!-- Automatic minimum sizes of flex items (css-flexbox-1 §4.5). Chrome always
+     applies them; Yoga does once YGErrataMinSizeUndefinedInsteadOfAuto is off,
+     which data-errata="None" does. -->
+
+<!-- A scroll container's automatic minimum size is zero. -->
+<div id="auto_min_size_overflow_hidden_item_shrinks_past_content" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; overflow: hidden;">
+    <div style="width: 120px; height: 10px;"></div>
+  </div>
+  <div style="width: 40px; height: 10px;"></div>
+</div>
+
+<!-- `overflow: clip` clips without making a scroll container
+     (css-overflow-3 §3.1), so the item keeps its automatic minimum. -->
+<div id="auto_min_size_overflow_clip_item_keeps_content_size" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; overflow: clip;">
+    <div style="width: 120px; height: 10px;"></div>
+  </div>
+  <div style="width: 40px; height: 10px;"></div>
+</div>
+
+<!-- An explicit minimum replaces the automatic one. -->
+<div id="auto_min_size_min_height_zero_item_shrinks_past_content" data-errata="None"
+     style="width: 50px; height: 100px;">
+  <div style="flex-shrink: 1; min-height: 0;">
+    <div style="height: 120px;"></div>
+  </div>
+  <div style="height: 40px;"></div>
+</div>
+
+<!-- An item is never smaller than its padding and border. -->
+<div id="auto_min_size_item_keeps_padding_and_border" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-shrink: 1; flex-basis: 80px; height: 10px; padding: 0 20px; border-width: 0 5px;"></div>
+  <div style="width: 90px; height: 10px;"></div>
+</div>
+
+<!-- An item's min-content size is made of its children's min-content
+     contributions (css-sizing-3 §5.2): the size a child states, else its
+     content's. -->
+<div id="auto_min_size_counts_child_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="width: 60px; height: 10px; margin: 0 5px;"></div>
+    <div style="flex-direction: row;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_counts_child_height" data-errata="None"
+     style="width: 50px; height: 200px;">
+  <div style="flex-shrink: 1;">
+    <div style="height: 60px;"></div>
+    <div style="height: 40px;"></div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
+
+<!-- Across the item's main axis the largest child counts. -->
+<div id="auto_min_size_counts_widest_child_of_column" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-shrink: 1;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 60px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- The specified size suggestion caps the content size suggestion. -->
+<div id="auto_min_size_item_width_larger_than_content" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; width: 80px;">
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 90px; height: 10px;"></div>
+</div>
+
+<!-- A child's stated size counts even where its content is smaller. -->
+<div id="auto_min_size_child_width_larger_than_content" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; flex-shrink: 1; width: 100px;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_width_smaller_than_content" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; width: 20px;">
+      <div style="width: 50px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 190px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_min_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; flex-shrink: 1; min-width: 50px;">
+      <div style="width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_max_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; flex-shrink: 1; max-width: 40px;">
+      <div style="width: 80px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- A percentage size depends on the size being found, so it behaves as
+     auto (css-sizing-3 §5.2.1). -->
+<div id="auto_min_size_child_percent_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; flex-shrink: 1; width: 50%;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_content_box_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="box-sizing: content-box; width: 50px; height: 10px; padding: 0 8px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_padding_exceeds_width" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="width: 10px; height: 10px; padding: 0 20px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- An aspect ratio transfers the size a child states on the other axis. -->
+<div id="auto_min_size_child_aspect_ratio" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1;">
+    <div style="flex-direction: row; aspect-ratio: 2; height: 30px;">
+      <div style="width: 16px; height: 16px;"></div>
+    </div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_child_aspect_ratio_column" data-errata="None"
+     style="width: 100px; height: 200px;">
+  <div style="flex-shrink: 1; align-items: flex-start;">
+    <div style="aspect-ratio: 2; width: 120px;">
+      <div style="width: 16px; height: 16px;"></div>
+    </div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
+
+<!-- An item that clips keeps no automatic minimum, but as a child it still
+     contributes its content's size to its parent's. -->
+<div id="auto_min_size_counts_content_of_overflow_hidden_child" data-errata="None"
+     style="width: 100px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; padding: 0 5px;">
+    <div style="flex-direction: row; flex-shrink: 1; overflow: hidden;">
+      <div style="width: 120px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 40px; height: 10px;"></div>
+</div>
+
+<!-- A flex container's min-content size includes the gaps between its items
+     along its main axis. -->
+<div id="auto_min_size_counts_column_gaps" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; gap: 20px;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_counts_row_gaps" data-errata="None"
+     style="width: 50px; height: 200px;">
+  <div style="flex-shrink: 1; row-gap: 20px; column-gap: 5px;">
+    <div style="height: 30px;"></div>
+    <div style="height: 30px;"></div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
+
+<!-- A gap runs along the main axis only, and an absolutely positioned child
+     takes none. -->
+<div id="auto_min_size_gaps_skip_cross_axis_and_absolute_children" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-shrink: 1; gap: 20px;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 50px; height: 10px;"></div>
+  </div>
+  <div style="flex-direction: row; flex-shrink: 1; gap: 20px;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_percent_gap_counts_as_zero" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; column-gap: 10%;">
+    <div style="width: 30px; height: 10px;"></div>
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- A wrapping container can put each child on a line of its own, so its
+     min-content main size is its largest child's (css-flexbox-1 §9.9.1). -->
+<div id="auto_min_size_wrapping_row_counts_widest_child" data-errata="None"
+     style="width: 200px; flex-direction: row;">
+  <div style="flex-direction: row; flex-shrink: 1; flex-wrap: wrap; gap: 20px;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 60px; height: 10px; margin: 0 5px;"></div>
+  </div>
+  <div style="width: 180px; height: 10px;"></div>
+</div>
+
+<!-- A column's min-content height is its height where nothing wraps, as
+     Chrome finds a block-axis intrinsic size by layout. -->
+<div id="auto_min_size_wrapping_column_counts_all_children" data-errata="None"
+     style="width: 100px; height: 200px;">
+  <div style="flex-shrink: 1; flex-wrap: wrap; align-content: flex-start;">
+    <div style="width: 20px; height: 50px;"></div>
+    <div style="width: 20px; height: 60px;"></div>
+  </div>
+  <div style="height: 180px;"></div>
+</div>
+
+<!-- A min-content height is the height of the content at the box's width
+     (css-sizing-3 §2.1), so text in a column keeps the lines it wraps to. -->
+<div id="auto_min_size_text_keeps_wrapped_lines" data-errata="None"
+     style="width: 50px; height: 20px;">
+  <div style="flex-shrink: 1;">aaaa aaaa aaaa</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_nested_text_keeps_wrapped_lines" data-errata="None"
+     style="width: 50px; height: 20px;">
+  <div style="flex-shrink: 1;">
+    <div style="margin-bottom: 5px;">aaaa aaaa aaaa</div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<!-- The text wraps at its own content width: the width it states, or the
+     container's less its margins, less its padding and border. -->
+<div id="auto_min_size_text_wraps_inside_margin_and_padding" data-errata="None"
+     style="width: 110px; height: 20px;">
+  <div style="flex-shrink: 1; margin: 0 10px; padding: 0 20px;">aaaa aaaa aaaa</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_text_wraps_at_stated_width" data-errata="None"
+     style="width: 110px; height: 20px;">
+  <div style="flex-shrink: 1; width: 50%; padding: 0 5px;">aaaa aaaa aaaa</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_text_wraps_at_stated_content_box_width" data-errata="None"
+     style="width: 200px; height: 20px;">
+  <div style="flex-shrink: 1; box-sizing: content-box; width: 90px; padding: 0 20px;">aaaa aaaa aaaa</div>
+  <div style="height: 15px;"></div>
+</div>
+
+<!-- The width of each box above the text counts, and the text's own minimum
+     and maximum. -->
+<div id="auto_min_size_text_wraps_inside_padded_parent" data-errata="None"
+     style="width: 110px; height: 20px;">
+  <div style="flex-shrink: 1; padding: 0 30px;">
+    <div>aaaa aaaa aaaa</div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<!-- A percentage margin below the item resolves against the width of the box
+     around it: the item's content is 150 wide, so the margin is 15. -->
+<div id="auto_min_size_percent_margin_resolves_against_parent_content_width" data-errata="None"
+     style="width: 200px; height: 50px;">
+  <div style="flex-shrink: 1; padding-left: 50px;">
+    <div style="height: 10px; margin-top: 10%;"></div>
+  </div>
+  <div style="height: 40px;"></div>
+</div>
+
+<div id="auto_min_size_text_fits_wider_parent" data-errata="None"
+     style="width: 50px; height: 15px;">
+  <div style="flex-shrink: 1;">
+    <div style="width: 200px;">
+      <div>aaaa aaaa aaaa</div>
+    </div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_text_fits_min_width" data-errata="None"
+     style="width: 50px; height: 15px;">
+  <div style="flex-shrink: 1; min-width: 200px;">aaaa aaaa aaaa</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="auto_min_size_text_wraps_at_max_width" data-errata="None"
+     style="width: 200px; height: 20px;">
+  <div style="flex-shrink: 1; max-width: 50px;">aaaa aaaa aaaa</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<!-- Below a row the width is unknown, but text still wraps at its max-width. -->
+<div id="auto_min_size_text_below_row_wraps_at_max_width" data-errata="None"
+     style="width: 200px; height: 20px;">
+  <div style="flex-shrink: 1; flex-direction: row;">
+    <div style="max-width: 50px;">aaaa aaaa aaaa</div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<!-- A row's children can be wider than the row, so text below one is not
+     taken to wrap. -->
+<div id="auto_min_size_text_below_row_is_not_wrapped" data-errata="None"
+     style="width: 50px; height: 15px;">
+  <div style="flex-shrink: 1;">
+    <div style="flex-direction: row;">
+      <div>
+        <div>aaaa aaaa aaaa</div>
+        <div style="width: 200px;"></div>
+      </div>
+    </div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<!-- A wrapping column's text still takes its height at the column's width,
+     though its line then stretches it wider. -->
+<div id="auto_min_size_text_in_wrapping_column_keeps_wrapped_lines" data-errata="None"
+     style="width: 50px; height: 15px;">
+  <div style="flex-shrink: 1; flex-wrap: wrap;">
+    <div>aaaa aaaa aaaa</div>
+    <div style="width: 200px;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>

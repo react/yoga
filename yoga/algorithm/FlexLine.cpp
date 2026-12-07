@@ -17,11 +17,12 @@ namespace facebook::yoga {
 FlexLine calculateFlexLine(
     yoga::Node* const node,
     const Direction ownerDirection,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerWidth,
     const float availableInnerMainDim,
-    Node::LayoutableChildren::Iterator& iterator,
+    OrderedChildren::Iterator& iterator,
+    const OrderedChildren::Iterator childrenEnd,
     const size_t lineCount) {
   std::vector<yoga::Node*> itemsInFlow;
   itemsInFlow.reserve(node->getChildCount());
@@ -40,7 +41,6 @@ FlexLine calculateFlexLine(
   const float gap =
       node->style().computeGapForAxis(mainAxis, availableInnerMainDim);
 
-  const auto childrenEnd = node->getLayoutChildren().end();
   // Add items to the current line until it's full or we run out of items.
   for (; iterator != childrenEnd; iterator++) {
     auto child = *iterator;
@@ -71,8 +71,8 @@ FlexLine calculateFlexLine(
             direction,
             mainAxis,
             child->getLayout().computedFlexBasis,
-            mainAxisOwnerSize,
-            ownerWidth)
+            itemOwnerMainSize,
+            itemOwnerWidth)
             .unwrap();
 
     const float requiredMainDim = sizeConsumedIncludingMinConstraint +

@@ -6,10 +6,11 @@ import Playground from '@site/src/components/Playground';
 
 # Align Content
 
-Align content defines the distribution of lines along the cross-axis. This only
-has effect when items are wrapped to multiple lines using [flex wrap](/docs/styling/flex-wrap).
+Align content controls the distribution of wrapped [flex lines](/docs/styling/flex-wrap) along the cross axis and [grid rows](/docs/styling/display) along the block axis.
 
-**Flex start (default)**: Align wrapped lines to the start of the container's cross axis.
+**Normal (default)** uses `Auto` in Yoga. It behaves like `FlexStart` for flex lines and stretches auto grid rows. With `UseWebDefaults`, the default is `Stretch`.
+
+**Flex start**: Align wrapped lines to the start of the container's cross axis.
 
 **Flex end**: Align wrapped lines to the end of the container's cross axis.
 

@@ -15,7 +15,7 @@ export type LayoutMetrics = {
   left: number;
   width: number;
   height: number;
-  overflow?: 'visible' | 'hidden' | 'scroll';
+  overflow?: 'visible' | 'hidden' | 'scroll' | 'clip';
   display?: 'flex' | 'none' | 'contents';
   children?: LayoutMetrics[];
 };

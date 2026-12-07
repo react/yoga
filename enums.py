@@ -30,7 +30,7 @@ ENUMS = {
         "Start",
         "End",
     ],
-    "Overflow": ["Visible", "Hidden", "Scroll"],
+    "Overflow": ["Visible", "Hidden", "Scroll", "Clip"],
     "Align": [
         "Auto",
         "FlexStart",
@@ -71,7 +71,18 @@ ENUMS = {
         "FixFlexBasisFitContent",
     ],
     "Gutter": ["Column", "Row", "All"],
-    "GridTrackType": ["Auto", "Points", "Percent", "Fr", "Minmax"],
+    "GridTrackType": [
+        "Auto",
+        "Points",
+        "Percent",
+        "Fr",
+        "Minmax",
+        "MaxContent",
+        # Takes the limit, in points
+        "FitContent",
+    ],
+    "GridAutoFlow": ["Row", "RowDense", "Column", "ColumnDense"],
+    "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
     # Known incorrect behavior which can be enabled for compatibility
     "Errata": [
         # Default: Standards conformant mode
@@ -100,6 +111,57 @@ ENUMS = {
         # default on new configs to preserve the pre-fix geometry. Clear this
         # bit to opt into the spec-correct single distribution.
         ("FlexFirstPassUsesRunningTotals", 1 << 4),
+        # Keep a row that is sized to fit its content at its max-content
+        # width when that is wider than the space available, so its items
+        # overflow instead of shrinking. Set by default on new configs to
+        # preserve existing layouts. Clear this bit to give the row the
+        # available width, or its min-content width if that is larger, and
+        # shrink its items to fit (CSS Sizing 3 §2.1). A row that is an item of
+        # a row then has its max-content width as its flex base size.
+        ("FitContentRowKeepsMaxContentWidth", 1 << 5),
+        # Resolve a child's percentage height, min-height, max-height or
+        # column flex basis against the height available to its owner even
+        # when the owner's height is indefinite, where CSS has the percentage
+        # behave as `auto` (CSS 2.1 §10.5, §10.7). The owner's config decides. Set by
+        # default on new configs to preserve the previous geometry. Clear this
+        # bit to resolve these percentages only against a definite height.
+        ("PercentHeightAgainstIndefiniteOwner", 1 << 6),
+        # Grow and shrink every flex item from its flex basis clamped by its
+        # minimum and maximum main sizes, where CSS starts an item that can
+        # flex from its unclamped flex base size and applies the minimum and
+        # maximum to the result (css-flexbox-1 §9.7). Set by default on new
+        # configs to preserve the previous geometry. Clear this bit to flex
+        # from the flex base size.
+        ("FlexFromClampedFlexBasis", 1 << 8),
+        # Leave the percentage widths, margins, paddings and offsets of the
+        # children of a box sized by its content unresolved, or resolved against
+        # the width available to the box, instead of against the width its
+        # content gives it (CSS Sizing 3 §5.2.1). Set by default on new configs
+        # to preserve existing layouts. Clearing it currently fixes a root that
+        # has no definite width: it is measured first and then laid out at that
+        # width.
+        ("ContentSizedPercentWidthUnresolved", 1 << 9),
+        # Resolve the percentages in a flex item's minimum and maximum main
+        # sizes against the size of its container's owner, where CSS resolves
+        # them against the container (CSS 2.1 §10.4, §10.7). Set by default on
+        # new configs to preserve the previous geometry. Clear this bit to
+        # resolve them against the container.
+        ("FlexItemPercentMinMaxAgainstContainerOwner", 1 << 7),
+        # Transfer a flex item's aspect ratio using its border box for either box
+        # sizing mode. Set by default to preserve existing layouts.
+        ("FlexAspectRatioUsesBorderBox", 1 << 10),
+        # Let the flex item's aspect ratio override definite and stretched cross
+        # sizes. Set by default to preserve existing layouts.
+        ("FlexAspectRatioOverridesCrossSize", 1 << 11),
+        # Keep Yoga's legacy distribution of free space, which floors a line's
+        # total grow factor to one, and the zero flex basis of a sole flexible
+        # item in a container with an exact main size. CSS gives the items that
+        # can still flex only the fraction of the initial free space that their
+        # flex factors give when those sum below one (css-flexbox-1 §9.7). Set
+        # by default on new configs to preserve existing layouts. Clear this bit
+        # to apply that fraction in each distribution pass, with the first pass
+        # dividing by one snapshot of the line's totals.
+        ("FlexFactorSumBelowOneIgnored", 1 << 12),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior
@@ -119,6 +181,8 @@ KOTLIN_ENUM_NAMES = {
     "Errata",
     "ExperimentalFeature",
     "FlexDirection",
+    "GridAutoFlow",
+    "GridAutoRepeat",
     "GridTrackType",
     "Gutter",
     "Justify",

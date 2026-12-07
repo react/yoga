@@ -1,0 +1,67 @@
+<div id="aspect_ratio_respects_explicit_height_with_percent_flex_basis" data-errata="None" style="width: 180px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-basis: 25%; min-width: 0; height: 40px; aspect-ratio: 2;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_explicit_width_in_content_sized_root" data-errata="None" style="height: 200px; align-items: flex-start;">
+  <div style="flex-basis: 35px; left: 0%; width: 40px; aspect-ratio: 2;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_stretch_in_nested_column" data-errata="None" style="width: 100px;">
+  <div style="height: 200px;">
+    <div style="flex-basis: 70px; aspect-ratio: 2; margin: 0 5px;"></div>
+    <div style="flex-basis: 60px; width: max-content; aspect-ratio: 1;">
+      <div style="width: 20px; height: 10px;"></div>
+    </div>
+    <div style="width: 100px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="aspect_ratio_respects_stretch_in_content_sized_row" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 40px; aspect-ratio: 2; margin: 2px 0;"></div>
+  <div style="width: 20px; height: 40px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_stretch_with_wrapping" data-errata="None" style="width: 100px; height: 100px; flex-direction: row; flex-wrap: wrap; align-content: space-between;">
+  <div style="flex-basis: 40px; aspect-ratio: 2;"></div>
+  <div style="width: 60px; height: 30px;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_stretch_when_width_shrinks_to_zero" data-errata="None" style="width: 350px; height: 350px;">
+  <div style="flex-direction: row;">
+    <div style="aspect-ratio: 22 / 24; min-width: 0; flex-shrink: 3;">
+      <div style="width: 10px; height: 100%;"></div>
+    </div>
+    <div style="width: 600px; height: 23px;"></div>
+  </div>
+</div>
+
+<div id="aspect_ratio_respects_auto_margin_in_wrapping_row" data-errata="None" style="width: 100px; height: 100px; flex-direction: row; flex-wrap: wrap; align-content: space-between;">
+  <div style="flex-basis: 40px; aspect-ratio: 2; margin-top: auto;"></div>
+  <div style="width: 60px; height: 30px;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_auto_margin_when_computing_basis" data-errata="None" style="width: 200px; height: 100px; flex-direction: row;">
+  <div style="aspect-ratio: 2; margin-top: auto;"></div>
+  <div style="width: 20px; height: 30px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_wrap_when_computing_basis" data-errata="None" style="width: 200px; height: 100px; flex-direction: row; flex-wrap: wrap; align-content: stretch;">
+  <div style="aspect-ratio: 2;"></div>
+  <div style="width: 20px; height: 30px;"></div>
+</div>
+
+<div id="content_box_max_height_with_percent_padding_in_content_sized_column" data-errata="None"
+  style="height: 200px; max-width: 150px;">
+  <div style="flex-basis: 25%; flex-grow: 0.5; flex-shrink: 1; min-height: 0; max-height: 55px;
+    box-sizing: content-box; padding-top: 10%; aspect-ratio: 2;"></div>
+  <div style="width: 150px; height: 20px;"></div>
+</div>
+
+<div id="aspect_ratio_respects_percent_width_at_measured_cross_size" data-errata="None" style="max-width: 100px; height: 100px; align-items: flex-start;">
+  <div style="width: 50%; flex-basis: 20px; min-height: 0; aspect-ratio: 1;"></div>
+  <div style="width: 100px; height: 10px;"></div>
+</div>

@@ -10,6 +10,7 @@
 #include <cassert>
 #include <cstdint>
 
+#include <yoga/YGMacros.h>
 #include <yoga/numeric/FloatOptional.h>
 #include <yoga/style/SmallValueBuffer.h>
 #include <yoga/style/StyleLength.h>
@@ -121,6 +122,10 @@ class StyleValuePool {
     }
   }
 
+  // Exported because the inline methods of the exported Style call it
+  YG_EXPORT FloatOptional
+  resolveLength(StyleValueHandle handle, float referenceLength) const;
+
   float getStoredValue(StyleValueHandle handle) const {
     assert(
         handle.type() == StyleValueHandle::Type::Point ||
@@ -179,9 +184,8 @@ class StyleValuePool {
   static constexpr bool isIntegerPackable(float f) {
     constexpr uint16_t kMaxInlineAbsValue = (1 << 11) - 1;
 
-    auto i = static_cast<int32_t>(f);
-    return static_cast<float>(i) == f && i >= -kMaxInlineAbsValue &&
-        i <= +kMaxInlineAbsValue;
+    return f >= -kMaxInlineAbsValue && f <= +kMaxInlineAbsValue &&
+        static_cast<float>(static_cast<int32_t>(f)) == f;
   }
 
   static constexpr uint16_t packInlineInteger(float value) {

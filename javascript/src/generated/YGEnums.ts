@@ -63,6 +63,14 @@ export enum Errata {
   AbsolutePercentAgainstInnerSize = 4,
   MinSizeUndefinedInsteadOfAuto = 8,
   FlexFirstPassUsesRunningTotals = 16,
+  FitContentRowKeepsMaxContentWidth = 32,
+  PercentHeightAgainstIndefiniteOwner = 64,
+  FlexFromClampedFlexBasis = 256,
+  ContentSizedPercentWidthUnresolved = 512,
+  FlexItemPercentMinMaxAgainstContainerOwner = 128,
+  FlexAspectRatioUsesBorderBox = 1024,
+  FlexAspectRatioOverridesCrossSize = 2048,
+  FlexFactorSumBelowOneIgnored = 4096,
   All = 2147483647,
   Classic = 2147483646,
 }
@@ -79,12 +87,27 @@ export enum FlexDirection {
   RowReverse = 3,
 }
 
+export enum GridAutoFlow {
+  Row = 0,
+  RowDense = 1,
+  Column = 2,
+  ColumnDense = 3,
+}
+
+export enum GridAutoRepeat {
+  None = 0,
+  AutoFill = 1,
+  AutoFit = 2,
+}
+
 export enum GridTrackType {
   Auto = 0,
   Points = 1,
   Percent = 2,
   Fr = 3,
   Minmax = 4,
+  MaxContent = 5,
+  FitContent = 6,
 }
 
 export enum Gutter {
@@ -130,6 +153,7 @@ export enum Overflow {
   Visible = 0,
   Hidden = 1,
   Scroll = 2,
+  Clip = 3,
 }
 
 export enum PositionType {
@@ -192,6 +216,14 @@ const constants = {
   ERRATA_ABSOLUTE_PERCENT_AGAINST_INNER_SIZE: Errata.AbsolutePercentAgainstInnerSize,
   ERRATA_MIN_SIZE_UNDEFINED_INSTEAD_OF_AUTO: Errata.MinSizeUndefinedInsteadOfAuto,
   ERRATA_FLEX_FIRST_PASS_USES_RUNNING_TOTALS: Errata.FlexFirstPassUsesRunningTotals,
+  ERRATA_FIT_CONTENT_ROW_KEEPS_MAX_CONTENT_WIDTH: Errata.FitContentRowKeepsMaxContentWidth,
+  ERRATA_PERCENT_HEIGHT_AGAINST_INDEFINITE_OWNER: Errata.PercentHeightAgainstIndefiniteOwner,
+  ERRATA_FLEX_FROM_CLAMPED_FLEX_BASIS: Errata.FlexFromClampedFlexBasis,
+  ERRATA_CONTENT_SIZED_PERCENT_WIDTH_UNRESOLVED: Errata.ContentSizedPercentWidthUnresolved,
+  ERRATA_FLEX_ITEM_PERCENT_MIN_MAX_AGAINST_CONTAINER_OWNER: Errata.FlexItemPercentMinMaxAgainstContainerOwner,
+  ERRATA_FLEX_ASPECT_RATIO_USES_BORDER_BOX: Errata.FlexAspectRatioUsesBorderBox,
+  ERRATA_FLEX_ASPECT_RATIO_OVERRIDES_CROSS_SIZE: Errata.FlexAspectRatioOverridesCrossSize,
+  ERRATA_FLEX_FACTOR_SUM_BELOW_ONE_IGNORED: Errata.FlexFactorSumBelowOneIgnored,
   ERRATA_ALL: Errata.All,
   ERRATA_CLASSIC: Errata.Classic,
   EXPERIMENTAL_FEATURE_WEB_FLEX_BASIS: ExperimentalFeature.WebFlexBasis,
@@ -200,11 +232,20 @@ const constants = {
   FLEX_DIRECTION_COLUMN_REVERSE: FlexDirection.ColumnReverse,
   FLEX_DIRECTION_ROW: FlexDirection.Row,
   FLEX_DIRECTION_ROW_REVERSE: FlexDirection.RowReverse,
+  GRID_AUTO_FLOW_ROW: GridAutoFlow.Row,
+  GRID_AUTO_FLOW_ROW_DENSE: GridAutoFlow.RowDense,
+  GRID_AUTO_FLOW_COLUMN: GridAutoFlow.Column,
+  GRID_AUTO_FLOW_COLUMN_DENSE: GridAutoFlow.ColumnDense,
+  GRID_AUTO_REPEAT_NONE: GridAutoRepeat.None,
+  GRID_AUTO_REPEAT_AUTO_FILL: GridAutoRepeat.AutoFill,
+  GRID_AUTO_REPEAT_AUTO_FIT: GridAutoRepeat.AutoFit,
   GRID_TRACK_TYPE_AUTO: GridTrackType.Auto,
   GRID_TRACK_TYPE_POINTS: GridTrackType.Points,
   GRID_TRACK_TYPE_PERCENT: GridTrackType.Percent,
   GRID_TRACK_TYPE_FR: GridTrackType.Fr,
   GRID_TRACK_TYPE_MINMAX: GridTrackType.Minmax,
+  GRID_TRACK_TYPE_MAX_CONTENT: GridTrackType.MaxContent,
+  GRID_TRACK_TYPE_FIT_CONTENT: GridTrackType.FitContent,
   GUTTER_COLUMN: Gutter.Column,
   GUTTER_ROW: Gutter.Row,
   GUTTER_ALL: Gutter.All,
@@ -232,6 +273,7 @@ const constants = {
   OVERFLOW_VISIBLE: Overflow.Visible,
   OVERFLOW_HIDDEN: Overflow.Hidden,
   OVERFLOW_SCROLL: Overflow.Scroll,
+  OVERFLOW_CLIP: Overflow.Clip,
   POSITION_TYPE_STATIC: PositionType.Static,
   POSITION_TYPE_RELATIVE: PositionType.Relative,
   POSITION_TYPE_ABSOLUTE: PositionType.Absolute,

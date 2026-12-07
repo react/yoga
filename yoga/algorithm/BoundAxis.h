@@ -21,6 +21,9 @@ inline float paddingAndBorderForAxis(
     const FlexDirection axis,
     const Direction direction,
     const float widthSize) {
+  if (!node->style().hasPaddingOrBorder()) {
+    return 0.0f;
+  }
   return node->style().computeInlineStartPaddingAndBorder(
              axis, direction, widthSize) +
       node->style().computeInlineEndPaddingAndBorder(
@@ -62,6 +65,9 @@ inline FloatOptional boundAxisWithinMinAndMax(
 
 // Like boundAxisWithinMinAndMax but also ensures that the value doesn't
 // go below the padding and border amount.
+#if __has_cpp_attribute(gnu::always_inline)
+[[gnu::always_inline]]
+#endif
 inline float boundAxis(
     const yoga::Node* const node,
     const FlexDirection axis,

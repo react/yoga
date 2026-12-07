@@ -1,0 +1,195 @@
+<div
+  id="grid_auto_height_with_padding"
+  style="
+    display: grid;
+    width: 100px;
+    padding: 20px;
+    grid-template-rows: 20px;
+  ">
+  <div></div>
+</div>
+
+<div
+  id="grid_auto_width_with_padding_and_border"
+  style="
+    display: grid;
+    padding: 20px;
+    border-width: 5px;
+    grid-template-columns: 30px;
+    grid-template-rows: 20px;
+  ">
+  <div></div>
+</div>
+
+<div
+  id="grid_auto_height_with_padding_min_height"
+  style="
+    display: grid;
+    width: 100px;
+    padding: 10px;
+    min-height: 100px;
+    grid-template-rows: 20px;
+    align-content: center;
+  ">
+  <div></div>
+</div>
+
+<div
+  id="grid_auto_height_with_padding_max_height"
+  style="
+    display: grid;
+    width: 100px;
+    padding: 10px;
+    max-height: 50px;
+    grid-template-rows: 60px;
+    align-content: end;
+  ">
+  <div></div>
+</div>
+
+<div id="grid_auto_size_with_padding_in_flex_container" style="width: 200px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      padding: 20px;
+      grid-template-columns: 30px 30px;
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+  <div style="height: 10px; width: 10px"></div>
+</div>
+
+<div
+  id="grid_auto_height_content_box_with_padding_min_height"
+  style="
+    display: grid;
+    box-sizing: content-box;
+    width: 100px;
+    padding: 10px;
+    min-height: 100px;
+    grid-template-rows: 20px;
+  ">
+  <div></div>
+</div>
+
+<div
+  id="grid_fit_content_height_rows_of_scroll_containers"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div style="display: grid; width: 100px; row-gap: 10px">
+    <div style="overflow: hidden"><div style="height: 40px"></div></div>
+    <div style="overflow: hidden"><div style="height: 60px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_height_minmax_rows"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div style="display: grid; width: 100px; grid-template-rows: minmax(20px, 50px) minmax(10px, 30px)">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_height_minmax_rows_max_height"
+  style="width: 200px; height: 300px; flex-direction: row; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      width: 100px;
+      max-height: 60px;
+      grid-template-rows: minmax(20px, 50px) minmax(10px, 30px);
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_to_available"
+  style="width: 100px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      padding: 0 10px;
+      grid-template-columns: minmax(20px, 80px) minmax(20px, 80px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_columns_of_scroll_containers"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: auto auto">
+    <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+    <div style="overflow: hidden"><div style="width: 80px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_not_below_min_content"
+  style="width: 100px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      grid-template-columns: 60px minmax(60px, 90px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_percentage_column"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: 30%">
+    <div style="overflow: hidden"><div style="width: 150px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_percentage_column_not_below_min_content"
+  style="width: 100px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: 30%">
+    <div style="width: 150px; height: 20px"></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_clamped_rows_follow_columns"
+  style="width: 50px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: minmax(20px, 80px)">
+    <div style="aspect-ratio: 1"></div>
+  </div>
+  <div style="width: 10px; height: 10px"></div>
+</div>
+
+<div
+  id="grid_fit_content_width_columns_of_scroll_containers"
+  style="width: 300px; align-items: flex-start">
+  <div style="display: grid; grid-template-columns: auto auto; column-gap: 10px">
+    <div style="overflow: hidden"><div style="width: 40px; height: 20px"></div></div>
+    <div style="overflow: hidden"><div style="width: 60px; height: 20px"></div></div>
+  </div>
+</div>
+
+<div
+  id="grid_fit_content_width_minmax_columns_max_width"
+  style="width: 300px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      max-width: 100px;
+      grid-template-columns: minmax(20px, 80px) minmax(20px, 80px);
+      grid-template-rows: 20px;
+    ">
+    <div></div>
+    <div></div>
+  </div>
+</div>
