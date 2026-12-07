@@ -346,6 +346,46 @@ TEST_F(EventTest, unconstrained_fit_content_width_measure_is_reused) {
   YGNodeFreeRecursive(root);
 }
 
+TEST_F(EventTest, max_content_measure_is_reused_for_fit_content_height) {
+  // Scroll content is measured as max-content, then laid out at that height,
+  // which measures each row again with a FitContent height. A row's
+  // max-content measurement already answers that, also when the FitContent
+  // measurement of the previous layout filled its available height (the row
+  // was the only one).
+  auto root = YGNodeNew();
+  YGNodeStyleSetOverflow(root, YGOverflowScroll);
+  YGNodeStyleSetWidth(root, 400);
+  YGNodeStyleSetHeight(root, 100);
+  auto content = YGNodeNew();
+  YGNodeInsertChild(root, content, 0);
+  auto row = YGNodeNew();
+  YGNodeInsertChild(content, row, 0);
+  auto cell = YGNodeNew();
+  YGNodeStyleSetHeight(cell, 50);
+  YGNodeInsertChild(row, cell, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  auto secondRow = YGNodeNew();
+  YGNodeInsertChild(content, secondRow, 1);
+  auto secondCell = YGNodeNew();
+  YGNodeStyleSetHeight(secondCell, 50);
+  YGNodeInsertChild(secondRow, secondCell, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  LayoutData layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+
+  // The content twice (max-content, then at its height), the new row three
+  // times and its cell once; not the first row again.
+  ASSERT_EQ(layoutData.measures, 6);
+  ASSERT_EQ(YGNodeLayoutGetHeight(row), 50);
+  ASSERT_EQ(YGNodeLayoutGetTop(secondRow), 50);
+
+  YGNodeFreeRecursive(root);
+}
+
 TEST_F(EventTest, layout_events_has_max_measure_cache) {
   auto root = YGNodeNew();
   auto a = YGNodeNew();

@@ -174,10 +174,10 @@ static bool mayDependOnAvailableSize(
   return anyLayoutChildMayDependOnAvailableSize(node, dimension);
 }
 
-// Whether a cached FitContent measurement gives the result a FitContent
-// measurement under `availableSize` would: its constraint didn't apply (the
-// measured size plus margin stayed below its limit) and the measured size
-// still fits the new limit. Only holds for a
+// Whether a cached measurement gives the result a FitContent measurement
+// under `availableSize` would: its constraint didn't apply (it was taken as
+// max-content, or the measured size plus margin stayed below its FitContent
+// limit) and the measured size still fits the new limit. Only holds for a
 // node that doesn't read its available size (see mayDependOnAvailableSize).
 static bool unconstrainedMeasurementFits(
     const CachedMeasurement& cached,
@@ -193,7 +193,7 @@ static bool unconstrainedMeasurementFits(
   switch (dimension == Dimension::Width ? cached.widthSizingMode
                                         : cached.heightSizingMode) {
     case SizingMode::MaxContent:
-      return false;
+      return outerSize <= availableSize;
     case SizingMode::FitContent:
       return yoga::isDefined(cachedAvailableSize) &&
           outerSize < cachedAvailableSize - kUnconstrainedEpsilon &&
