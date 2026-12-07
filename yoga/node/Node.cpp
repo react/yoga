@@ -261,10 +261,6 @@ void Node::setLayoutPadding(float padding, PhysicalEdge edge) {
   layout_.setPadding(edge, padding);
 }
 
-void Node::setLayoutLastOwnerDirection(Direction direction) {
-  layout_.lastOwnerDirection = direction;
-}
-
 void Node::setLayoutPosition(float position, PhysicalEdge edge) {
   layout_.setPosition(edge, position);
 }
