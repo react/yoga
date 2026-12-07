@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -350,8 +351,11 @@ static uint64_t hashLayout(
         YGNodeLayoutGetTop(node),
         YGNodeLayoutGetWidth(node),
         YGNodeLayoutGetHeight(node)}) {
-    uint32_t bits = 0x7fc00000;
-    if (!std::isnan(value)) {
+    // All NaNs hash the same, and so do 0 and -0
+    uint32_t bits = 0;
+    if (std::isnan(value)) {
+      bits = 0x7fc00000;
+    } else if (value != 0.0f) {
       std::memcpy(&bits, &value, sizeof(bits));
     }
     for (int i = 0; i < 4; i++) {
@@ -504,12 +508,16 @@ static void benchmarkCapture(const std::filesystem::path& capturePath) {
   printBenchmarkResult(captureName + " total", totalDurations);
 
   // Each repetition builds a new tree, so all repetitions give the same layouts
-  printf("Layout hash: %016llx\n", (unsigned long long)result.layoutHash);
+  printf(
+      "Layout hash: %016llx\n",
+      static_cast<unsigned long long>(result.layoutHash));
   std::cout << "Measure calls: " << gMeasureCalls / repetitions << " per run"
             << std::endl;
   gMeasureCalls = 0;
   if (gOptions.relayout) {
-    printf("Relayout hash: %016llx\n", (unsigned long long)result.relayoutHash);
+    printf(
+        "Relayout hash: %016llx\n",
+        static_cast<unsigned long long>(result.relayoutHash));
     std::cout << "Relayout measure calls: "
               << gRelayoutMeasureCalls / repetitions << " per run"
               << std::endl;

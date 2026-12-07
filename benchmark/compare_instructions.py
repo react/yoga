@@ -53,7 +53,7 @@ class Run:
     instructions: int
     # Reads and writes that miss the first-level data cache
     l1_data_misses: int
-    # Instruction and data accesses that miss the last-level cache
+    # Reads and writes that miss the last-level cache
     last_level_misses: int
     # The values below are None when the benchmark program does not report them,
     # because it was built from a base that is older than they are.
@@ -69,7 +69,9 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
         command = [
             os.environ.get("VALGRIND", "valgrind"),
             "--tool=callgrind",
-            *CACHE_OPTIONS,
+            # Only the first layout reports cache misses. The simulation does
+            # not change the instruction count, so relayout runs skip it.
+            *([] if relayout else CACHE_OPTIONS),
             "--collect-atstart=no",
             "--toggle-collect=YGNodeCalculateLayout",
             f"--callgrind-out-file={out_file}",
@@ -111,9 +113,7 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
     return Run(
         instructions=counts["Ir"],
         l1_data_misses=counts.get("D1mr", 0) + counts.get("D1mw", 0),
-        last_level_misses=counts.get("ILmr", 0)
-        + counts.get("DLmr", 0)
-        + counts.get("DLmw", 0),
+        last_level_misses=counts.get("DLmr", 0) + counts.get("DLmw", 0),
         measure_calls=output_count("Measure calls"),
         layout_hash=output("Layout hash"),
         relayout_measure_calls=output_count("Relayout measure calls"),
@@ -169,13 +169,12 @@ def main() -> int:
             base = run_benchmark(args.base, capture, errata, relayout=False)
             head = run_benchmark(args.head, capture, errata, relayout=False)
             # A base benchmark program without the layout hash does not know
-            # --relayout either
-            base_relayout = (
-                run_benchmark(args.base, capture, errata, relayout=True)
-                if base.layout_hash is not None
-                else None
-            )
-            head_relayout = run_benchmark(args.head, capture, errata, relayout=True)
+            # --relayout either, and then there is nothing to compare with.
+            base_relayout = None
+            head_relayout = None
+            if base.layout_hash is not None:
+                base_relayout = run_benchmark(args.base, capture, errata, relayout=True)
+                head_relayout = run_benchmark(args.head, capture, errata, relayout=True)
 
             change = percent_change(base.instructions, head.instructions)
             flag = ""
@@ -189,7 +188,7 @@ def main() -> int:
 
             # The relayout run repeats the first layout, which gives the same
             # counts as the run without relayouts.
-            if base_relayout is None:
+            if base_relayout is None or head_relayout is None:
                 relayout_rows.append(f"| {capture.stem} | {label} | n/a | n/a | |")
             else:
                 base_count = base_relayout.instructions - base.instructions
@@ -219,7 +218,7 @@ def main() -> int:
                 capture.stem,
                 label,
                 base_relayout.relayout_measure_calls if base_relayout else None,
-                head_relayout.relayout_measure_calls,
+                head_relayout.relayout_measure_calls if head_relayout else None,
             )
             relayout_measure_rows.append(row)
             if increased:
@@ -238,14 +237,22 @@ def main() -> int:
                 f"| {ll_change:+.2f}% |"
             )
 
-            layouts_compared = base.layout_hash is not None
-            if layouts_compared and base.layout_hash != head.layout_hash:
-                layout_changes.append(f"First layout in {name}")
-            if (
-                base_relayout is not None
-                and base_relayout.relayout_hash != head_relayout.relayout_hash
-            ):
-                layout_changes.append(f"Relayouts in {name}")
+            # Compare only hashes that both programs reported
+            hashes = [(base.layout_hash, head.layout_hash, "First layout")]
+            if base_relayout is not None and head_relayout is not None:
+                hashes.append(
+                    (
+                        base_relayout.relayout_hash,
+                        head_relayout.relayout_hash,
+                        "Relayouts",
+                    )
+                )
+            for base_hash, head_hash, layouts in hashes:
+                if base_hash is None or head_hash is None:
+                    continue
+                layouts_compared = True
+                if base_hash != head_hash:
+                    layout_changes.append(f"{layouts} in {name}")
 
     if not layouts_compared:
         layout_report = [
