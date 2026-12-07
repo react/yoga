@@ -3241,10 +3241,12 @@ void calculateLayout(
   Event::publish<Event::LayoutPassStart>(node);
   LayoutData markerData = {};
 
-  // Opt-in two-sweep fast path (YGFastPathSetEnabled) for trees that only use
-  // features it supports. It also rounds to the pixel grid. Otherwise record
-  // pending changes for it and continue with the regular algorithm.
-  if (fastPathEnabled() &&
+  // Two-sweep fast path (on by default, YGFastPathSetEnabled) for trees that
+  // only use features it supports. It also rounds to the pixel grid. It does
+  // not publish per-node events, so it steps aside while anyone subscribes to
+  // them. Otherwise record pending changes for it and continue with the
+  // regular algorithm.
+  if (fastPathEnabled() && !Event::hasSubscribers() &&
       tryFastPathLayout(node, ownerWidth, ownerHeight, ownerDirection)) {
     Event::publish<Event::LayoutPassEnd>(node, {&markerData});
     return;

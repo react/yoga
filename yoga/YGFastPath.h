@@ -6,13 +6,17 @@
  */
 
 /*
- * Experimental two-sweep fast path for YGNodeCalculateLayout.
+ * Two-sweep fast path for YGNodeCalculateLayout (enabled by default).
  *
- * When enabled, YGNodeCalculateLayout first checks whether the whole tree only
- * uses features the two-sweep algorithm supports (see FastPath.cpp). If so it
- * flattens the tree into arrays, lays it out with two linear sweeps (plus a
- * width-then-height pass for nodes with measure functions) and writes results
- * back into the nodes. Otherwise it falls back to the normal Yoga algorithm.
+ * YGNodeCalculateLayout first checks whether the whole tree only uses features
+ * the two-sweep algorithm supports (see FastPath.cpp). If so it flattens the
+ * tree into arrays, lays it out with two linear sweeps (plus a width-then-
+ * height pass for nodes with measure functions) and writes results back into
+ * the nodes. Otherwise it falls back to the normal Yoga algorithm. It also
+ * steps aside while layout events have subscribers and for configs with a
+ * clone callback (persistent trees).
+ *
+ * YGFastPathSetEnabled(false) turns it off for the whole process.
  */
 
 #pragma once
