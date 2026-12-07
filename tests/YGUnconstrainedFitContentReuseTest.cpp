@@ -6,9 +6,9 @@
  */
 
 // Laying out a tree again at another root size must give the layout a fresh
-// tree of the same styles gets at that size. The measurements an auto-height
-// child cached under a FitContent height that didn't constrain it are reused
-// when that height changes, so this builds random trees and compares both
+// tree of the same styles gets at that size. The measurements an auto-sized
+// child cached under a FitContent size that didn't constrain it are reused
+// when that size changes, so this builds random trees and compares both
 // layouts at several root heights and widths. The generator is seeded, so a
 // failure names the tree that produced it.
 //
@@ -113,20 +113,21 @@ YGSize measureText(
     YGMeasureMode widthMode,
     float height,
     YGMeasureMode heightMode) {
-  // A text-like leaf: a fixed amount of content wraps into lines of the
-  // available width.
+  // A text-like leaf: a fixed amount of content wraps into lines of whole
+  // characters, so a wrapped line is narrower than the available width.
   const auto chars =
       static_cast<float>(reinterpret_cast<intptr_t>(YGNodeGetContext(node)));
   const float charWidth = 7.0f;
   const float lineHeight = 18.0f;
-  float measuredWidth = chars * charWidth;
-  float lines = 1.0f;
+  float charsPerLine = chars;
   if (widthMode != YGMeasureModeUndefined && !std::isnan(width) &&
-      (widthMode == YGMeasureModeExactly || measuredWidth > width)) {
-    measuredWidth = std::fmax(width, 0.0f);
-    lines = std::ceil(chars * charWidth / std::fmax(width, charWidth));
+      width < chars * charWidth) {
+    charsPerLine = std::fmax(std::floor(width / charWidth), 1.0f);
   }
-  float measuredHeight = lines * lineHeight;
+  float measuredWidth = widthMode == YGMeasureModeExactly
+      ? std::fmax(width, 0.0f)
+      : charsPerLine * charWidth;
+  float measuredHeight = std::ceil(chars / charsPerLine) * lineHeight;
   if (heightMode != YGMeasureModeUndefined && !std::isnan(height) &&
       (heightMode == YGMeasureModeExactly || measuredHeight > height)) {
     measuredHeight = std::fmax(height, 0.0f);

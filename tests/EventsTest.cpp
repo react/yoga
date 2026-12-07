@@ -320,6 +320,32 @@ TEST_F(EventTest, absolute_percent_height_child_measure_is_reused) {
   YGNodeFreeRecursive(root);
 }
 
+TEST_F(EventTest, unconstrained_fit_content_width_measure_is_reused) {
+  // The same for a FitContent width, e.g. a cell in a horizontal list.
+  auto root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 1000);
+  YGNodeStyleSetHeight(root, 400);
+  auto container = YGNodeNew();
+  YGNodeInsertChild(root, container, 0);
+  auto content = YGNodeNew();
+  YGNodeStyleSetWidth(content, 50);
+  YGNodeInsertChild(container, content, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeStyleSetWidth(root, 1200);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  LayoutData layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+
+  ASSERT_EQ(layoutData.measures, 0);
+  ASSERT_EQ(YGNodeLayoutGetWidth(container), 50);
+
+  YGNodeFreeRecursive(root);
+}
+
 TEST_F(EventTest, layout_events_has_max_measure_cache) {
   auto root = YGNodeNew();
   auto a = YGNodeNew();

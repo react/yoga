@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
 
+#include <cmath>
+
 TEST(YogaTest, dont_cache_computed_flex_basis_between_layouts) {
   YGConfigRef config = YGConfigNew();
   YGConfigSetExperimentalFeatureEnabled(
@@ -482,6 +484,172 @@ TEST(
 
   YGNodeFreeRecursive(root);
   YGNodeFreeRecursive(freshRoot);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, percent_width_in_auto_container_relayout_on_root_width_change) {
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 1000);
+  YGNodeStyleSetHeight(root, 400);
+
+  YGNodeRef container = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(container, YGFlexDirectionRow);
+  YGNodeInsertChild(root, container, 0);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidthPercent(child, 50);
+  YGNodeStyleSetHeight(child, 10);
+  YGNodeInsertChild(container, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(500, YGNodeLayoutGetWidth(container));
+
+  YGNodeStyleSetWidth(root, 1200);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(600, YGNodeLayoutGetWidth(container));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(
+    YogaTest,
+    percent_padding_in_auto_container_relayout_on_root_width_change) {
+  // A child's percent padding resolves against the container's available
+  // width, not against the width the container is measured at.
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 400);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef container = YGNodeNewWithConfig(config);
+  YGNodeInsertChild(root, container, 0);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetPaddingPercent(child, YGEdgeLeft, 50);
+  YGNodeInsertChild(container, child, 0);
+
+  YGNodeRef grandchild = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(grandchild, 10);
+  YGNodeStyleSetHeight(grandchild, 10);
+  YGNodeInsertChild(child, grandchild, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(210, YGNodeLayoutGetWidth(container));
+
+  YGNodeStyleSetWidth(root, 600);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(310, YGNodeLayoutGetWidth(container));
+
+  YGNodeFreeRecursive(root);
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, partial_flex_grow_in_auto_row_relayout_on_root_width_change) {
+  // The row counterpart of the column case above.
+  YGConfigRef config = YGConfigNew();
+  YGConfigSetErrata(config, YGErrataStretchFlexBasis);
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 1000);
+  YGNodeStyleSetHeight(root, 400);
+
+  YGNodeRef container = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(container, YGFlexDirectionRow);
+  YGNodeStyleSetHeight(container, 100);
+  YGNodeInsertChild(root, container, 0);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(child, 100);
+  YGNodeStyleSetFlexGrow(child, 0.5f);
+  YGNodeInsertChild(container, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const float before = YGNodeLayoutGetWidth(container);
+
+  YGNodeStyleSetWidth(root, 1200);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const float after = YGNodeLayoutGetWidth(container);
+
+  YGNodeRef freshRoot = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(freshRoot, YGAlignFlexStart);
+  YGNodeStyleSetWidth(freshRoot, 1200);
+  YGNodeStyleSetHeight(freshRoot, 400);
+  YGNodeRef freshContainer = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(freshContainer, YGFlexDirectionRow);
+  YGNodeStyleSetHeight(freshContainer, 100);
+  YGNodeInsertChild(freshRoot, freshContainer, 0);
+  YGNodeRef freshChild = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(freshChild, 100);
+  YGNodeStyleSetFlexGrow(freshChild, 0.5f);
+  YGNodeInsertChild(freshContainer, freshChild, 0);
+  YGNodeCalculateLayout(freshRoot, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_NE(before, after);
+  ASSERT_FLOAT_EQ(YGNodeLayoutGetWidth(freshContainer), after);
+
+  YGNodeFreeRecursive(root);
+  YGNodeFreeRecursive(freshRoot);
+
+  YGConfigFree(config);
+}
+
+static YGSize measureWholeCharacters(
+    YGNodeConstRef,
+    float width,
+    YGMeasureMode widthMode,
+    float,
+    YGMeasureMode) {
+  // 15 characters of 7 points wrap into lines of whole characters, so a
+  // wrapped line is narrower than the available width.
+  const float chars = 15;
+  const float charWidth = 7;
+  const float lineHeight = 18;
+  float charsPerLine = chars;
+  if (widthMode != YGMeasureModeUndefined && width < chars * charWidth) {
+    charsPerLine = std::fmax(std::floor(width / charWidth), 1.0f);
+  }
+  return YGSize{
+      charsPerLine * charWidth, std::ceil(chars / charsPerLine) * lineHeight};
+}
+
+TEST(YogaTest, wrapped_text_in_auto_container_relayout_on_root_width_change) {
+  // Text measured below its available width still wraps on it: 15 characters
+  // of 7 points wrap into two lines of 77 points at 80 points available, and
+  // into one line of 105 points at 200.
+  YGConfigRef config = YGConfigNew();
+
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 80);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef container = YGNodeNewWithConfig(config);
+  YGNodeInsertChild(root, container, 0);
+
+  YGNodeRef text = YGNodeNewWithConfig(config);
+  YGNodeSetMeasureFunc(text, measureWholeCharacters);
+  YGNodeInsertChild(container, text, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(77, YGNodeLayoutGetWidth(container));
+  ASSERT_FLOAT_EQ(36, YGNodeLayoutGetHeight(text));
+
+  YGNodeStyleSetWidth(root, 200);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(105, YGNodeLayoutGetWidth(container));
+  ASSERT_FLOAT_EQ(18, YGNodeLayoutGetHeight(text));
+
+  YGNodeFreeRecursive(root);
 
   YGConfigFree(config);
 }

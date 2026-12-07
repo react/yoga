@@ -198,12 +198,14 @@ class YG_EXPORT Node : public ::YGNode {
   /**
    * Whether the last layout of this node found a value, on the node itself or
    * on a descendant that takes part in its layout, that is not known to be
-   * independent of the available height. A FitContent measurement of such a
-   * node may depend on the available height even when it doesn't fill it.
-   * True until the node has been laid out, and again once it is dirtied.
+   * independent of the available size in the given dimension. A FitContent
+   * measurement of such a node may depend on that available size even when it
+   * doesn't fill it. True until the node has been laid out, and again once it
+   * is dirtied.
    */
-  bool mayDependOnAvailableHeight() const {
-    return mayDependOnAvailableHeight_;
+  bool mayDependOnAvailableSize(Dimension dimension) const {
+    return dimension == Dimension::Width ? mayDependOnAvailableWidth_
+                                         : mayDependOnAvailableHeight_;
   }
 
   Style::SizeLength getProcessedDimension(Dimension dimension) const {
@@ -244,8 +246,14 @@ class YG_EXPORT Node : public ::YGNode {
     hasNewLayout_ = hasNewLayout;
   }
 
-  void setMayDependOnAvailableHeight(bool mayDependOnAvailableHeight) {
-    mayDependOnAvailableHeight_ = mayDependOnAvailableHeight;
+  void setMayDependOnAvailableSize(
+      Dimension dimension,
+      bool mayDependOnAvailableSize) {
+    if (dimension == Dimension::Width) {
+      mayDependOnAvailableWidth_ = mayDependOnAvailableSize;
+    } else {
+      mayDependOnAvailableHeight_ = mayDependOnAvailableSize;
+    }
   }
 
   void setNodeType(NodeType nodeType) {
@@ -395,6 +403,7 @@ class YG_EXPORT Node : public ::YGNode {
   bool isReferenceBaseline_ : 1 = false;
   bool isDirty_ : 1 = true;
   bool alwaysFormsContainingBlock_ : 1 = false;
+  bool mayDependOnAvailableWidth_ : 1 = true;
   bool mayDependOnAvailableHeight_ : 1 = true;
   NodeType nodeType_ : bitCount<NodeType>() = NodeType::Default;
   void* context_ = nullptr;
