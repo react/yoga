@@ -519,8 +519,7 @@ static void benchmarkCapture(const std::filesystem::path& capturePath) {
         "Relayout hash: %016llx\n",
         static_cast<unsigned long long>(result.relayoutHash));
     std::cout << "Relayout measure calls: "
-              << gRelayoutMeasureCalls / repetitions << " per run"
-              << std::endl;
+              << gRelayoutMeasureCalls / repetitions << " per run" << std::endl;
     gRelayoutMeasureCalls = 0;
   }
   if (gUnrecordedMeasureCalls > 0) {
