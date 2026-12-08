@@ -251,8 +251,9 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   }
 
   // A percentage gap resolves against the size being found, so it counts as
-  // zero (css-sizing-3 §5.2.1).
-  if (childrenAddUp && itemCount > 1) {
+  // zero (css-sizing-3 §5.2.1). A block container has no gaps between its
+  // children (css-align-3 §8).
+  if (childrenAddUp && itemCount > 1 && !isBlockContainer(node)) {
     minContent += node->style().computeGapForAxis(requestedAxis, 0.0f) *
         static_cast<float>(itemCount - 1);
   }
