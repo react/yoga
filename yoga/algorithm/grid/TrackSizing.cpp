@@ -1219,7 +1219,18 @@ float TrackSizing::contentBasedMinimum(
     const ItemConstraint& itemConstraints) {
   const float baselineShim =
       dimension == Dimension::Height ? item.baselineShim : 0.0f;
-  float result = measureItem(item, dimension, itemConstraints);
+  // The content size suggestion is the item's min-content size. In the inline
+  // axis that is the min-content width of its content, such as the longest
+  // word of a text. In the block axis the item is measured, because its height
+  // follows from the width it is given.
+  float result = dimension == Dimension::Width
+      ? calculateMinContentContribution(
+            item.node,
+            FlexDirection::Row,
+            direction,
+            itemConstraints.containingBlockWidth,
+            generationCount)
+      : measureItem(item, dimension, itemConstraints);
   auto fixedLimit = computeFixedTracksLimit(item, dimension);
   if (yoga::isDefined(fixedLimit)) {
     // Limit the size to the grid area less the margins and baseline shim when

@@ -14,6 +14,7 @@
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/FlexBasis.h>
+#include <yoga/algorithm/grid/GridLayout.h>
 
 namespace facebook::yoga {
 
@@ -84,7 +85,15 @@ inline std::optional<MinContentSize> readMinContentMainSize(
   }
 
   if (!node->hasMeasureFunc() && node->getChildCount() == 0) {
-    return MinContentSize{0.0f, false};
+    // A grid or grid lanes container without children has the size of its
+    // tracks, which only its layout finds
+    const Display display = node->style().display();
+    if (display != Display::Grid &&
+        (display != Display::GridLanes ||
+         !node->getConfig()->isExperimentalFeatureEnabled(
+             ExperimentalFeature::GridLanes))) {
+      return MinContentSize{0.0f, false};
+    }
   }
 
   const Dimension axisDimension = dimension(requestedAxis);
@@ -203,6 +212,16 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   // indefinite height, where nothing wraps.
   const bool childrenAddUp = isRow(node->style().flexDirection()) == wantRow &&
       (node->style().flexWrap() == Wrap::NoWrap || !wantRow);
+  const Display display = node->style().display();
+  if (display == Display::Grid ||
+      (display == Display::GridLanes &&
+       node->getConfig()->isExperimentalFeatureEnabled(
+           ExperimentalFeature::GridLanes))) {
+    return {
+        measureGridMinContent(
+            node, requestedAxis, ownerDirection, ownerWidth, generationCount),
+        true};
+  }
 
   // A height measured at a leaf's width needs the width of each box above the
   // leaf. A column's children are walked against its content width, which a
