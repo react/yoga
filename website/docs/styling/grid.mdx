@@ -26,6 +26,9 @@ YGNodeStyleSetGridTemplateColumnMinMax(
 
 Besides lengths, percentages, `fr`, `auto` and `minmax()`, a track can be:
 
+- **`YGGridTrackTypeMinContent`**: as large as the largest min-content size of
+  its items, which for text is the width of its longest word. It can also be
+  either argument of `minmax()`.
 - **`YGGridTrackTypeMaxContent`**: as large as the largest max-content size of
   its items. It can also be either argument of `minmax()`.
 - **`YGGridTrackTypeFitContent`**: `fit-content(<length>)`. The value is the
@@ -33,9 +36,10 @@ Besides lengths, percentages, `fr`, `auto` and `minmax()`, a track can be:
   larger than the limit unless an item's minimum size is.
 
 ```cpp
-// grid-template-columns: max-content fit-content(200px)
-YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMaxContent, 0);
-YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFitContent, 200);
+// grid-template-columns: min-content max-content fit-content(200px)
+YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMinContent, 0);
+YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeMaxContent, 0);
+YGNodeStyleSetGridTemplateColumn(node, 2, YGGridTrackTypeFitContent, 200);
 ```
 
 An `auto` or `fr` column is at least as wide as the min-content width of its
@@ -161,8 +165,7 @@ browsers in them:
 - **Absolutely positioned children** are positioned against the grid container,
   not against the grid area their lines name.
 - There are no named lines and no subgrid.
-- There are no `min-content` tracks, and the limit of `fit-content()` cannot be
-  a percentage.
+- The limit of `fit-content()` cannot be a percentage.
 - When items that span several tracks overlap on `fit-content()` tracks, a
   track can be a few pixels smaller than in a browser.
 - An auto-repeat is limited to 10,000 repetitions.
