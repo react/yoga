@@ -13,8 +13,11 @@ callgrind tool:
   Benchmark.cpp);
 - the number of measure calls, which cost almost nothing in the benchmark but
   can cost more than the layout itself in an app, for example to lay out text;
-- the simulated data cache misses in the first layout, which the instruction
-  count does not show, for example when a change makes nodes larger;
+- the simulated cache misses and mispredicted branches in the first layout,
+  which the instruction count does not show, for example when a change makes
+  nodes larger or adds a branch that is hard to predict;
+- the estimated CPU cycles of the first layout, which give each of these
+  events its approximate cost;
 - whether the layouts of all nodes are the same.
 
 Unlike time, these counts barely change from run to run, so small regressions
@@ -22,6 +25,7 @@ show up even on shared CI machines.
 
 Usage:
   compare_instructions.py --base <benchmark> --head <benchmark> --captures <dir>
+      [--compiler <name>]
 """
 
 import argparse
@@ -39,13 +43,23 @@ from typing import Optional
 ERRATA_MODES = [None, "none"]
 
 # A fixed cache geometry (size, associativity, line size), so that the
-# simulated misses do not depend on the CPU of the CI machine.
-CACHE_OPTIONS = [
+# simulated misses do not depend on the CPU of the CI machine. The branch
+# simulation models a simple predictor, so its counts show changes rather than
+# the exact numbers of a real CPU.
+SIMULATION_OPTIONS = [
     "--cache-sim=yes",
     "--I1=32768,8,64",
     "--D1=32768,8,64",
     "--LL=8388608,16,64",
+    "--branch-sim=yes",
 ]
+
+# Approximate cost in cycles of each simulated event, as in KCachegrind's cycle
+# estimation: an instruction costs 1, a first-level cache miss or a
+# mispredicted branch 10, and a last-level cache miss 100.
+L1_MISS_CYCLES = 10
+BRANCH_MISS_CYCLES = 10
+LAST_LEVEL_MISS_CYCLES = 100
 
 
 @dataclass
@@ -55,6 +69,13 @@ class Run:
     l1_data_misses: int
     # Reads and writes that miss the last-level cache
     last_level_misses: int
+    # Instruction fetches that miss the first-level instruction cache, and the
+    # last-level cache. They grow when the code becomes larger, for example
+    # after more inlining.
+    l1_instruction_misses: int
+    last_level_instruction_misses: int
+    # Conditional and indirect branches that the simulated predictor got wrong
+    branch_misses: int
     # The values below are None when the benchmark program does not report them,
     # because it was built from a base that is older than they are.
     measure_calls: Optional[int]
@@ -69,9 +90,10 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
         command = [
             os.environ.get("VALGRIND", "valgrind"),
             "--tool=callgrind",
-            # Only the first layout reports cache misses. The simulation does
-            # not change the instruction count, so relayout runs skip it.
-            *([] if relayout else CACHE_OPTIONS),
+            # Only the first layout reports cache misses and branches. The
+            # simulation does not change the instruction count, so relayout
+            # runs skip it.
+            *([] if relayout else SIMULATION_OPTIONS),
             "--collect-atstart=no",
             "--toggle-collect=YGNodeCalculateLayout",
             f"--callgrind-out-file={out_file}",
@@ -114,6 +136,9 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
         instructions=counts["Ir"],
         l1_data_misses=counts.get("D1mr", 0) + counts.get("D1mw", 0),
         last_level_misses=counts.get("DLmr", 0) + counts.get("DLmw", 0),
+        l1_instruction_misses=counts.get("I1mr", 0),
+        last_level_instruction_misses=counts.get("ILmr", 0),
+        branch_misses=counts.get("Bcm", 0) + counts.get("Bim", 0),
         measure_calls=output_count("Measure calls"),
         layout_hash=output("Layout hash"),
         relayout_measure_calls=output_count("Relayout measure calls"),
@@ -121,8 +146,22 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
     )
 
 
+def estimated_cycles(run: Run) -> int:
+    return (
+        run.instructions
+        + L1_MISS_CYCLES * (run.l1_data_misses + run.l1_instruction_misses)
+        + BRANCH_MISS_CYCLES * run.branch_misses
+        + LAST_LEVEL_MISS_CYCLES
+        * (run.last_level_misses + run.last_level_instruction_misses)
+    )
+
+
 def percent_change(base: int, head: int) -> float:
     return (head - base) / base * 100 if base else 0.0
+
+
+def count_change(base: int, head: int) -> str:
+    return f"{base:,} → {head:,} ({percent_change(base, head):+.2f}%)"
 
 
 def count_row(capture: str, label: str, base: Optional[int], head: Optional[int]):
@@ -142,6 +181,10 @@ def main() -> int:
     parser.add_argument("--head", required=True, help="benchmark built from PR")
     parser.add_argument("--captures", required=True, help="directory of captures")
     parser.add_argument(
+        "--compiler",
+        help="compiler of both builds, shown in the report headings",
+    )
+    parser.add_argument(
         "--threshold",
         type=float,
         default=3.0,
@@ -159,6 +202,8 @@ def main() -> int:
     measure_rows = []
     relayout_measure_rows = []
     cache_rows = []
+    branch_rows = []
+    cycle_rows = []
     layout_changes = []
     layouts_compared = False
     regressions = []
@@ -228,13 +273,29 @@ def main() -> int:
                     f"{head_relayout.relayout_measure_calls:,}"
                 )
 
-            l1_change = percent_change(base.l1_data_misses, head.l1_data_misses)
-            ll_change = percent_change(base.last_level_misses, head.last_level_misses)
+            base_cycles = estimated_cycles(base)
+            head_cycles = estimated_cycles(head)
+            change = percent_change(base_cycles, head_cycles)
+            flag = ""
+            if change > args.threshold:
+                flag = " ⚠️"
+                regressions.append(f"Estimated cycles in {name}: {change:+.2f}%")
+            cycle_rows.append(
+                f"| {capture.stem} | {label} | {base_cycles:,} "
+                f"| {head_cycles:,} | {change:+.2f}%{flag} |"
+            )
+
+            change = percent_change(base.branch_misses, head.branch_misses)
+            branch_rows.append(
+                f"| {capture.stem} | {label} | {base.branch_misses:,} "
+                f"| {head.branch_misses:,} | {change:+.2f}% |"
+            )
+
             cache_rows.append(
-                f"| {capture.stem} | {label} | {base.l1_data_misses:,} "
-                f"| {head.l1_data_misses:,} | {l1_change:+.2f}% "
-                f"| {base.last_level_misses:,} | {head.last_level_misses:,} "
-                f"| {ll_change:+.2f}% |"
+                f"| {capture.stem} | {label} "
+                f"| {count_change(base.l1_data_misses, head.l1_data_misses)} "
+                f"| {count_change(base.l1_instruction_misses, head.l1_instruction_misses)} "
+                f"| {count_change(base.last_level_misses + base.last_level_instruction_misses, head.last_level_misses + head.last_level_instruction_misses)} |"
             )
 
             # Compare only hashes that both programs reported
@@ -269,14 +330,35 @@ def main() -> int:
     else:
         layout_report = ["All layouts and relayouts are the same as in the base."]
 
+    heading = "# Layout cost"
+    if args.compiler:
+        heading += f" ({args.compiler})"
     report = "\n".join(
         [
+            heading,
+            "",
             "## Layouts",
             "",
             "Compares the position and size of every node after the first "
             "layout and after each relayout.",
             "",
             *layout_report,
+            "",
+            "## Estimated cycles",
+            "",
+            "CPU cycles of the first layout, estimated from the counts below: "
+            f"each instruction costs 1 cycle, each first-level cache miss "
+            f"{L1_MISS_CYCLES}, each mispredicted branch {BRANCH_MISS_CYCLES}, "
+            f"and each last-level cache miss {LAST_LEVEL_MISS_CYCLES}. Unlike "
+            "the instruction count, this shows a change that removes "
+            "instructions but adds costly cache misses or mispredictions. "
+            "Lower is better.",
+            "",
+            "| Capture | Errata | Base | PR | Change |",
+            "| --- | --- | ---: | ---: | ---: |",
+            *cycle_rows,
+            "",
+            f"Changes above +{args.threshold:g}% are marked with ⚠️.",
             "",
             "## Layout instruction count",
             "",
@@ -319,18 +401,29 @@ def main() -> int:
             "| --- | --- | ---: | ---: | ---: |",
             *relayout_measure_rows,
             "",
-            "## Data cache misses",
+            "## Cache misses",
             "",
             "Cache misses in `YGNodeCalculateLayout` in the first layout, "
-            "simulated by callgrind with a 32 KiB L1 data cache and an 8 MiB "
-            "last-level cache. They show memory costs that the instruction count "
-            "does not, for example when a change makes nodes larger. Lower is "
-            "better.",
+            "simulated by callgrind with 32 KiB L1 data and instruction caches "
+            "and an 8 MiB last-level cache, as base → PR. Data misses grow, for "
+            "example, when a change makes nodes larger. Instruction misses grow "
+            "when the code becomes larger, for example after more inlining. "
+            "Lower is better.",
             "",
-            "| Capture | Errata | L1 base | L1 PR | L1 change "
-            "| Last level base | Last level PR | Last level change |",
-            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| Capture | Errata | L1 data | L1 instruction | Last level |",
+            "| --- | --- | ---: | ---: | ---: |",
             *cache_rows,
+            "",
+            "## Mispredicted branches",
+            "",
+            "Conditional and indirect branches in `YGNodeCalculateLayout` in "
+            "the first layout that callgrind's simple branch predictor got "
+            "wrong. A real CPU predicts better, so use the change rather than "
+            "the number. Lower is better.",
+            "",
+            "| Capture | Errata | Base | PR | Change |",
+            "| --- | --- | ---: | ---: | ---: |",
+            *branch_rows,
             "",
         ]
     )
@@ -341,10 +434,11 @@ def main() -> int:
         with open(summary, "a") as f:
             f.write(report)
 
+    suffix = f" ({args.compiler})" if args.compiler else ""
     for change in layout_changes:
-        print(f"::warning title=Layout changed::{change}")
+        print(f"::warning title=Layout changed{suffix}::{change}")
     for regression in regressions:
-        print(f"::warning title=Layout performance::{regression}")
+        print(f"::warning title=Layout performance{suffix}::{regression}")
 
     if regressions and args.fail_on_regression:
         return 1

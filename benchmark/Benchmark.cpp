@@ -34,6 +34,10 @@ struct BenchmarkOptions {
   // Lays each tree out again after the first layout, as an app would after a
   // change. See relayout().
   bool relayout = false;
+  // Waits in each measure call for as long as the call took when the capture
+  // was recorded. Turn it off to time only Yoga: the wait is not Yoga's work,
+  // and its length varies with the operating system's timer.
+  bool measureDelay = true;
 };
 
 static BenchmarkOptions gOptions;
@@ -105,8 +109,10 @@ YGSize mockMeasureFunc(
             measureFunc.widthMode,
             heightMode,
             measureFunc.heightMode)) {
-      std::this_thread::sleep_for(
-          std::chrono::nanoseconds(measureFunc.durationNs));
+      if (gOptions.measureDelay) {
+        std::this_thread::sleep_for(
+            std::chrono::nanoseconds(measureFunc.durationNs));
+      }
       return {measureFunc.outputWidth, measureFunc.outputHeight};
     }
   }
@@ -549,7 +555,7 @@ void benchmark(const std::filesystem::path& path) {
 } // namespace facebook::yoga
 
 // Usage: benchmark [--errata none|all|classic] [--repetitions N] [--relayout]
-//   <path>
+//   [--no-measure-delay] <path>
 //
 // <path> is a capture, or a directory of captures.
 int main(int argc, char* argv[]) {
@@ -562,6 +568,8 @@ int main(int argc, char* argv[]) {
       gOptions.errata = errataFromString(argv[++i]);
     } else if (arg == "--relayout") {
       gOptions.relayout = true;
+    } else if (arg == "--no-measure-delay") {
+      gOptions.measureDelay = false;
     } else if (arg == "--repetitions" && i + 1 < argc) {
       gOptions.repetitions = static_cast<uint32_t>(std::stoul(argv[++i]));
     } else if (!path.has_value()) {
@@ -574,7 +582,7 @@ int main(int argc, char* argv[]) {
   if (!path.has_value() || gOptions.repetitions == 0) {
     throw std::invalid_argument(
         "Usage: benchmark [--errata none|all|classic] [--repetitions N] "
-        "[--relayout] <path>");
+        "[--relayout] [--no-measure-delay] <path>");
   }
 
   benchmark(*path);

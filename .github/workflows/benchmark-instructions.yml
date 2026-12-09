@@ -12,15 +12,20 @@ permissions:
 
 jobs:
   compare:
-    name: Compare layout instructions with base
+    name: Compare layout instructions with base (${{ matrix.toolchain }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # React Native builds Yoga with Clang
+        toolchain: [GCC, Clang]
     steps:
       - uses: actions/checkout@v3
 
       - name: Setup
         uses: ./.github/actions/setup-cpp
         with:
-          toolchain: GCC
+          toolchain: ${{ matrix.toolchain }}
 
       - name: Install Valgrind
         run: sudo apt-get update && sudo apt-get install -y valgrind
@@ -55,4 +60,18 @@ jobs:
           python3 benchmark/compare_instructions.py \
             --base build-base/benchmark \
             --head build-head/benchmark \
-            --captures benchmark/captures
+            --captures benchmark/captures \
+            --compiler ${{ matrix.toolchain }}
+
+      # Wall time varies on shared CI machines, so this step alternates the two
+      # builds for several rounds and reports only changes that all rounds
+      # agree on. One compiler is enough for it.
+      - name: Compare time
+        if: matrix.toolchain == 'Clang'
+        run: |
+          python3 benchmark/compare_time.py \
+            --base build-base/benchmark \
+            --head build-head/benchmark \
+            --captures benchmark/captures \
+            --compiler ${{ matrix.toolchain }} \
+            --cpu 1
