@@ -993,6 +993,105 @@ TEST(YogaAutoMinSize, static_min_content_getter_setter_round_trip) {
   YGNodeFree(node);
 }
 
+// A NaN width falls back to `max-width` even when the owner width is defined
+TEST(YogaAutoMinSize, leaf_with_overflowing_margins_is_measured_at_max_width) {
+  struct Probe {
+    float width = YGUndefined;
+    YGMeasureMode widthMode = YGMeasureModeUndefined;
+  } probe;
+
+  YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionColumn);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 10);
+
+  YGNodeRef leaf = YGNodeNewWithConfig(config);
+  YGNodeSetContext(leaf, &probe);
+  YGNodeStyleSetFlexShrink(leaf, 1);
+  YGNodeStyleSetMaxWidth(leaf, 60);
+  YGNodeStyleSetMarginPercent(leaf, YGEdgeLeft, 1e38f);
+  YGNodeStyleSetMarginPercent(leaf, YGEdgeRight, -1e38f);
+  YGNodeSetMeasureFunc(
+      leaf,
+      [](YGNodeConstRef /*node*/,
+         float /*width*/,
+         YGMeasureMode /*widthMode*/,
+         float /*height*/,
+         YGMeasureMode /*heightMode*/) { return YGSize{10.0f, 20.0f}; });
+  YGNodeSetMinContentMeasureFunc(
+      leaf,
+      [](YGNodeConstRef node,
+         float width,
+         YGMeasureMode widthMode,
+         float /*height*/,
+         YGMeasureMode /*heightMode*/) {
+        auto* p = static_cast<Probe*>(YGNodeGetContext(node));
+        p->width = width;
+        p->widthMode = widthMode;
+        return YGSize{10.0f, width};
+      });
+  YGNodeInsertChild(root, leaf, 0);
+
+  YGNodeRef spacer = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(spacer, 10);
+  YGNodeStyleSetFlexShrink(spacer, 0);
+  YGNodeInsertChild(root, spacer, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGMeasureModeAtMost, probe.widthMode);
+  EXPECT_FLOAT_EQ(60.0f, probe.width);
+  EXPECT_FLOAT_EQ(60.0f, YGNodeLayoutGetHeight(leaf));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+// Adds the leaf's padding by the direction it has after its measure function
+// returns, as a host can set it there
+TEST(YogaAutoMinSize, leaf_padding_follows_direction_set_while_measuring) {
+  YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 20);
+  YGNodeStyleSetHeight(root, 30);
+
+  YGNodeRef leaf = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexShrink(leaf, 1);
+  // 10 at the start and none at the end in LTR; in RTL, 20 at the left too
+  YGNodeStyleSetPadding(leaf, YGEdgeStart, 10);
+  YGNodeStyleSetPadding(leaf, YGEdgeLeft, 20);
+  YGNodeSetMeasureFunc(
+      leaf,
+      [](YGNodeConstRef /*node*/,
+         float width,
+         YGMeasureMode widthMode,
+         float /*height*/,
+         YGMeasureMode /*heightMode*/) {
+        return YGSize{widthMode == YGMeasureModeExactly ? width : 30.0f, 10};
+      });
+  YGNodeSetMinContentMeasureFunc(
+      leaf,
+      [](YGNodeConstRef node,
+         float /*width*/,
+         YGMeasureMode /*widthMode*/,
+         float /*height*/,
+         YGMeasureMode /*heightMode*/) {
+        YGNodeStyleSetDirection(const_cast<YGNodeRef>(node), YGDirectionRTL);
+        return YGSize{30, 10};
+      });
+  YGNodeInsertChild(root, leaf, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  // The 30pt min-content width plus 30pt of padding in RTL
+  EXPECT_FLOAT_EQ(60, YGNodeLayoutGetWidth(leaf));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
 // Errata smoke test: default config carries the legacy bit; clearing it
 // enables auto-min, setting it back disables.
 TEST(YogaAutoMinSize, errata_bit_round_trips) {
