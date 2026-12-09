@@ -8,20 +8,19 @@
 Compares two builds of the benchmark for each capture, using Valgrind's
 callgrind tool:
 
-- the CPU instructions spent in YGNodeCalculateLayout, in the first layout of
-  a new tree and in relayouts after common changes (see relayout() in
-  Benchmark.cpp);
+- whether the layouts of all nodes are the same;
 - the number of measure calls, which cost almost nothing in the benchmark but
   can cost more than the layout itself in an app, for example to lay out text;
-- the simulated cache misses and mispredicted branches in the first layout,
-  which the instruction count does not show, for example when a change makes
-  nodes larger or adds a branch that is hard to predict;
-- the estimated CPU cycles of the first layout, which give each of these
-  events its approximate cost;
-- whether the layouts of all nodes are the same.
+- the estimated CPU cycles of the first layout of a new tree: the instructions
+  spent in YGNodeCalculateLayout, plus the simulated cache misses and
+  mispredicted branches, each weighted by its approximate cost;
+- the instructions spent in relayouts after common changes (see relayout() in
+  Benchmark.cpp);
+- the sizes of the node structs, which affect memory use and cache misses.
 
-Unlike time, these counts barely change from run to run, so small regressions
-show up even on shared CI machines.
+Unlike time, these counts do not change from run to run, so small regressions
+show up even on shared CI machines. To compare the wall time of two builds on
+a quiet machine, use compare_time.py.
 
 Usage:
   compare_instructions.py --base <benchmark> --head <benchmark> --captures <dir>
@@ -36,7 +35,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Dict, List, Optional
 
 # Each capture is measured with the errata it was recorded with, and with no
 # errata, which runs the code paths that follow the CSS specs more closely.
@@ -61,6 +60,13 @@ L1_MISS_CYCLES = 10
 BRANCH_MISS_CYCLES = 10
 LAST_LEVEL_MISS_CYCLES = 100
 
+# Benchmark options that an older base program may not support. Without them,
+# the measure functions wait for the recorded time, and callgrind counts the
+# instructions of that wait, so both programs must use the same options.
+NEW_OPTIONS = ["--no-measure-delay"]
+
+STRUCTS = ["Node", "Style", "Layout results"]
+
 
 @dataclass
 class Run:
@@ -68,7 +74,7 @@ class Run:
     # Reads and writes that miss the first-level data cache
     l1_data_misses: int
     # Reads and writes that miss the last-level cache
-    last_level_misses: int
+    last_level_data_misses: int
     # Instruction fetches that miss the first-level instruction cache, and the
     # last-level cache. They grow when the code becomes larger, for example
     # after more inlining.
@@ -82,9 +88,24 @@ class Run:
     layout_hash: Optional[str]
     relayout_measure_calls: Optional[int]
     relayout_hash: Optional[str]
+    struct_sizes: Dict[str, Optional[int]]
 
 
-def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
+def supports_new_options(benchmark: str, capture: Path) -> bool:
+    command = [benchmark, "--repetitions", "1", "--relayout", *NEW_OPTIONS]
+    result = subprocess.run([*command, str(capture)], capture_output=True, text=True)
+    if result.returncode == 0:
+        return True
+    if "Unexpected argument" in result.stderr:
+        return False
+    raise RuntimeError(
+        f"{benchmark} failed with exit code {result.returncode}:\n{result.stderr}"
+    )
+
+
+def run_benchmark(
+    benchmark: str, capture: Path, errata, relayout: bool, new_options: bool
+) -> Run:
     with tempfile.TemporaryDirectory() as tmp:
         out_file = os.path.join(tmp, "callgrind.out")
         command = [
@@ -101,6 +122,8 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
             "--repetitions",
             "1",
         ]
+        if new_options:
+            command += NEW_OPTIONS
         if errata is not None:
             command += ["--errata", errata]
         if relayout:
@@ -135,7 +158,7 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
     return Run(
         instructions=counts["Ir"],
         l1_data_misses=counts.get("D1mr", 0) + counts.get("D1mw", 0),
-        last_level_misses=counts.get("DLmr", 0) + counts.get("DLmw", 0),
+        last_level_data_misses=counts.get("DLmr", 0) + counts.get("DLmw", 0),
         l1_instruction_misses=counts.get("I1mr", 0),
         last_level_instruction_misses=counts.get("ILmr", 0),
         branch_misses=counts.get("Bcm", 0) + counts.get("Bim", 0),
@@ -143,6 +166,7 @@ def run_benchmark(benchmark: str, capture: Path, errata, relayout: bool) -> Run:
         layout_hash=output("Layout hash"),
         relayout_measure_calls=output_count("Relayout measure calls"),
         relayout_hash=output("Relayout hash"),
+        struct_sizes={name: output_count(f"{name} size") for name in STRUCTS},
     )
 
 
@@ -152,27 +176,34 @@ def estimated_cycles(run: Run) -> int:
         + L1_MISS_CYCLES * (run.l1_data_misses + run.l1_instruction_misses)
         + BRANCH_MISS_CYCLES * run.branch_misses
         + LAST_LEVEL_MISS_CYCLES
-        * (run.last_level_misses + run.last_level_instruction_misses)
+        * (run.last_level_data_misses + run.last_level_instruction_misses)
     )
 
 
-def percent_change(base: int, head: int) -> float:
-    return (head - base) / base * 100 if base else 0.0
+def format_change(base: int, head: int) -> str:
+    """The change from base to head in percent, or "new" from zero."""
+    if base == 0:
+        return "+0.00%" if head == 0 else "new"
+    return f"{(head - base) / base * 100:+.2f}%"
 
 
-def count_change(base: int, head: int) -> str:
-    return f"{base:,} → {head:,} ({percent_change(base, head):+.2f}%)"
+def exceeds(base: int, head: int, threshold: float) -> bool:
+    if base == 0:
+        return head > 0
+    return (head - base) / base * 100 > threshold
 
 
-def count_row(capture: str, label: str, base: Optional[int], head: Optional[int]):
+def count_cell(base: Optional[int], head: Optional[int]) -> str:
+    """A count that should not increase, such as the measure calls."""
     if base is None or head is None:
-        return f"| {capture} | {label} | n/a | n/a | |", False
-    increased = head > base
-    flag = " ⚠️" if increased else ""
-    return (
-        f"| {capture} | {label} | {base:,} | {head:,} | {head - base:+,}{flag} |",
-        increased,
-    )
+        return "n/a"
+    if base == head:
+        return f"{base:,}"
+    return f"{base:,} → {head:,}" + (" ⚠️" if head > base else "")
+
+
+def detail_cell(base: int, head: int) -> str:
+    return f"{base:,} → {head:,} ({format_change(base, head)})"
 
 
 def main() -> int:
@@ -182,13 +213,14 @@ def main() -> int:
     parser.add_argument("--captures", required=True, help="directory of captures")
     parser.add_argument(
         "--compiler",
-        help="compiler of both builds, shown in the report headings",
+        help="compiler of both builds, shown in the report heading",
     )
     parser.add_argument(
         "--threshold",
         type=float,
         default=3.0,
-        help="percent increase in instructions that counts as a regression",
+        help="percent increase in estimated cycles or relayout instructions "
+        "that counts as a regression",
     )
     parser.add_argument(
         "--fail-on-regression",
@@ -197,138 +229,156 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    instruction_rows = []
-    relayout_rows = []
-    measure_rows = []
-    relayout_measure_rows = []
-    cache_rows = []
-    branch_rows = []
-    cycle_rows = []
-    layout_changes = []
+    captures = sorted(Path(args.captures).glob("*.json"))
+    # Both programs must use the same options, so a base program that is older
+    # than the options turns them off for both.
+    new_options = supports_new_options(args.base, captures[0])
+
+    rows: List[str] = []
+    detail_rows: List[str] = []
+    layout_changes: List[str] = []
+    regressions: List[str] = []
     layouts_compared = False
-    regressions = []
-    for capture in sorted(Path(args.captures).glob("*.json")):
+    base_sizes: Dict[str, Optional[int]] = {}
+    head_sizes: Dict[str, Optional[int]] = {}
+    for capture in captures:
         for errata in ERRATA_MODES:
             label = errata or "as captured"
             name = f"{capture.stem} ({label})"
-            base = run_benchmark(args.base, capture, errata, relayout=False)
-            head = run_benchmark(args.head, capture, errata, relayout=False)
-            # A base benchmark program without the layout hash does not know
-            # --relayout either, and then there is nothing to compare with.
+            base = run_benchmark(args.base, capture, errata, False, new_options)
+            head = run_benchmark(args.head, capture, errata, False, new_options)
+            base_sizes = base.struct_sizes
+            head_sizes = head.struct_sizes
             base_relayout = None
             head_relayout = None
-            if base.layout_hash is not None:
-                base_relayout = run_benchmark(args.base, capture, errata, relayout=True)
-                head_relayout = run_benchmark(args.head, capture, errata, relayout=True)
-
-            change = percent_change(base.instructions, head.instructions)
-            flag = ""
-            if change > args.threshold:
-                flag = " ⚠️"
-                regressions.append(f"Instructions in {name}: {change:+.2f}%")
-            instruction_rows.append(
-                f"| {capture.stem} | {label} | {base.instructions:,} "
-                f"| {head.instructions:,} | {change:+.2f}%{flag} |"
-            )
-
-            # The relayout run repeats the first layout, which gives the same
-            # counts as the run without relayouts.
-            if base_relayout is None or head_relayout is None:
-                relayout_rows.append(f"| {capture.stem} | {label} | n/a | n/a | |")
-            else:
-                base_count = base_relayout.instructions - base.instructions
-                head_count = head_relayout.instructions - head.instructions
-                change = percent_change(base_count, head_count)
-                flag = ""
-                if change > args.threshold:
-                    flag = " ⚠️"
-                    regressions.append(
-                        f"Relayout instructions in {name}: {change:+.2f}%"
-                    )
-                relayout_rows.append(
-                    f"| {capture.stem} | {label} | {base_count:,} "
-                    f"| {head_count:,} | {change:+.2f}%{flag} |"
+            if new_options:
+                base_relayout = run_benchmark(
+                    args.base, capture, errata, True, new_options
+                )
+                head_relayout = run_benchmark(
+                    args.head, capture, errata, True, new_options
                 )
 
-            row, increased = count_row(
-                capture.stem, label, base.measure_calls, head.measure_calls
-            )
-            measure_rows.append(row)
-            if increased:
-                regressions.append(
-                    f"Measure calls in {name}: "
-                    f"{base.measure_calls:,} → {head.measure_calls:,}"
-                )
-            row, increased = count_row(
-                capture.stem,
-                label,
-                base_relayout.relayout_measure_calls if base_relayout else None,
-                head_relayout.relayout_measure_calls if head_relayout else None,
-            )
-            relayout_measure_rows.append(row)
-            if increased:
-                regressions.append(
-                    f"Relayout measure calls in {name}: "
-                    f"{base_relayout.relayout_measure_calls:,} → "
-                    f"{head_relayout.relayout_measure_calls:,}"
-                )
-
-            base_cycles = estimated_cycles(base)
-            head_cycles = estimated_cycles(head)
-            change = percent_change(base_cycles, head_cycles)
-            flag = ""
-            if change > args.threshold:
-                flag = " ⚠️"
-                regressions.append(f"Estimated cycles in {name}: {change:+.2f}%")
-            cycle_rows.append(
-                f"| {capture.stem} | {label} | {base_cycles:,} "
-                f"| {head_cycles:,} | {change:+.2f}%{flag} |"
-            )
-
-            change = percent_change(base.branch_misses, head.branch_misses)
-            branch_rows.append(
-                f"| {capture.stem} | {label} | {base.branch_misses:,} "
-                f"| {head.branch_misses:,} | {change:+.2f}% |"
-            )
-
-            cache_rows.append(
-                f"| {capture.stem} | {label} "
-                f"| {count_change(base.l1_data_misses, head.l1_data_misses)} "
-                f"| {count_change(base.l1_instruction_misses, head.l1_instruction_misses)} "
-                f"| {count_change(base.last_level_misses + base.last_level_instruction_misses, head.last_level_misses + head.last_level_instruction_misses)} |"
-            )
-
-            # Compare only hashes that both programs reported
-            hashes = [(base.layout_hash, head.layout_hash, "First layout")]
+            # Layouts: compare only hashes that both programs reported
+            hashes = [(base.layout_hash, head.layout_hash, "first layout")]
             if base_relayout is not None and head_relayout is not None:
                 hashes.append(
                     (
                         base_relayout.relayout_hash,
                         head_relayout.relayout_hash,
-                        "Relayouts",
+                        "relayouts",
                     )
                 )
+            changed = []
+            compared = False
             for base_hash, head_hash, layouts in hashes:
                 if base_hash is None or head_hash is None:
                     continue
-                layouts_compared = True
+                compared = True
                 if base_hash != head_hash:
-                    layout_changes.append(f"{layouts} in {name}")
+                    changed.append(layouts)
+                    layout_changes.append(f"{layouts.capitalize()} of {name}")
+            layouts_compared = layouts_compared or compared
+            if not compared:
+                layout_cell = "n/a"
+            elif changed:
+                layout_cell = "⚠️ changed: " + " and ".join(changed)
+            else:
+                layout_cell = "same"
+
+            # Measure calls: any increase is a regression
+            measure_cell = count_cell(base.measure_calls, head.measure_calls)
+            if (
+                base.measure_calls is not None
+                and head.measure_calls is not None
+                and head.measure_calls > base.measure_calls
+            ):
+                regressions.append(
+                    f"Measure calls in the first layout of {name}: "
+                    f"{base.measure_calls:,} → {head.measure_calls:,}"
+                )
+            relayout_measure_cell = "n/a"
+            if base_relayout is not None and head_relayout is not None:
+                base_calls = base_relayout.relayout_measure_calls
+                head_calls = head_relayout.relayout_measure_calls
+                relayout_measure_cell = count_cell(base_calls, head_calls)
+                if (
+                    base_calls is not None
+                    and head_calls is not None
+                    and head_calls > base_calls
+                ):
+                    regressions.append(
+                        f"Measure calls in the relayouts of {name}: "
+                        f"{base_calls:,} → {head_calls:,}"
+                    )
+
+            # Estimated cycles of the first layout
+            base_cycles = estimated_cycles(base)
+            head_cycles = estimated_cycles(head)
+            cycle_cell = format_change(base_cycles, head_cycles)
+            if exceeds(base_cycles, head_cycles, args.threshold):
+                cycle_cell += " ⚠️"
+                regressions.append(
+                    f"Estimated cycles of {name}: "
+                    f"{format_change(base_cycles, head_cycles)}"
+                )
+
+            # Relayout instructions. The relayout run repeats the first layout,
+            # which gives the same instructions as the run without relayouts.
+            relayout_cell = "n/a"
+            if base_relayout is not None and head_relayout is not None:
+                base_count = base_relayout.instructions - base.instructions
+                head_count = head_relayout.instructions - head.instructions
+                relayout_cell = format_change(base_count, head_count)
+                if exceeds(base_count, head_count, args.threshold):
+                    relayout_cell += " ⚠️"
+                    regressions.append(
+                        f"Relayout instructions of {name}: "
+                        f"{format_change(base_count, head_count)}"
+                    )
+
+            rows.append(
+                f"| {capture.stem} | {label} | {layout_cell} | {measure_cell} "
+                f"| {relayout_measure_cell} | {cycle_cell} | {relayout_cell} |"
+            )
+            detail_rows.append(
+                f"| {capture.stem} | {label} "
+                f"| {detail_cell(base_cycles, head_cycles)} "
+                f"| {detail_cell(base.instructions, head.instructions)} "
+                f"| {detail_cell(base.l1_data_misses, head.l1_data_misses)} "
+                f"| {detail_cell(base.l1_instruction_misses, head.l1_instruction_misses)} "
+                f"| {detail_cell(base.last_level_data_misses + base.last_level_instruction_misses, head.last_level_data_misses + head.last_level_instruction_misses)} "
+                f"| {detail_cell(base.branch_misses, head.branch_misses)} |"
+            )
+
+    size_rows = []
+    for struct in STRUCTS:
+        base_size = base_sizes.get(struct)
+        head_size = head_sizes.get(struct)
+        size_rows.append(f"| {struct} | {count_cell(base_size, head_size)} |")
+        if base_size is not None and head_size is not None and head_size > base_size:
+            regressions.append(f"Size of {struct}: {base_size:,} → {head_size:,} bytes")
 
     if not layouts_compared:
-        layout_report = [
-            "The base benchmark program does not report layouts, so they were "
-            "not compared.",
-        ]
-    elif layout_changes:
-        layout_report = [
-            "⚠️ These layouts differ from the base. This is expected only when "
-            "the PR changes layout behavior.",
-            "",
-            *[f"- {change}" for change in layout_changes],
+        summary_lines = [
+            "The base benchmark program is older than this report, so layouts, "
+            "measure calls, relayouts and struct sizes were not compared."
         ]
     else:
-        layout_report = ["All layouts and relayouts are the same as in the base."]
+        summary_lines = []
+    if layout_changes:
+        summary_lines.append(
+            "⚠️ Some layouts differ from the base. This is expected only when "
+            "the PR changes layout behavior."
+        )
+    if regressions:
+        summary_lines.append(
+            f"⚠️ {len(regressions)} possible regressions. They are marked with ⚠️ below."
+        )
+    if not summary_lines:
+        summary_lines.append(
+            "✅ The layouts are the same as in the base, and no regressions were found."
+        )
 
     heading = "# Layout cost"
     if args.compiler:
@@ -337,93 +387,57 @@ def main() -> int:
         [
             heading,
             "",
-            "## Layouts",
+            *summary_lines,
             "",
-            "Compares the position and size of every node after the first "
-            "layout and after each relayout.",
+            "| Capture | Errata | Layouts | Measure calls | Relayout measure "
+            "calls | Estimated cycles | Relayout instructions |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+            *rows,
             "",
-            *layout_report,
+            "- **Layouts:** the position and size of every node after the first "
+            "layout and after the relayouts.",
+            "- **Measure calls:** calls to measure functions, shown as base → PR "
+            "when they change. In an app, one call can cost more than the "
+            "layout itself, for example to lay out text. Any increase is marked "
+            "with ⚠️.",
+            "- **Estimated cycles:** the CPU cost of the first layout of a new "
+            "tree. It adds the instructions spent in `YGNodeCalculateLayout` "
+            "and the cache misses and mispredicted branches that callgrind "
+            "simulates, so that a change that removes cheap instructions but "
+            "adds costly misses shows as a cost.",
+            "- **Relayout instructions:** instructions spent when the tree is "
+            "laid out again: with no change, after one measured node is marked "
+            "dirty, at 80% of the root width, and at the full width again. This "
+            "covers Yoga's layout caches.",
+            f"- Increases above +{args.threshold:g}% are marked with ⚠️. Lower "
+            "is better.",
             "",
-            "## Estimated cycles",
+            "| Struct | Size in bytes |",
+            "| --- | ---: |",
+            *size_rows,
             "",
-            "CPU cycles of the first layout, estimated from the counts below: "
-            f"each instruction costs 1 cycle, each first-level cache miss "
-            f"{L1_MISS_CYCLES}, each mispredicted branch {BRANCH_MISS_CYCLES}, "
-            f"and each last-level cache miss {LAST_LEVEL_MISS_CYCLES}. Unlike "
-            "the instruction count, this shows a change that removes "
-            "instructions but adds costly cache misses or mispredictions. "
-            "Lower is better.",
+            "Larger structs use more memory and cause more cache misses. Any "
+            "increase is marked with ⚠️.",
             "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *cycle_rows,
+            "<details>",
+            "<summary>Details of the first layout</summary>",
             "",
-            f"Changes above +{args.threshold:g}% are marked with ⚠️.",
+            "Each value is base → PR. Estimated cycles = instructions + "
+            f"{L1_MISS_CYCLES} × L1 misses + {BRANCH_MISS_CYCLES} × "
+            f"mispredicted branches + {LAST_LEVEL_MISS_CYCLES} × last-level "
+            "misses, as in KCachegrind's cycle estimation. Callgrind simulates "
+            "32 KiB L1 data and instruction caches, an 8 MiB last-level cache, "
+            "and a simple branch predictor, so compare the changes rather than "
+            "the numbers. Data misses grow, for example, when nodes become "
+            "larger, and instruction misses when the code becomes larger.",
             "",
-            "## Layout instruction count",
+            "| Capture | Errata | Estimated cycles | Instructions | L1 data "
+            "misses | L1 instruction misses | Last-level misses | Mispredicted "
+            "branches |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+            *detail_rows,
             "",
-            "Instructions spent in `YGNodeCalculateLayout`, counted with "
-            "Valgrind (callgrind). Lower is better.",
-            "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *instruction_rows,
-            "",
-            f"Changes above +{args.threshold:g}% are marked with ⚠️.",
-            "",
-            "## Relayout instruction count",
-            "",
-            "Instructions spent in `YGNodeCalculateLayout` when the tree is laid "
-            "out again: with no change, after one measured node is marked dirty, "
-            "at 80% of the root width, and at the full width again. Lower is "
-            "better.",
-            "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *relayout_rows,
-            "",
-            f"Changes above +{args.threshold:g}% are marked with ⚠️.",
-            "",
-            "## Measure calls",
-            "",
-            "Calls to measure functions. In an app, each call can cost more than "
-            "the layout itself. Lower is better. Any increase is marked with ⚠️.",
-            "",
-            "### First layout",
-            "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *measure_rows,
-            "",
-            "### Relayouts",
-            "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *relayout_measure_rows,
-            "",
-            "## Cache misses",
-            "",
-            "Cache misses in `YGNodeCalculateLayout` in the first layout, "
-            "simulated by callgrind with 32 KiB L1 data and instruction caches "
-            "and an 8 MiB last-level cache, as base → PR. Data misses grow, for "
-            "example, when a change makes nodes larger. Instruction misses grow "
-            "when the code becomes larger, for example after more inlining. "
-            "Lower is better.",
-            "",
-            "| Capture | Errata | L1 data | L1 instruction | Last level |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *cache_rows,
-            "",
-            "## Mispredicted branches",
-            "",
-            "Conditional and indirect branches in `YGNodeCalculateLayout` in "
-            "the first layout that callgrind's simple branch predictor got "
-            "wrong. A real CPU predicts better, so use the change rather than "
-            "the number. Lower is better.",
-            "",
-            "| Capture | Errata | Base | PR | Change |",
-            "| --- | --- | ---: | ---: | ---: |",
-            *branch_rows,
+            "</details>",
             "",
         ]
     )

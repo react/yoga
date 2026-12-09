@@ -19,6 +19,7 @@
 #include <benchmark/TreeDeserialization.h>
 #include <capture/CaptureTree.h>
 #include <nlohmann/json.hpp>
+#include <yoga/node/Node.h>
 
 namespace facebook::yoga {
 
@@ -392,7 +393,7 @@ static void collectMeasuredNodes(YGNodeRef node, std::vector<YGNodeRef>& out) {
 // 4. the root became as wide as before again.
 // Measure calls at a width that the capture did not record return 10x10.
 // React Native sizes its root with a minimum and maximum width equal to the
-// screen width, so a resize changes those too.
+// screen width, so a resize changes those too, and so does a fixed width.
 static void relayout(
     YGNodeRef root,
     float availableWidth,
@@ -402,9 +403,13 @@ static void relayout(
   std::vector<YGNodeRef> measuredNodes;
   collectMeasuredNodes(root, measuredNodes);
 
+  const YGValue width = YGNodeStyleGetWidth(root);
   const YGValue minWidth = YGNodeStyleGetMinWidth(root);
   const YGValue maxWidth = YGNodeStyleGetMaxWidth(root);
   const auto layoutAgain = [&](float widthFactor) {
+    if (width.unit == YGUnitPoint) {
+      YGNodeStyleSetWidth(root, width.value * widthFactor);
+    }
     if (minWidth.unit == YGUnitPoint) {
       YGNodeStyleSetMinWidth(root, minWidth.value * widthFactor);
     }
@@ -540,6 +545,12 @@ static void benchmarkCapture(const std::filesystem::path& capturePath) {
 
 // Benchmarks a single capture, or every capture in a directory.
 void benchmark(const std::filesystem::path& path) {
+  // Larger nodes take more memory and cause more cache misses
+  std::cout << "Node size: " << sizeof(Node) << " bytes" << std::endl;
+  std::cout << "Style size: " << sizeof(Style) << " bytes" << std::endl;
+  std::cout << "Layout results size: " << sizeof(LayoutResults) << " bytes"
+            << std::endl
+            << std::endl;
   if (!std::filesystem::is_directory(path)) {
     benchmarkCapture(path);
     return;
