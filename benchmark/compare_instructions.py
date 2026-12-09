@@ -228,11 +228,18 @@ def main() -> int:
         help="exit with an error when a regression is found",
     )
     args = parser.parse_args()
+    # A program name without a directory would be looked up in PATH
+    args.base = os.path.abspath(args.base)
+    args.head = os.path.abspath(args.head)
 
     captures = sorted(Path(args.captures).glob("*.json"))
-    # Both programs must use the same options, so a base program that is older
-    # than the options turns them off for both.
-    new_options = supports_new_options(args.base, captures[0])
+    if not captures:
+        sys.exit(f"No captures (*.json) in {args.captures}")
+    # Both programs must use the same options, so a program that is older than
+    # the options turns them off for both.
+    new_options = supports_new_options(args.base, captures[0]) and supports_new_options(
+        args.head, captures[0]
+    )
 
     rows: List[str] = []
     detail_rows: List[str] = []
@@ -361,7 +368,7 @@ def main() -> int:
 
     if not layouts_compared:
         summary_lines = [
-            "The base benchmark program is older than this report, so layouts, "
+            "A benchmark program is older than this report, so layouts, "
             "measure calls, relayouts and struct sizes were not compared."
         ]
     else:
@@ -373,7 +380,10 @@ def main() -> int:
         )
     if regressions:
         summary_lines.append(
-            f"⚠️ {len(regressions)} possible regressions. They are marked with ⚠️ below."
+            f"⚠️ {len(regressions)} possible "
+            f"regression{'s' if len(regressions) != 1 else ''}. "
+            f"{'They are' if len(regressions) != 1 else 'It is'} marked with ⚠️ "
+            "below."
         )
     if not summary_lines:
         summary_lines.append(
@@ -387,7 +397,8 @@ def main() -> int:
         [
             heading,
             "",
-            *summary_lines,
+            # Separate paragraphs in Markdown
+            "\n\n".join(summary_lines),
             "",
             "| Capture | Errata | Layouts | Measure calls | Relayout measure "
             "calls | Estimated cycles | Relayout instructions |",
