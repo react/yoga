@@ -20,7 +20,8 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup-cpp
         with:
-          toolchain: GCC
+          # React Native builds Yoga with Clang
+          toolchain: Clang
 
       - name: Install Valgrind
         run: sudo apt-get update && sudo apt-get install -y valgrind
@@ -55,4 +56,5 @@ jobs:
           python3 benchmark/compare_instructions.py \
             --base build-base/benchmark \
             --head build-head/benchmark \
-            --captures benchmark/captures
+            --captures benchmark/captures \
+            --compiler Clang
