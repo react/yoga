@@ -88,6 +88,9 @@ class Run:
     layout_hash: Optional[str]
     relayout_measure_calls: Optional[int]
     relayout_hash: Optional[str]
+    # Measure calls that the capture did not record, which return a fake size
+    fake_measure_sizes: Optional[int]
+    relayout_fake_measure_sizes: Optional[int]
     struct_sizes: Dict[str, Optional[int]]
 
 
@@ -166,6 +169,10 @@ def run_benchmark(
         layout_hash=output("Layout hash"),
         relayout_measure_calls=output_count("Relayout measure calls"),
         relayout_hash=output("Relayout hash"),
+        fake_measure_sizes=output_count("Measure calls not in the capture"),
+        relayout_fake_measure_sizes=output_count(
+            "Relayout measure calls not in the capture"
+        ),
         struct_sizes={name: output_count(f"{name} size") for name in STRUCTS},
     )
 
@@ -200,6 +207,15 @@ def count_cell(base: Optional[int], head: Optional[int]) -> str:
     if base == head:
         return f"{base:,}"
     return f"{base:,} → {head:,}" + (" ⚠️" if head > base else "")
+
+
+def fake_cell(base: Optional[int], head: Optional[int]) -> str:
+    """A count that should not change, in either direction."""
+    if base is None or head is None:
+        return "n/a"
+    if base == head:
+        return f"{base:,}"
+    return f"{base:,} → {head:,} ⚠️"
 
 
 def detail_cell(base: int, head: int) -> str:
@@ -244,6 +260,7 @@ def main() -> int:
     rows: List[str] = []
     detail_rows: List[str] = []
     layout_changes: List[str] = []
+    fake_changes: List[str] = []
     regressions: List[str] = []
     layouts_compared = False
     base_sizes: Dict[str, Optional[int]] = {}
@@ -319,6 +336,38 @@ def main() -> int:
                         f"{base_calls:,} → {head_calls:,}"
                     )
 
+            # Fake measure sizes: the same number in both programs means that
+            # both used the same fake sizes
+            fake_cells = [fake_cell(base.fake_measure_sizes, head.fake_measure_sizes)]
+            fake_counts = [
+                (base.fake_measure_sizes, head.fake_measure_sizes, "first layout")
+            ]
+            if base_relayout is not None and head_relayout is not None:
+                fake_cells.append(
+                    fake_cell(
+                        base_relayout.relayout_fake_measure_sizes,
+                        head_relayout.relayout_fake_measure_sizes,
+                    )
+                )
+                fake_counts.append(
+                    (
+                        base_relayout.relayout_fake_measure_sizes,
+                        head_relayout.relayout_fake_measure_sizes,
+                        "relayouts",
+                    )
+                )
+            for base_count, head_count, layouts in fake_counts:
+                if (
+                    base_count is not None
+                    and head_count is not None
+                    and base_count != head_count
+                ):
+                    fake_changes.append(
+                        f"Fake measure sizes in the {layouts} of {name}: "
+                        f"{base_count:,} → {head_count:,}"
+                    )
+            fake_measure_cell = " / ".join(fake_cells)
+
             # Estimated cycles of the first layout
             base_cycles = estimated_cycles(base)
             head_cycles = estimated_cycles(head)
@@ -346,7 +395,8 @@ def main() -> int:
 
             rows.append(
                 f"| {capture.stem} | {label} | {layout_cell} | {measure_cell} "
-                f"| {relayout_measure_cell} | {cycle_cell} | {relayout_cell} |"
+                f"| {relayout_measure_cell} | {fake_measure_cell} | {cycle_cell} "
+                f"| {relayout_cell} |"
             )
             detail_rows.append(
                 f"| {capture.stem} | {label} "
@@ -378,6 +428,12 @@ def main() -> int:
             "⚠️ Some layouts differ from the base. This is expected only when "
             "the PR changes layout behavior."
         )
+    if fake_changes:
+        summary_lines.append(
+            "⚠️ The PR asks for a different number of measurements that the "
+            "capture did not record. These get a fake size, so a layout change "
+            "in these rows can come from the fake sizes, not from Yoga."
+        )
     if regressions:
         summary_lines.append(
             f"⚠️ {len(regressions)} possible "
@@ -401,8 +457,9 @@ def main() -> int:
             "\n\n".join(summary_lines),
             "",
             "| Capture | Errata | Layouts | Measure calls | Relayout measure "
-            "calls | Estimated cycles | Relayout instructions |",
-            "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+            "calls | Fake measure sizes | Estimated cycles | Relayout "
+            "instructions |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
             *rows,
             "",
             "- **Layouts:** the position and size of every node after the first "
@@ -411,6 +468,12 @@ def main() -> int:
             "when they change. In an app, one call can cost more than the "
             "layout itself, for example to lay out text. Any increase is marked "
             "with ⚠️.",
+            "- **Fake measure sizes:** measure calls that the capture did not "
+            "record, in the first layout / in the relayouts. They return 10×10, "
+            "so those layouts are not the app's. The relayout at 80% width and "
+            "the `none` errata ask for many of them. Both programs get the same "
+            "fake sizes, so the comparison stays fair, unless the counts differ: "
+            "then the row is marked with ⚠️.",
             "- **Estimated cycles:** the CPU cost of the first layout of a new "
             "tree. It adds the instructions spent in `YGNodeCalculateLayout` "
             "and the cache misses and mispredicted branches that callgrind "
@@ -462,6 +525,8 @@ def main() -> int:
     suffix = f" ({args.compiler})" if args.compiler else ""
     for change in layout_changes:
         print(f"::warning title=Layout changed{suffix}::{change}")
+    for change in fake_changes:
+        print(f"::warning title=Fake measure sizes{suffix}::{change}")
     for regression in regressions:
         print(f"::warning title=Layout performance{suffix}::{regression}")
 

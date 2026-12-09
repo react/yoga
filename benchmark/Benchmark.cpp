@@ -64,21 +64,22 @@ static bool inputsMatch(
       actualHeightMode == expectedHeightMode;
 }
 
-// All measure calls in the first layout and in the relayouts, and those in the
-// first layout that the capture did not record. They are counted rather than
+// All measure calls in the first layout and in the relayouts, and those that
+// the capture did not record. They are counted rather than
 // printed, so that printing does not add to the measured layout time. In an
 // app, a measure call can cost more than the layout itself, for example to lay
 // out text, so the count matters on its own.
 static uint32_t gMeasureCalls = 0;
 static uint32_t gRelayoutMeasureCalls = 0;
 static uint32_t gUnrecordedMeasureCalls = 0;
+static uint32_t gRelayoutUnrecordedMeasureCalls = 0;
 static bool gInRelayout = false;
 
+// The size of a measure call that the capture did not record. A relayout at
+// another width asks for such sizes, and so can a change that measures with
+// other constraints. Layouts that use this size are not those of the app.
 YGSize defaultMeasureFunctionResult() {
-  // A relayout at another width asks for sizes that the capture did not record
-  if (!gInRelayout) {
-    gUnrecordedMeasureCalls++;
-  }
+  (gInRelayout ? gRelayoutUnrecordedMeasureCalls : gUnrecordedMeasureCalls)++;
   return {10.0, 10.0};
 }
 
@@ -524,21 +525,23 @@ static void benchmarkCapture(const std::filesystem::path& capturePath) {
       static_cast<unsigned long long>(result.layoutHash));
   std::cout << "Measure calls: " << gMeasureCalls / repetitions << " per run"
             << std::endl;
+  std::cout << "Measure calls not in the capture: "
+            << gUnrecordedMeasureCalls / repetitions
+            << " per run (they return 10x10)" << std::endl;
   gMeasureCalls = 0;
+  gUnrecordedMeasureCalls = 0;
   if (gOptions.relayout) {
     printf(
         "Relayout hash: %016llx\n",
         static_cast<unsigned long long>(result.relayoutHash));
     std::cout << "Relayout measure calls: "
               << gRelayoutMeasureCalls / repetitions << " per run" << std::endl;
+    std::cout << "Relayout measure calls not in the capture: "
+              << gRelayoutUnrecordedMeasureCalls / repetitions
+              << " per run (they return 10x10)" << std::endl;
     gRelayoutMeasureCalls = 0;
   }
-  if (gUnrecordedMeasureCalls > 0) {
-    std::cout << "Measure calls not in the capture: "
-              << gUnrecordedMeasureCalls / repetitions
-              << " per run (they return 10x10)" << std::endl;
-    gUnrecordedMeasureCalls = 0;
-  }
+  gRelayoutUnrecordedMeasureCalls = 0;
 
   std::cout << std::endl;
 }
