@@ -28,6 +28,7 @@
 #include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
+#include <yoga/algorithm/MaxContent.h>
 #include <yoga/algorithm/MinContent.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
@@ -981,12 +982,30 @@ static float distributeFreeSpaceSecondPass(
 
     const auto& childStyle = currentLineChild->style();
     const Align alignItem = resolveChildAlignment(node, currentLineChild);
-    const bool hasDefiniteCrossSize = currentLineChild->hasDefiniteLength(
+    bool hasDefiniteCrossSize = currentLineChild->hasDefiniteLength(
         dimension(crossAxis), availableInnerCrossDim);
     const FloatOptional aspectRatio = childStyle.aspectRatio();
     const bool respectCrossSize = aspectRatio.isDefined() &&
         !currentLineChild->hasErrata(Errata::FlexAspectRatioOverridesCrossSize);
-    if (aspectRatio.isDefined()) {
+    if (!hasDefiniteCrossSize && childStyle.hasMaxContentSize() &&
+        currentLineChild->getProcessedDimension(dimension(crossAxis))
+            .isMaxContent()) [[unlikely]] {
+      // A `max-content` cross size is the item's content size, which is not
+      // stretched (css-sizing-3 §3.2) and is definite once resolved here
+      const SizedAxis crossSize = resolveMaxContentCrossSize(
+          currentLineChild,
+          crossAxis,
+          childMainSize,
+          direction,
+          availableInnerWidth,
+          ownerHeightForChildren,
+          layoutMarkerData,
+          depth,
+          generationCount);
+      childCrossSize = crossSize.size;
+      childCrossSizingMode = crossSize.sizingMode;
+      hasDefiniteCrossSize = true;
+    } else if (aspectRatio.isDefined()) {
       if (!respectCrossSize ||
           !resolveCrossSizeBeforeAspectRatio(
               node,
@@ -3176,6 +3195,24 @@ void calculateLayout(
           ExperimentalFeature::FixFlexBasisFitContent)
       ? currentGenerationCount
       : gCurrentGenerationCount.load(std::memory_order_relaxed);
+  if (node->style().hasMaxContentSize() &&
+      (node->getProcessedDimension(Dimension::Width).isMaxContent() ||
+       node->getProcessedDimension(Dimension::Height).isMaxContent()))
+      [[unlikely]] {
+    const auto [rootWidth, rootHeight] = resolveMaxContentRootSize(
+        node,
+        ownerDirection,
+        ownerWidth,
+        ownerHeight,
+        {width, widthSizingMode},
+        {height, heightSizingMode},
+        markerData,
+        generationCount);
+    width = rootWidth.size;
+    widthSizingMode = rootWidth.sizingMode;
+    height = rootHeight.size;
+    heightSizingMode = rootHeight.sizingMode;
+  }
   // A root with no width to fill takes its width from its content, to which
   // the children's percentages contribute as `auto`. The percentages then
   // resolve against that width (css-sizing-3 §5.2.1). So measure the root at

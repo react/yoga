@@ -1,0 +1,455 @@
+<div id="max_content_width_beside_auto_width" style="width: 150px; height: 60px;">
+  <div style="flex-direction: row;">Lorem ipsum dolor</div>
+  <div style="width: max-content; flex-direction: row;">Lorem ipsum dolor</div>
+</div>
+
+<div id="max_content_width_with_text" style="width: 200px; height: 200px;">
+  <div style="width: max-content;">
+    <div style="flex-direction: row;">
+      Lorem ipsum sdafhasdfkjlasdhlkajsfhasldkfhasdlkahsdflkjasdhflaksdfasdlkjhasdlfjahsdfljkasdhalsdfhas dolor sit amet
+    </div>
+  </div>
+</div>
+
+<div id="max_content_width_does_not_wrap" style="width: 100px; height: 200px;">
+  <div style="flex-direction: row; flex-wrap: wrap; width: max-content;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 25px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_beats_width_row" style="flex-direction: row; width: 100px; height: 200px;">
+  <div style="flex-direction: row; flex-wrap: wrap; flex-basis: max-content; width: 300px;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 25px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_beats_height_column" style="width: 200px; height: 80px;">
+  <div style="flex-basis: max-content; height: 300px;">
+    <div style="width: 10px; height: 60px;"></div>
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+</div>
+
+<!-- min-width: 0 turns off the automatic minimum size, so the item shrinks
+     below its min-content width -->
+<div id="max_content_flex_basis_shrinks_with_min_width_zero" style="flex-direction: row; width: 100px; height: 200px;">
+  <div style="flex-direction: row; flex-wrap: wrap; flex-basis: max-content; flex-shrink: 1; min-width: 0;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 25px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_shrinks_to_min_content" data-errata="None" style="flex-direction: row; width: 80px; height: 200px;">
+  <div style="flex-direction: row; flex-wrap: wrap; flex-basis: max-content; flex-shrink: 1;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 25px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_grows" style="flex-direction: row; width: 300px; height: 200px;">
+  <div style="flex-direction: row; flex-basis: max-content; flex-grow: 1;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+  <div style="width: 50px; height: 10px;"></div>
+</div>
+
+<div id="max_content_width_resolves_percent_child" style="width: 300px; height: 100px;">
+  <div style="width: max-content;">
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_in_row_parent" style="flex-direction: row; width: 200px; height: 150px;">
+  <div style="width: 50px; height: max-content;">
+    <div style="width: 10px; height: 60px;"></div>
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_percent_child" style="flex-direction: row; width: 200px; height: 150px;">
+  <div style="width: 50px; height: max-content;">
+    <div style="width: 10px; height: 40px;"></div>
+    <div style="width: 10px; height: 50%;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_multiline_no_line_stretch" style="flex-direction: row; flex-wrap: wrap; width: 120px; height: 300px;">
+  <div style="width: 50px; height: 100px;"></div>
+  <div style="width: 50px; height: max-content;">
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+  <div style="width: 60px; height: 20px;"></div>
+</div>
+
+<div id="max_content_width_absolute_ignores_insets" style="width: 100px; height: 100px;">
+  <div style="position: absolute; left: 0; right: 0; flex-direction: row; width: max-content;">
+    <div style="width: 50px; height: 10px;"></div>
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 25px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_absolute_ignores_insets" style="width: 100px; height: 80px;">
+  <div style="position: absolute; top: 0; bottom: 0; width: 50px; height: max-content;">
+    <div style="width: 10px; height: 60px;"></div>
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_absolute_text_does_not_wrap" style="width: 100px; height: 100px;">
+  <div style="position: absolute; width: max-content;">
+    <div style="flex-direction: row;">
+      Lorem ipsum dolor sit amet
+    </div>
+  </div>
+</div>
+
+<div id="max_content_both_axes_height_remeasured_at_clamped_width" style="flex-direction: row; flex-wrap: wrap; width: max-content; height: max-content; max-width: 100px;">
+  <div style="width: 80px; height: 10px;"></div>
+  <div style="width: 80px; height: 10px;"></div>
+</div>
+
+<div id="max_content_root_width_with_min_width_grows_item" style="flex-direction: row; width: max-content; min-width: 200px;">
+  <div style="width: 50px; height: 10px; flex-grow: 1;"></div>
+  <div style="width: 50px; height: 10px;"></div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_and_height" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="width: max-content; height: 30px; aspect-ratio: 2;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_and_height_in_column" style="width: 300px; height: 150px; align-items: flex-start;">
+  <div style="width: max-content; height: 30px; aspect-ratio: 2;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_with_aspect_ratio_and_height" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: max-content; height: 30px; aspect-ratio: 2;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_with_aspect_ratio" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_in_column" style="width: 300px; height: 150px;">
+  <div style="width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_in_row" style="flex-direction: row; align-items: flex-start; width: 300px; height: 150px;">
+  <div style="width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_stretched_in_row" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_absolute" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_absolute" style="width: 300px; height: 150px;">
+  <div style="position: absolute; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 40px;"></div>
+  </div>
+</div>
+
+<div id="max_content_root_width_with_aspect_ratio" style="width: max-content; aspect-ratio: 2;">
+  <div style="width: 100px; height: 10px;"></div>
+</div>
+
+<div id="max_content_root_height_with_aspect_ratio" style="height: max-content; aspect-ratio: 2;">
+  <div style="width: 10px; height: 40px;"></div>
+</div>
+
+<div id="max_content_width_refreshes_percentage_flex_basis" style="width: 300px; height: 100px;">
+  <div style="flex-direction: row; width: max-content; height: 10px;">
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="flex-basis: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_absolute_wraps_at_max_width" style="width: 300px; height: 100px;">
+  <div style="position: absolute; flex-direction: row; flex-wrap: wrap; width: max-content; max-width: 100px;">
+    <div style="width: 80px; height: 10px;"></div>
+    <div style="width: 80px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_both_axes_absolute_wraps_at_max_width" style="width: 300px; height: 100px;">
+  <div style="position: absolute; flex-direction: row; flex-wrap: wrap; width: max-content; height: max-content; max-width: 100px;">
+    <div style="width: 80px; height: 10px;"></div>
+    <div style="width: 80px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_absolute_in_row_wraps_at_max_width" style="flex-direction: row; width: 300px; height: 100px;">
+  <div style="position: absolute; flex-direction: row; flex-wrap: wrap; width: max-content; max-width: 100px;">
+    <div style="width: 80px; height: 10px;"></div>
+    <div style="width: 80px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_grows_in_column" style="width: 300px; height: 150px;">
+  <div style="width: max-content; aspect-ratio: 2; flex-grow: 1;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_absolute_height_from_insets" style="width: 300px; height: 150px;">
+  <div style="position: absolute; top: 0; bottom: 0; width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_both_axes_with_aspect_ratio_absolute" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: max-content; height: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_absolute_refreshes_percentage_flex_basis" style="width: 300px; height: 100px;">
+  <div style="position: absolute; flex-direction: row; width: max-content; height: 10px;">
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="flex-basis: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_root_width_refreshes_percentage_flex_basis" data-errata="None" style="flex-direction: row; width: max-content; height: 10px; aspect-ratio: 30;">
+  <div style="width: 100px; height: 10px;"></div>
+  <div style="flex-basis: 50%; height: 10px;"></div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_transfers_width" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_keeps_content" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_both_axes_with_aspect_ratio_in_row" style="flex-direction: row; align-items: flex-start; width: 300px; height: 150px;">
+  <div style="width: max-content; height: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_in_column" style="align-items: flex-start; width: 300px; height: 150px;">
+  <div style="width: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_both_axes_with_aspect_ratio_in_column" style="width: 300px; height: 150px;">
+  <div style="width: max-content; height: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_absolute_keeps_content" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_content_box_absolute" data-errata="None" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: max-content; aspect-ratio: 2; box-sizing: content-box; padding: 10px;">
+    <div style="width: 100px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_root_width_with_aspect_ratio_and_height" style="width: max-content; height: 50px; aspect-ratio: 2;">
+  <div style="width: 10px; height: 10px;"></div>
+</div>
+
+<div id="max_content_root_height_with_aspect_ratio_keeps_content" style="width: 100px; height: max-content; aspect-ratio: 2;">
+  <div style="width: 10px; height: 80px;"></div>
+</div>
+
+<div id="max_content_root_both_axes_with_aspect_ratio" style="width: max-content; height: max-content; aspect-ratio: 2;">
+  <div style="width: 100px; height: 10px;"></div>
+</div>
+
+<div id="max_content_root_min_width_changes_height" style="flex-direction: row; width: max-content; min-width: 200px;">
+  <div style="width: 50px; flex-grow: 1; aspect-ratio: 4;"></div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_refreshes_flex_basis" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="width: 10px; flex-basis: 30px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_aspect_ratio_absolute_refreshes_flex_basis" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: max-content; aspect-ratio: 2;">
+    <div style="width: 100px; flex-basis: 30px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_with_percent_margin" data-errata="None" style="width: 200px; height: 100px;">
+  <div style="width: max-content; margin: 10%; flex-direction: row;">
+    <div style="width: 250px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_root_width_with_aspect_ratio_refreshes_percentage_flex_basis" data-errata="None" style="width: max-content; aspect-ratio: 2; flex-direction: row; align-items: flex-start;">
+  <div style="width: 100px; height: 10px; flex-shrink: 0;"></div>
+  <div style="flex-basis: 50%; height: 10px; flex-shrink: 0;"></div>
+</div>
+
+<div id="max_content_root_width_with_aspect_ratio_refreshes_length_flex_basis" data-errata="None" style="width: max-content; aspect-ratio: 2; align-items: flex-start;">
+  <div style="width: 100px; height: 10px; flex-shrink: 0;"></div>
+  <div style="flex-basis: 20px; width: 10px; flex-shrink: 0;"></div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_min_height_zero" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: 100px; height: max-content; aspect-ratio: 2; min-height: 0px;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_overflow_hidden" style="flex-direction: row; width: 300px; height: 150px;">
+  <div style="flex-basis: 100px; height: max-content; aspect-ratio: 2; overflow: hidden;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_absolute_min_height_zero" style="width: 300px; height: 150px;">
+  <div style="position: absolute; width: 100px; height: max-content; aspect-ratio: 2; min-height: 0px;">
+    <div style="width: 10px; height: 80px;"></div>
+  </div>
+</div>
+
+<div id="max_content_min_and_max_width" style="width: 100px; height: 100px;">
+  <div style="min-width: max-content; max-width: max-content; flex-direction: row;">Lorem ipsum dolor</div>
+</div>
+
+<div id="max_content_height_content_box_wraps_with_align_content" data-errata="None" style="flex-direction: row; width: 300px; height: 150px; align-items: flex-start;">
+  <div style="height: max-content; width: 100px; flex-direction: row; flex-wrap: wrap; align-content: center; box-sizing: content-box; padding: 10px;">
+    <div style="width: 80px; height: 10px;"></div>
+    <div style="width: 80px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_min_width_with_width" data-errata="None" style="flex-direction: row; width: 300px; height: 100px; align-items: flex-start;">
+  <div style="min-width: max-content; width: 50px;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_max_width_alone" data-errata="None" style="flex-direction: row; width: 300px; height: 100px; align-items: flex-start;">
+  <div style="max-width: max-content;">
+    <div style="width: 80px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_flex_basis_with_height_and_aspect_ratio_in_column" data-errata="None" style="width: 300px; height: 300px; align-items: flex-start;">
+  <div style="flex-basis: max-content; width: max-content; height: 50px; aspect-ratio: 2; flex-shrink: 0;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_with_percent_width_in_content_sized_row" data-errata="None" data-experiments="WebFlexBasis" style="width: 300px; height: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 20px; flex-grow: 1; flex-shrink: 1; width: 50%; height: max-content;">
+      <div style="width: 100px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="max_content_control_auto_height_with_percent_width_in_content_sized_row" data-errata="None" data-experiments="WebFlexBasis" style="width: 300px; height: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 20px; flex-grow: 1; flex-shrink: 1; width: 50%;">
+      <div style="width: 100px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="max_content_width_row_flex_basis_points" style="width: 300px; height: 100px;">
+  <div style="flex-direction: row; width: max-content;">
+    <div style="flex-basis: 30px; height: 10px;"></div>
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_row_flex_basis_percent_in_row_parent" style="flex-direction: row; width: 300px; height: 100px;">
+  <div style="flex-direction: row; width: max-content; height: 10px;">
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="flex-basis: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_column_flex_basis_points" style="width: 300px; height: 100px;">
+  <div style="width: 50px; height: max-content;">
+    <div style="flex-basis: 30px; width: 20px;"></div>
+  </div>
+</div>
+
+<div id="max_content_min_max_width_aspect_ratio_stretch" data-errata="None" style="width: 300px; height: 100px;">
+  <div style="min-width: max-content; max-width: max-content; aspect-ratio: 2;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_aspect_ratio_max_height" style="width: max-content; height: 100px; max-height: 50px; aspect-ratio: 2;">
+</div>
+
+<div id="max_content_width_aspect_ratio_min_height" style="width: max-content; min-height: 200px; aspect-ratio: 2;">
+</div>
+
+<div id="max_content_width_aspect_ratio_height_limits_absolute" style="width: 500px; height: 300px;">
+  <div style="position: absolute; width: max-content; height: 100px; max-height: 50px; aspect-ratio: 2;"></div>
+  <div style="position: absolute; top: 60px; width: max-content; min-height: 200px; aspect-ratio: 2;"></div>
+</div>
+
+<div id="max_content_width_aspect_ratio_height_limits_in_row" style="flex-direction: row; width: 600px; height: 300px; align-items: flex-start;">
+  <div style="width: max-content; height: 100px; max-height: 50px; aspect-ratio: 2;"></div>
+  <div style="width: max-content; min-height: 200px; aspect-ratio: 2;"></div>
+</div>
+
+<div id="max_content_height_with_aspect_ratio_refreshes_percentage_flex_basis" style="flex-direction: row; width: 300px; height: 300px; align-items: flex-start;">
+  <div style="width: 100px; height: max-content; aspect-ratio: 2;">
+    <div style="flex-basis: 50%; width: 20px;"></div>
+  </div>
+</div>
+
+<div id="max_content_width_row_flex_basis_points_with_wider_content" style="width: 300px; height: 100px;">
+  <div style="flex-direction: row; width: max-content;">
+    <div style="flex-basis: 30px; height: 10px; flex-direction: row;">
+      <div style="width: 100px; height: 10px; flex-shrink: 0;"></div>
+    </div>
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="max_content_height_column_flex_basis_points_shrinkable" style="width: 300px; height: 100px;">
+  <div style="width: 50px; height: max-content;">
+    <div style="flex-basis: 30px; flex-shrink: 1; width: 20px;"></div>
+  </div>
+</div>
