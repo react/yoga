@@ -29,8 +29,9 @@ inline bool hasMemoizedMinContent(
       node->getLayout()
           .minContentGeneration[yoga::to_underlying(axisDimension)];
   return memoizedGeneration == generationCount ||
-      (memoizedGeneration != 0 &&
-       !isCacheStale(node, ownerDirection, generationCount));
+      (memoizedGeneration != 0 && !isCacheStale(node, generationCount) &&
+       ownerDirectionFromContext(node->getLayout().lastOwnerContext) ==
+           ownerDirection);
 }
 
 // A min-content size, and whether the walk behind it resolved a percentage
