@@ -143,6 +143,8 @@ YGDisplay displayFromString(const std::string& str) {
     return YGDisplayNone;
   } else if (str == "grid") {
     return YGDisplayGrid;
+  } else if (str == "block") {
+    return YGDisplayBlock;
   } else {
     throw std::invalid_argument(invalidArgumentMessage(str, "YGDisplay"));
   }
