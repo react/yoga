@@ -41,7 +41,168 @@
 
 namespace facebook::yoga {
 
+// Margin used to tell an unconstrained FitContent measurement from one that
+// filled its available size.
+constexpr float kUnconstrainedEpsilon = 0.5f;
+
 constinit std::atomic<uint32_t> gCurrentGenerationCount(0);
+
+// Only values known not to read the available size are accepted below, so
+// any other value, including one added to Yoga later, turns the reuse of an
+// unconstrained FitContent measurement off instead of producing a stale size.
+
+// A size in percent resolves against the owner's size; keywords such as
+// stretch or fit-content read the available size.
+static bool sizeIsIndependentOfAvailableSize(const Style::SizeLength& length) {
+  return length.isUndefined() || length.isAuto() || length.isPoints();
+}
+
+static bool sizeBoundIsIndependentOfAvailableSize(
+    const Style::SizeLength& length) {
+  return length.isUndefined() || length.isPoints();
+}
+
+// A row gap resolves against the available height, as the main gap of a
+// column or the cross gap of a row, and a column gap against the available
+// width.
+static bool gapIsIndependentOfAvailableSize(
+    const Style& style,
+    const Dimension dimension) {
+  for (const auto gutter :
+       {dimension == Dimension::Width ? Gutter::Column : Gutter::Row,
+        Gutter::All}) {
+    const auto gap = style.gap(gutter);
+    if (!(gap.isUndefined() || gap.isPoints())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool mayDependOnAvailableSize(
+    const yoga::Node* node,
+    Dimension dimension);
+
+// Whether a child taking part in `node`'s layout may read the available size.
+// Children are read from the flags their own layouts left behind.
+// `display: contents` children are not laid out themselves and their style
+// doesn't apply, so their children are looked at instead; absolutely
+// positioned children don't affect the node's size.
+static bool anyLayoutChildMayDependOnAvailableSize(
+    const yoga::Node* node,
+    const Dimension dimension) {
+  for (const auto* child : node->getChildren()) {
+    if (child->style().positionType() == PositionType::Absolute) {
+      continue;
+    }
+    switch (child->style().display()) {
+      case Display::None:
+        break;
+      case Display::Contents:
+        if (anyLayoutChildMayDependOnAvailableSize(child, dimension)) {
+          return true;
+        }
+        break;
+      default:
+        if (child->mayDependOnAvailableSize(dimension)) {
+          return true;
+        }
+        break;
+    }
+  }
+  return false;
+}
+
+// Whether a FitContent measurement of `node` may depend on its available size
+// in `dimension` even when it doesn't fill it: a value on the node itself, or
+// on a descendant that takes part in its layout, that is not known to be
+// independent of that size. Below a node with a definite size (in points, or
+// from an aspect ratio and a defined size in the other dimension) values
+// resolve against that size, so its descendants are not looked at.
+static bool mayDependOnAvailableSize(
+    const yoga::Node* node,
+    const Dimension dimension) {
+  const auto& style = node->style();
+  if (!sizeIsIndependentOfAvailableSize(style.dimension(dimension)) ||
+      !sizeBoundIsIndependentOfAvailableSize(style.minDimension(dimension)) ||
+      !sizeBoundIsIndependentOfAvailableSize(style.maxDimension(dimension)) ||
+      !sizeIsIndependentOfAvailableSize(style.flexBasis()) ||
+      !gapIsIndependentOfAvailableSize(style, dimension)) {
+    return true;
+  }
+  // Margins and padding in percent resolve against the owner's width, which
+  // for a child is the measured node's available inner width.
+  if (dimension == Dimension::Width &&
+      (style.hasPercentMargin() || style.hasPercentPadding())) {
+    return true;
+  }
+  switch (style.display()) {
+    case Display::Flex:
+    case Display::None:
+    case Display::Contents:
+      break;
+    default:
+      // Grid tracks can size against the available size.
+      return true;
+  }
+  const auto otherDimension =
+      dimension == Dimension::Width ? Dimension::Height : Dimension::Width;
+  if (style.dimension(dimension).isPoints() ||
+      (style.aspectRatio().isDefined() &&
+       (style.dimension(otherDimension).isPoints() ||
+        style.dimension(otherDimension).isPercent()))) {
+    return false;
+  }
+  // A measure function wraps its content into the available width.
+  if (dimension == Dimension::Width && node->hasMeasureFunc()) {
+    return true;
+  }
+  if (isColumn(style.flexDirection()) == (dimension == Dimension::Height)) {
+    // Lines of a wrapping container break on the available main size, and a
+    // child with flex grow takes a share of the free space in it: under the
+    // StretchFlexBasis errata, or when the node itself grows, the container
+    // can grow into part of its available size without filling it.
+    if (style.flexWrap() != Wrap::NoWrap) {
+      return true;
+    }
+    for (const auto* child : node->getLayoutChildren()) {
+      if (child->resolveFlexGrow() > 0.0f) {
+        return true;
+      }
+    }
+  }
+  return anyLayoutChildMayDependOnAvailableSize(node, dimension);
+}
+
+// Whether a cached measurement gives the result a FitContent measurement
+// under `availableSize` would: its constraint didn't apply (it was taken as
+// max-content, or the measured size plus margin stayed below its FitContent
+// limit) and the measured size still fits the new limit. Only holds for a
+// node that doesn't read its available size (see mayDependOnAvailableSize).
+static bool unconstrainedMeasurementFits(
+    const CachedMeasurement& cached,
+    const Dimension dimension,
+    const float availableSize,
+    const float margin) {
+  const float cachedAvailableSize = dimension == Dimension::Width
+      ? cached.availableWidth
+      : cached.availableHeight;
+  const float outerSize = margin +
+      (dimension == Dimension::Width ? cached.computedWidth
+                                     : cached.computedHeight);
+  switch (dimension == Dimension::Width ? cached.widthSizingMode
+                                        : cached.heightSizingMode) {
+    case SizingMode::MaxContent:
+      return outerSize <= availableSize;
+    case SizingMode::FitContent:
+      return yoga::isDefined(cachedAvailableSize) &&
+          outerSize < cachedAvailableSize - kUnconstrainedEpsilon &&
+          outerSize <= availableSize;
+    case SizingMode::StretchFit:
+      return false;
+  }
+  return false;
+}
 
 // Whether the exact height `node` is laid out at is the main size of an item
 // that is not definite: the container is a column whose own height is
@@ -3558,12 +3719,40 @@ bool calculateLayoutInternal(
       cachedResults = &layout->cachedLayout;
     }
   } else {
+    // A FitContent size that did not constrain an earlier measurement (the
+    // measured size plus margin stayed below it) does not change the result
+    // as long as the new available size still fits that measured size.
+    // Content in a scroll view is measured with the container's growing
+    // height, so without this every clean child misses the cache whenever the
+    // content gets taller. That doesn't hold if anything in the subtree may
+    // read the available size.
+    const bool mayRelaxWidth = widthSizingMode == SizingMode::FitContent &&
+        yoga::isDefined(availableWidth) &&
+        !node->mayDependOnAvailableSize(Dimension::Width);
+    const bool mayRelaxHeight = heightSizingMode == SizingMode::FitContent &&
+        yoga::isDefined(availableHeight) &&
+        !node->mayDependOnAvailableSize(Dimension::Height);
+    const float marginRow = mayRelaxWidth
+        ? node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth)
+        : 0.0f;
+    const float marginColumn = mayRelaxHeight
+        ? node->style().computeMarginForAxis(FlexDirection::Column, ownerWidth)
+        : 0.0f;
     for (uint32_t i = 0; i < layout->nextCachedMeasurementsIndex; i++) {
       auto& measurement = layout->cachedMeasurements[i];
-      if (measurement.widthSizingMode == widthSizingMode &&
-          measurement.heightSizingMode == heightSizingMode &&
-          yoga::inexactEquals(measurement.availableWidth, availableWidth) &&
-          yoga::inexactEquals(measurement.availableHeight, availableHeight) &&
+      const bool widthFits =
+          (measurement.widthSizingMode == widthSizingMode &&
+           yoga::inexactEquals(measurement.availableWidth, availableWidth)) ||
+          (mayRelaxWidth &&
+           unconstrainedMeasurementFits(
+               measurement, Dimension::Width, availableWidth, marginRow));
+      const bool heightFits =
+          (measurement.heightSizingMode == heightSizingMode &&
+           yoga::inexactEquals(measurement.availableHeight, availableHeight)) ||
+          (mayRelaxHeight &&
+           unconstrainedMeasurementFits(
+               measurement, Dimension::Height, availableHeight, marginColumn));
+      if (widthFits && heightFits &&
           isCachedForOwnerSize(
               node, measurement, ownerWidth, ownerHeight, hasDefiniteHeight)) {
         cachedResults = &measurement;
@@ -3605,6 +3794,10 @@ bool calculateLayoutInternal(
     }
     layout->lastOwnerDirection = ownerDirection;
     layout->configVersion = node->getConfig()->getVersion();
+    for (const auto dimension : {Dimension::Width, Dimension::Height}) {
+      node->setMayDependOnAvailableSize(
+          dimension, mayDependOnAvailableSize(node, dimension));
+    }
 
     layoutMarkerData.maxMeasureCache = std::max(
         layoutMarkerData.maxMeasureCache,
