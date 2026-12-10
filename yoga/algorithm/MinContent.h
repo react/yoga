@@ -11,6 +11,7 @@
 #include <optional>
 #include <type_traits>
 
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/FlexBasis.h>
@@ -29,8 +30,9 @@ inline bool hasMemoizedMinContent(
       node->getLayout()
           .minContentGeneration[yoga::to_underlying(axisDimension)];
   return memoizedGeneration == generationCount ||
-      (memoizedGeneration != 0 &&
-       !isCacheStale(node, ownerDirection, generationCount));
+      (memoizedGeneration != 0 && !isCacheStale(node, generationCount) &&
+       ownerDirectionFromContext(node->getLayout().lastOwnerContext) ==
+           ownerDirection);
 }
 
 // A min-content size, and whether the walk behind it resolved a percentage
@@ -200,9 +202,13 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   // counts. A wrapping row can put each child on a line of its own, so its
   // largest child counts along it too (css-flexbox-1 §9.9.1). A wrapping
   // column still adds up: Chrome finds a min-content height by layout at an
-  // indefinite height, where nothing wraps.
-  const bool childrenAddUp = isRow(node->style().flexDirection()) == wantRow &&
-      (node->style().flexWrap() == Wrap::NoWrap || !wantRow);
+  // indefinite height, where nothing wraps. A block container stacks its
+  // children along the block axis whatever its `flex-direction` and
+  // `flex-wrap`. Their margins add up here without collapsing.
+  const auto& style = node->style();
+  const bool row = isRow(style.flexDirection()) && !isBlockContainer(node);
+  const bool childrenAddUp =
+      row == wantRow && (style.flexWrap() == Wrap::NoWrap || !wantRow);
 
   // A height measured at a leaf's width needs the width of each box above the
   // leaf. A column's children are walked against its content width, which a
@@ -245,8 +251,9 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   }
 
   // A percentage gap resolves against the size being found, so it counts as
-  // zero (css-sizing-3 §5.2.1).
-  if (childrenAddUp && itemCount > 1) {
+  // zero (css-sizing-3 §5.2.1). A block container has no gaps between its
+  // children (css-align-3 §8).
+  if (childrenAddUp && itemCount > 1 && !isBlockContainer(node)) {
     minContent += node->style().computeGapForAxis(requestedAxis, 0.0f) *
         static_cast<float>(itemCount - 1);
   }

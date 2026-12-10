@@ -503,6 +503,8 @@ YG_NODE_JNI_STYLE_PROP(jint, YGAlign, AlignSelf);
 YG_NODE_JNI_STYLE_PROP(jint, YGAlign, AlignContent);
 YG_NODE_JNI_STYLE_PROP(jint, YGPositionType, PositionType);
 YG_NODE_JNI_STYLE_PROP(jint, YGBoxSizing, BoxSizing);
+YG_NODE_JNI_STYLE_PROP(jint, YGFloatSide, FloatSide);
+YG_NODE_JNI_STYLE_PROP(jint, YGClear, Clear);
 YG_NODE_JNI_STYLE_PROP(jint, YGWrap, FlexWrap);
 YG_NODE_JNI_STYLE_PROP(jint, YGOverflow, Overflow);
 YG_NODE_JNI_STYLE_PROP(jint, YGDisplay, Display);
@@ -1169,6 +1171,14 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetBoxSizingJNI",
      "(JI)V",
      (void*)jni_YGNodeStyleSetBoxSizingJNI},
+    {"jni_YGNodeStyleGetFloatSideJNI",
+     "(J)I",
+     (void*)jni_YGNodeStyleGetFloatSideJNI},
+    {"jni_YGNodeStyleSetFloatSideJNI",
+     "(JI)V",
+     (void*)jni_YGNodeStyleSetFloatSideJNI},
+    {"jni_YGNodeStyleGetClearJNI", "(J)I", (void*)jni_YGNodeStyleGetClearJNI},
+    {"jni_YGNodeStyleSetClearJNI", "(JI)V", (void*)jni_YGNodeStyleSetClearJNI},
     {"jni_YGNodeStyleGetFlexWrapJNI",
      "(J)I",
      (void*)jni_YGNodeStyleGetFlexWrapJNI},
