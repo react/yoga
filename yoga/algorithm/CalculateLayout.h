@@ -26,7 +26,7 @@ bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
-    Direction ownerDirection,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
@@ -37,11 +37,41 @@ bool calculateLayoutInternal(
     uint32_t depth,
     uint32_t generationCount);
 
-std::optional<float> calculateLayoutImpl(
+inline bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
     Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool performLayout,
+    LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  return calculateLayoutInternal(
+      node,
+      availableWidth,
+      availableHeight,
+      layoutOwnerContext(ownerDirection),
+      widthSizingMode,
+      heightSizingMode,
+      ownerWidth,
+      ownerHeight,
+      performLayout,
+      reason,
+      layoutMarkerData,
+      depth,
+      generationCount);
+}
+
+std::optional<float> calculateLayoutImpl(
+    yoga::Node* node,
+    float availableWidth,
+    float availableHeight,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
