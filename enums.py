@@ -162,6 +162,9 @@ ENUMS = {
         # to apply that fraction in each distribution pass, with the first pass
         # dividing by one snapshot of the line's totals.
         ("FlexFactorSumBelowOneIgnored", 1 << 12),
+        # Use flexed item heights when measuring a single-line column's
+        # max-content width. Set by default to preserve existing layouts.
+        ("FlexColumnIntrinsicWidthUsesFlexedHeight", 1 << 13),
         # Enable all incorrect behavior (preserve compatibility)
         ("All", 0x7FFFFFFF),
         # Enable all errata except for "StretchFlexBasis" (Defaults behavior

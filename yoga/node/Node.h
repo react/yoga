@@ -285,7 +285,6 @@ class YG_EXPORT Node : public ::YGNode {
 
   void setDirty(bool isDirty);
   void setChildren(const std::vector<Node*>& children);
-  void setLayoutLastOwnerDirection(Direction direction);
   void setLayoutComputedFlexBasis(FloatOptional computedFlexBasis) {
     layout_.computedFlexBasis = computedFlexBasis;
   }
