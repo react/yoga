@@ -1,0 +1,269 @@
+<div id="block_children_stack_and_fill_width" style="display: block; width: 200px;">
+  <div style="height: 20px;"></div>
+  <div style="width: 50px; height: 30px;"></div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_ignores_flex_properties" style="display: block; width: 200px; height: 200px; padding: 10px; flex-direction: row-reverse; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div style="width: 10px; height: 10px; position: absolute;"></div>
+  <div style="height: 20px; flex-grow: 1;"></div>
+  <div style="width: 50px; height: 30px; align-self: flex-end;"></div>
+</div>
+
+<div id="block_children_ignore_order" style="width: 200px; flex-direction: row; align-items: baseline;">
+  <div style="display: block; width: 50px;">
+    <div style="height: 30px; order: 1;"></div>
+    <div style="height: 10px; margin-bottom: -10px;"></div>
+  </div>
+  <div style="width: 50px; height: 40px;"></div>
+</div>
+
+<div id="block_padding_border_and_margins" style="display: block; width: 200px; padding: 10px 20px; border-width: 5px;">
+  <div style="height: 20px; margin: 7px 10px 5px 30px;"></div>
+  <div style="width: 50px; height: 30px; margin-left: 15px;"></div>
+</div>
+
+<div id="block_percentage_sizes" style="display: block; width: 200px; height: 100px;">
+  <div style="width: 50%; height: 50%;"></div>
+  <div style="height: 10px; margin-left: 10%; padding-top: 5%;"></div>
+</div>
+
+<div id="block_percentage_height_of_content_sized_block" style="width: 200px; height: 200px; flex-direction: row; align-items: flex-start;">
+  <div style="display: block; width: 100px;">
+    <div style="height: 50%;"></div>
+    <div style="height: 10px;"></div>
+  </div>
+  <div style="display: block; width: 100px; align-self: stretch;">
+    <div style="height: 50%;"></div>
+  </div>
+</div>
+
+<div id="block_min_max_sizes" style="display: block; width: 200px;">
+  <div style="height: 20px; max-width: 100px;"></div>
+  <div style="height: 20px; min-width: 300px;"></div>
+  <div style="height: 20px; min-height: 40px;"></div>
+  <div style="height: 20px; max-height: 5px;"></div>
+</div>
+
+<div id="block_content_box_child" style="display: block; width: 200px;">
+  <div style="box-sizing: content-box; width: 50px; height: 20px; padding: 10px; border-width: 2px;"></div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_definite_height_does_not_grow" style="display: block; width: 100px; height: 50px;">
+  <div style="height: 40px;"></div>
+  <div style="height: 40px;"></div>
+</div>
+
+<div id="block_min_height_and_max_height" style="width: 100px;">
+  <div style="display: block; min-height: 50px;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; max-height: 30px;">
+    <div style="height: 40px;"></div>
+    <div style="height: 40px;"></div>
+  </div>
+</div>
+
+<div id="block_shrinks_to_its_widest_child" style="display: block; padding: 10px;">
+  <div style="width: 50px; height: 10px;"></div>
+  <div style="width: 120px; height: 10px; margin-right: 5px;"></div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_percentage_width_in_shrink_to_fit" style="display: block;">
+  <div style="width: 100px; height: 10px;"></div>
+  <div style="width: 50%; height: 10px;"></div>
+</div>
+
+<div id="block_percentage_width_in_fit_content" style="width: 300px; align-items: flex-start;">
+  <div style="display: block;">
+    <div style="width: 100px; height: 10px;"></div>
+    <div style="width: 50%; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="block_nested" style="display: block; width: 200px; padding: 10px;">
+  <div style="display: block; padding: 5px;">
+    <div style="display: block; border-width: 1px;">
+      <div style="height: 20px;"></div>
+    </div>
+    <div style="height: 10px;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_relative_child" style="display: block; width: 200px;">
+  <div style="height: 20px; left: 10px; top: 5px;"></div>
+  <div style="width: 50px; height: 20px; right: 10px; bottom: 5px;"></div>
+</div>
+
+<div id="block_display_none_and_absolute_children" style="display: block; width: 200px; padding: 10px;">
+  <div style="height: 20px;"></div>
+  <div style="height: 20px; display: none;"></div>
+  <div style="width: 30px; height: 30px; position: absolute; top: 5px; right: 5px;"></div>
+  <div style="height: 20px;"></div>
+</div>
+
+<div id="block_static_is_not_a_containing_block" style="width: 200px; height: 100px; padding: 10px;">
+  <div style="display: block; position: static; margin-top: 20px;">
+    <div style="height: 20px;"></div>
+    <div style="width: 30px; height: 30px; position: absolute; top: 5px; left: 5px;"></div>
+  </div>
+</div>
+
+<div id="block_flex_container_child" style="display: block; width: 200px;">
+  <div style="flex-direction: row; height: 20px;">
+    <div style="width: 50px;"></div>
+    <div style="flex-grow: 1;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_in_flex_row" style="width: 300px; flex-direction: row;">
+  <div style="display: block;">
+    <div style="width: 80px; height: 20px;"></div>
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; flex-grow: 1;">
+    <div style="height: 30px;"></div>
+    <div style="height: 30px;"></div>
+  </div>
+</div>
+
+<div id="block_text_wraps_at_width" style="display: block; width: 100px;">
+  <div>aaaa bbbb cccc dddd</div>
+  <div style="max-width: 50px;">aaaa bbbb cccc dddd</div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_fit_content_wraps_text_at_offered_width" style="width: 100px; align-items: center;">
+  <div style="display: block;">
+    <div>aaaa bbbb cccc dddd</div>
+    <div style="height: 10px;"></div>
+  </div>
+  <div style="display: block;">
+    <div>aaaa</div>
+  </div>
+</div>
+
+<div id="block_child_with_its_own_direction" style="display: block; width: 100px;">
+  <div style="display: block; direction: rtl;">
+    <div style="width: 50px; height: 10px; direction: ltr; left: 10px;"></div>
+    <div style="width: 50px; height: 10px; direction: ltr; margin-left: 5px;"></div>
+    <div style="width: 50px; height: 10px; direction: ltr; right: 10px; margin-inline-start: 5px;"></div>
+  </div>
+</div>
+
+<div id="block_auto_inline_margins" style="display: block; width: 200px; padding: 0 10px;">
+  <div style="width: 50px; height: 10px; margin: 0 auto;"></div>
+  <div style="width: 50px; height: 10px; margin-left: auto;"></div>
+  <div style="width: 50px; height: 10px; margin-right: auto;"></div>
+  <div style="width: 50px; height: 10px; margin-left: auto; margin-right: 20px;"></div>
+  <div style="max-width: 100px; height: 10px; margin: 0 auto;"></div>
+  <div style="height: 10px; margin: 0 auto;"></div>
+  <div style="width: 300px; height: 10px; margin: 0 auto;"></div>
+  <div style="width: 50px; height: 10px; margin: auto;"></div>
+</div>
+
+<div id="block_child_aspect_ratio" style="display: block; width: 200px;">
+  <div style="width: 100px; aspect-ratio: 2;"></div>
+  <div style="aspect-ratio: 4;"></div>
+  <div style="height: 30px; aspect-ratio: 2;"></div>
+  <div style="max-width: 100px; aspect-ratio: 2;"></div>
+  <div style="width: 100px; height: 10px; aspect-ratio: 2;"></div>
+</div>
+
+<div id="block_child_aspect_ratio_in_shrink_to_fit" style="display: block;">
+  <div style="height: 30px; aspect-ratio: 2;"></div>
+  <div style="aspect-ratio: 4;"></div>
+</div>
+
+<div id="block_absolute_child_static_position" style="display: block; width: 200px; padding: 10px;">
+  <div style="width: 10px; height: 10px; position: absolute;"></div>
+  <div style="height: 20px; margin-bottom: 15px;"></div>
+  <div style="width: 10px; height: 10px; position: absolute;"></div>
+  <div style="width: 10px; height: 10px; position: absolute; margin: 5px 7px;"></div>
+  <div style="width: 10px; height: 10px; position: absolute; left: 3px;"></div>
+  <div style="width: 10px; height: 10px; position: absolute; top: 3px;"></div>
+  <div style="height: 20px; margin-top: 5px;"></div>
+  <div style="width: 10px; height: 10px; position: absolute;"></div>
+</div>
+
+<div id="block_absolute_child_static_position_in_static_block" style="width: 200px; padding: 10px;">
+  <div style="display: block; position: static; margin-top: 20px;">
+    <div style="height: 20px;"></div>
+    <div style="width: 10px; height: 10px; position: absolute;"></div>
+  </div>
+</div>
+
+<div id="block_absolute_child_static_position_under_collapsing_margins" style="display: block; width: 200px;">
+  <div style="height: 10px;"></div>
+  <div style="display: block;">
+    <div style="width: 10px; height: 10px; position: absolute;"></div>
+    <div style="height: 10px; margin-top: 20px;"></div>
+    <div style="width: 10px; height: 10px; position: absolute;"></div>
+  </div>
+</div>
+
+<div id="block_absolute_child_static_position_after_empty_block" style="display: block; width: 200px;">
+  <div style="height: 10px;"></div>
+  <div style="display: block;">
+    <div style="display: block; margin-top: 20px;"></div>
+    <div style="width: 10px; height: 10px; position: absolute;"></div>
+    <div style="height: 10px;"></div>
+  </div>
+</div>
+
+<div id="block_align_content" style="width: 300px; height: 100px; flex-direction: row;">
+  <div style="display: block; width: 50px; align-content: center; padding-top: 10px;">
+    <div style="height: 20px; margin-bottom: 10px;"></div>
+    <div style="height: 20px; margin-bottom: 10px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: flex-end;">
+    <div style="height: 20px;"></div>
+    <div style="width: 10px; height: 10px; position: absolute;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: space-around;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: space-evenly;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: space-between;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: stretch;">
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<div id="block_align_content_with_overflowing_content" style="width: 100px; height: 50px; flex-direction: row;">
+  <div style="display: block; width: 50px; align-content: center;">
+    <div style="height: 80px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: flex-end;">
+    <div style="height: 80px;"></div>
+  </div>
+</div>
+
+<div id="block_align_content_contains_margins" style="display: block; width: 100px;">
+  <div style="height: 10px;"></div>
+  <div style="display: block; align-content: center; margin: 10px 0;">
+    <div style="height: 10px; margin: 20px 0;"></div>
+  </div>
+  <div style="display: block; height: 50px; align-content: space-between; margin: 10px 0;">
+    <div style="height: 10px; margin: 20px 0;"></div>
+  </div>
+  <div style="display: block; align-content: center; margin: 10px 0 30px;"></div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="block_align_content_start_and_end" style="width: 100px; height: 100px; flex-direction: row;">
+  <div style="display: block; width: 50px; align-content: end;">
+    <div style="height: 20px;"></div>
+  </div>
+  <div style="display: block; width: 50px; align-content: start;">
+    <div style="height: 20px;"></div>
+  </div>
+</div>
