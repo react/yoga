@@ -581,6 +581,51 @@ static float computeMinContentInnerWidthOfFlexedRow(
   return minContentInnerWidth;
 }
 
+float calculateMinContentContribution(
+    yoga::Node* const node,
+    const FlexDirection axis,
+    const Direction direction,
+    const float ownerWidth,
+    const uint32_t generationCount) {
+  const Style& style = node->style();
+  const FloatOptional stated =
+      statedSize(style, direction, dimension(axis), ownerWidth);
+  float contribution;
+  if (stated.isDefined()) {
+    contribution = stated.unwrap();
+  } else {
+    contribution =
+        computeMinContentMainSize(
+            node, axis, direction, ownerWidth, YGUndefined, generationCount)
+            .size;
+    const FloatOptional aspectRatio = style.aspectRatio();
+    const FloatOptional statedAcross = aspectRatio.isDefined()
+        ? statedSize(
+              style,
+              direction,
+              isRow(axis) ? Dimension::Height : Dimension::Width,
+              ownerWidth)
+        : FloatOptional{};
+    if (statedAcross.isDefined()) {
+      // Leave percentage bounds unresolved while walking intrinsic sizes
+      contribution = std::max(
+          contribution,
+          usesContentBoxAspectRatio(node)
+              ? transferBoundedContentBoxCrossSize(
+                    node,
+                    statedAcross.unwrap(),
+                    isRow(axis) ? FlexDirection::Column : FlexDirection::Row,
+                    direction,
+                    YGUndefined,
+                    ownerWidth)
+              : (isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
+                             : statedAcross.unwrap() / aspectRatio.unwrap()));
+    }
+  }
+  return boundAxis(
+      node, axis, direction, contribution, YGUndefined, ownerWidth);
+}
+
 // Computes the CSS Flexbox §4.5 automatic minimum main-axis size for
 // `child`. Returns Undefined when no auto-min applies (feature off, explicit
 // `min-{w,h}` already set, or `display:none`); 0 when the item's own
@@ -2046,8 +2091,13 @@ std::optional<float> calculateLayoutImpl(
   }
 
   const auto childCount = node->getLayoutChildCount();
-  // A grid container without children still has the size of its tracks
-  if (childCount == 0 && node->style().display() != Display::Grid) {
+  // A grid or grid lanes container without children still has the size of its
+  // tracks
+  if (const Display display = node->style().display(); childCount == 0 &&
+      ((display != Display::Grid && display != Display::GridLanes) ||
+       (display == Display::GridLanes &&
+        !node->getConfig()->isExperimentalFeatureEnabled(
+            ExperimentalFeature::GridLanes)))) {
     measureNodeWithoutChildren(
         node,
         direction,
