@@ -1,0 +1,110 @@
+---
+sidebar_position: 5
+---
+
+# Block Layout
+
+A node with [display](/docs/styling/display) set to block lays its children out
+as CSS block layout does ([CSS 2.1 §9.4.1](https://www.w3.org/TR/CSS21/visuren.html#block-formatting)),
+the layout of paragraphs and sections in a web page. Yoga's tests for it are
+laid out by Chrome.
+
+```cpp
+YGNodeStyleSetDisplay(node, YGDisplayBlock);
+```
+
+## Flow and sizes
+
+- Children are stacked from the top, each below the previous one.
+- A child with no width fills the node's content width. A width, a percentage, a
+  minimum or a maximum applies as it does in a flex container.
+- A percentage height applies only when the node's own height does not depend on
+  its content. Otherwise the child's height is that of its content.
+- A node with no width of its own, such as an item in a flex row, is as wide as
+  its widest child, and its children are then laid out at that width.
+- The node's `flex-direction`, `justify-content`, `align-items`, `flex-wrap` and
+  `gap` have no effect, nor do its children's `flex-grow`, `flex-shrink`,
+  `align-self` and [`order`](/docs/styling/order): children stay in tree order.
+- A child that is a flex container is laid out as one inside. A block container
+  that is a flex item is sized as any flex item is.
+
+## Auto margins and aspect ratio
+
+A child narrower than the node gives the space it leaves to its auto left and
+right margins: `margin: 0 auto` centers it, and one auto margin pushes it to the
+other side. Auto top and bottom margins are zero.
+
+With an [aspect ratio](/docs/styling/aspect-ratio), a child's height gives its
+width when the height is set, and otherwise its width gives its height.
+
+## Margin collapsing
+
+Vertical margins that touch collapse into one, as large as the largest of them
+([CSS 2.1 §8.3.1](https://www.w3.org/TR/CSS21/box.html#collapsing-margins)). The
+most negative margin is subtracted from the largest positive one.
+
+- The bottom margin of a child collapses with the top margin of the next.
+- The margins of an empty block child collapse with each other and with those
+  on either side of it.
+
+- The top margin of a first child collapses with its parent's top margin, and
+  the bottom margin of a last child with its parent's bottom margin, when the
+  parent is itself a block child of a block container. The collapsed margin
+  moves the parent and takes no space inside it.
+
+Margins do not collapse through padding or a border, nor through the bottom of a
+node whose height is set or is changed by a minimum or maximum height. They
+never collapse through a node that establishes a formatting context: a flex
+container or flex item, an absolutely positioned node, a node whose overflow is
+not visible, the root, and a node with display set to flow root.
+
+## Absolutely positioned children
+
+An absolutely positioned child with insets is placed as in a flex container. One
+with no vertical inset stays where it would have been in the flow, and one with
+no horizontal inset at the start of the node's content box.
+
+## Align content
+
+[Align content](/docs/styling/align-content) moves the content of a block
+container as a whole within a taller node: center, flex end, and the space
+values, which act as flex start (space between) or center (space around, space
+evenly). Content taller than the node stays at the top. A node whose align
+content is other than flex start or stretch establishes a formatting context.
+
+## Float and clear
+
+```cpp
+YGNodeStyleSetFloatSide(child, YGFloatSideLeft);
+YGNodeStyleSetClear(sibling, YGClearBoth);
+```
+
+Float side takes left, right, inline start and inline end; clear takes those and
+both. The inline values follow the parent's direction. Both are ignored on flex
+items, as CSS ignores them.
+
+A child with a float side is taken out of the flow and placed at that side of
+the node ([CSS 2.1 §9.5.1](https://www.w3.org/TR/CSS21/visuren.html#float-position)):
+beside the floats already there while it fits, below them when it does not, and
+never above an earlier float. It is as wide as its content unless it has a
+width. A node that establishes a formatting context grows to contain its floats.
+
+A child with clear starts below the floats on the sides it names. The top margin
+of a child moved down this way takes no further space. An empty child moved down
+this way keeps its margins, and those of the empty children after it, inside its
+parent.
+
+
+## Limitations
+
+Where Yoga leaves part of CSS out, or differs from a browser:
+
+- There is no inline layout. Text is a node with a measure function, laid out as one box: no line boxes, no inline blocks.
+- A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
+- Yoga has no `normal` value for align content. On a block container its defaults, flex start and (with web defaults) stretch, stand for it, so setting either explicitly does not make the node establish a formatting context as it does in a browser.
+- Text beside a float is not shortened. A measure function is not told about floats, so a text node overlaps a float beside it.
+- A sibling of a float that establishes a formatting context, which every flex container does, is not narrowed or moved down beside the float as it is in a browser. It overlaps the float.
+- Floats in a nested block container are placed there, but the node that establishes the formatting context does not grow to contain them, and its later floats and cleared children ignore them.
+- Clear in a nested block container does not see the floats placed before that container.
+- The automatic minimum size (CSS Flexbox §4.5) of a flex item that is a block container adds its children's margins up without collapsing them, so it can be larger than the item's content.
+- The automatic minimum size of a flex item that is a block container adds up the heights of its floats, even of floats side by side.
