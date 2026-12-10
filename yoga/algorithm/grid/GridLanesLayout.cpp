@@ -317,7 +317,7 @@ void calculateGridLanesLayoutInternal(
         false,
         LayoutPassReason::kMeasureChild,
         layoutMarkerData,
-        depth + 1,
+        depth,
         generationCount);
     const float itemEnd = position +
         item.node->getLayout().measuredDimension(stackingDimension) +
