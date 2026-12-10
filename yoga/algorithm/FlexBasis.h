@@ -364,10 +364,50 @@ inline bool canStretchAspectRatioItemForBasis(
       !child->style().flexEndMarginIsAuto(crossAxis, direction);
 }
 
+// Computes the flex base size of `child` if it has a `max-content` flex basis,
+// width or height, and returns whether it did. A percentage width reads as auto
+// where `percentWidthIsIndefinite`, as on the ordinary path.
+bool tryComputeMaxContentFlexBasis(
+    const yoga::Node* node,
+    yoga::Node* child,
+    float width,
+    SizingMode widthMode,
+    float height,
+    float ownerWidth,
+    float ownerHeight,
+    SizingMode heightMode,
+    Direction direction,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount,
+    Style::SizeLength styleFlexBasis,
+    bool percentWidthIsIndefinite);
+
+// Computes the flex base size of `child`, whose style has a `max-content`
+// size, as computeFlexBasisForChild does. Defined out of line so that the
+// ordinary items' path has no `max-content` branch.
+bool computeMaxContentItemFlexBasis(
+    const yoga::Node* node,
+    yoga::Node* child,
+    float width,
+    SizingMode widthMode,
+    float height,
+    float ownerWidth,
+    float ownerHeight,
+    SizingMode heightMode,
+    Direction direction,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount,
+    Style::SizeLength styleFlexBasis,
+    bool takesRowContributions);
+
 // Returns whether the flex base size it sets is the item's contribution to the
 // width of a row sized by its content and differs from the item's flex basis,
-// which the item flexes from once the row has that width.
-template <bool useRowContributions>
+// which the item flexes from once the row has that width. Only the
+// `readsMaxContent` instantiation reads `max-content` sizes; the others lay
+// them out as `auto`.
+template <bool useRowContributions, bool readsMaxContent = false>
 #if defined(__clang__)
 [[clang::always_inline]]
 #endif
@@ -404,8 +444,12 @@ inline bool computeFlexBasisForChild(
             styleFlexBasis, direction, mainAxis, mainAxisOwnerSize, ownerWidth)
       : FloatOptional{};
 
-  const bool webFlexBasis =
-      hasLengthBasis && child->getConfig()->useWebFlexBasis();
+  // A container whose style sets `max-content` is measured without a main
+  // size, where its items' flex bases in points count, as under `WebFlexBasis`
+  // (css-flexbox-1 §9.9.3)
+  const bool webFlexBasis = hasLengthBasis &&
+      (child->getConfig()->useWebFlexBasis() ||
+       (node->style().hasMaxContentSize() && yoga::isUndefined(mainAxisSize)));
   const bool hasExactMainSize =
       (isMainAxisRow ? widthMode : heightMode) == SizingMode::StretchFit;
 
@@ -446,10 +490,17 @@ inline bool computeFlexBasisForChild(
     // the item's flex base size.
     usesMaxContentContribution = styleFlexBasis.isPoints() &&
         (yoga::isUndefined(mainAxisSize) || isFlexibleLengthInContentSizedRow);
-    flexBasisCapsContent =
-        usesMaxContentContribution && child->resolveFlexGrow() == 0;
-    flexBasisFloorsContent =
-        usesMaxContentContribution && child->resolveFlexShrink() == 0;
+    // Without `WebFlexBasis`, a container that sets `max-content` leaves the
+    // content uncapped: Yoga gives an item with a length flex basis no
+    // automatic minimum, which in CSS keeps at least the content's min-content
+    // size (css-flexbox-1 §4.5). A column floors it by the flex basis whatever
+    // the item's shrink factor, as its height comes from its items' flex bases.
+    const bool isMaxContentMeasurement = !child->getConfig()->useWebFlexBasis();
+    flexBasisCapsContent = usesMaxContentContribution &&
+        child->resolveFlexGrow() == 0 && !isMaxContentMeasurement;
+    flexBasisFloorsContent = usesMaxContentContribution &&
+        (child->resolveFlexShrink() == 0 ||
+         (!isMainAxisRow && isMaxContentMeasurement));
   }
 
   if (useResolvedFlexBasis) {
@@ -475,6 +526,24 @@ inline bool computeFlexBasisForChild(
             resolvedFlexBasis,
             FloatOptional(paddingAndBorderForAxis(
                 child, mainAxis, direction, ownerWidth))));
+  } else if (
+      readsMaxContent &&
+      tryComputeMaxContentFlexBasis(
+          node,
+          child,
+          width,
+          widthMode,
+          height,
+          ownerWidth,
+          ownerHeight,
+          heightMode,
+          direction,
+          layoutMarkerData,
+          depth,
+          generationCount,
+          styleFlexBasis,
+          isFlexibleLengthInContentSizedRow)) [[unlikely]] {
+    // The flex base size comes from a `max-content` size
   } else {
     // A percentage width would resolve against the width the contribution is
     // for, so the contribution comes from the item's content instead
@@ -876,22 +945,40 @@ template <bool useRowContributions>
           takesRowContributions = !*hasConflictingItem;
         }
       }
-      const bool tookContribution =
-          computeFlexBasisForChild<useRowContributions>(
-              node,
-              child,
-              availableInnerWidth,
-              widthSizingMode,
-              availableInnerHeight,
-              ownerWidth,
-              ownerHeight,
-              heightSizingMode,
-              direction,
-              layoutMarkerData,
-              depth,
-              generationCount,
-              flexBasis,
-              takesRowContributions);
+      bool tookContribution;
+      if (child->style().hasMaxContentSize()) [[unlikely]] {
+        tookContribution = computeMaxContentItemFlexBasis(
+            node,
+            child,
+            availableInnerWidth,
+            widthSizingMode,
+            availableInnerHeight,
+            ownerWidth,
+            ownerHeight,
+            heightSizingMode,
+            direction,
+            layoutMarkerData,
+            depth,
+            generationCount,
+            flexBasis,
+            takesRowContributions);
+      } else {
+        tookContribution = computeFlexBasisForChild<useRowContributions>(
+            node,
+            child,
+            availableInnerWidth,
+            widthSizingMode,
+            availableInnerHeight,
+            ownerWidth,
+            ownerHeight,
+            heightSizingMode,
+            direction,
+            layoutMarkerData,
+            depth,
+            generationCount,
+            flexBasis,
+            takesRowContributions);
+      }
       result.hasRowContribution |= tookContribution;
     }
 
