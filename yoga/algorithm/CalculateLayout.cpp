@@ -22,18 +22,19 @@
 #include <yoga/algorithm/AbsoluteLayout.h>
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
+#include <yoga/algorithm/GridOrBlockLayout.h>
 #include <yoga/algorithm/MinContent.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
 #include <yoga/algorithm/grid/GridLanesLayout.h>
-#include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
 #include <yoga/event/event.h>
@@ -1932,7 +1933,7 @@ std::optional<float> calculateLayoutImpl(
     yoga::Node* const node,
     const float availableWidth,
     const float availableHeight,
-    const Direction ownerDirection,
+    const LayoutOwnerContext ownerContext,
     const SizingMode widthSizingMode,
     const SizingMode heightSizingMode,
     const float ownerWidth,
@@ -1960,7 +1961,7 @@ std::optional<float> calculateLayoutImpl(
 
   (performLayout ? layoutMarkerData.layouts : layoutMarkerData.measures) += 1;
 
-  // Set the resolved resolution in the node's layout.
+  const Direction ownerDirection = ownerDirectionFromContext(ownerContext);
   const Direction direction = node->resolveDirection(ownerDirection);
   node->setLayoutDirection(direction);
   const bool fixFlexBasisFitContent =
@@ -2111,12 +2112,13 @@ std::optional<float> calculateLayoutImpl(
     return std::nullopt;
   }
 
-  if (node->style().display() == Display::Grid) {
-    calculateGridLayoutInternal(
+  if (const Display display = node->style().display();
+      display == Display::Grid || isBlockContainer(display)) [[unlikely]] {
+    calculateGridOrBlockLayout(
         node,
         availableWidth,
         availableHeight,
-        ownerDirection,
+        ownerContext,
         widthSizingMode,
         heightSizingMode,
         ownerWidth,
@@ -2850,10 +2852,10 @@ static bool isCachedForOwnerSize(
     const float ownerWidth,
     const float ownerHeight,
     const bool hasDefiniteHeight) {
-  return (!node->style().resolvesAgainstOwnerWidth() ||
-          yoga::inexactEquals(cachedMeasurement.ownerWidth, ownerWidth)) &&
-      (!node->style().resolvesAgainstOwnerHeight() ||
-       yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight)) &&
+  return (yoga::inexactEquals(cachedMeasurement.ownerWidth, ownerWidth) ||
+          !node->style().resolvesAgainstOwnerWidth()) &&
+      (yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight) ||
+       !node->style().resolvesAgainstOwnerHeight()) &&
       (node->getChildCount() == 0 ||
        cachedMeasurement.hasDefiniteHeight == hasDefiniteHeight);
 }
@@ -2862,7 +2864,7 @@ bool calculateLayoutInternal(
     yoga::Node* const node,
     const float availableWidth,
     const float availableHeight,
-    const Direction ownerDirection,
+    const LayoutOwnerContext ownerContext,
     const SizingMode widthSizingMode,
     const SizingMode heightSizingMode,
     const float ownerWidth,
@@ -2896,7 +2898,9 @@ bool calculateLayoutInternal(
   // they are the most expensive to measure, so it's worth avoiding redundant
   // measurements if at all possible.
   const bool needToVisitNode =
-      isCacheStale(node, ownerDirection, generationCount);
+      (node->isDirty() && layout->generationCount != generationCount) ||
+      layout->configVersion != node->getConfig()->getVersion() ||
+      layout->lastOwnerContext != ownerContext;
 
   if (needToVisitNode) {
     // Invalidate the cached results.
@@ -3019,7 +3023,7 @@ bool calculateLayoutInternal(
                node,
                passWidth,
                availableHeight,
-               ownerDirection,
+               ownerContext,
                passWidthMode,
                heightSizingMode,
                ownerWidth,
@@ -3033,7 +3037,7 @@ bool calculateLayoutInternal(
       passWidth = *exactWidth;
       passWidthMode = SizingMode::StretchFit;
     }
-    layout->lastOwnerDirection = ownerDirection;
+    layout->lastOwnerContext = ownerContext;
     layout->configVersion = node->getConfig()->getVersion();
 
     layoutMarkerData.maxMeasureCache = std::max(
