@@ -77,6 +77,8 @@ YG_EXPORT int YGNodeStyleGetOrder(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetFlexBasis(YGNodeRef node, float flexBasis);
 YG_EXPORT void YGNodeStyleSetFlexBasisPercent(YGNodeRef node, float flexBasis);
+YG_EXPORT void
+YGNodeStyleSetFlexBasisCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetFlexBasisAuto(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetFlexBasisMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetFlexBasisFitContent(YGNodeRef node);
@@ -87,6 +89,11 @@ YG_EXPORT void
 YGNodeStyleSetPosition(YGNodeRef node, YGEdge edge, float position);
 YG_EXPORT void
 YGNodeStyleSetPositionPercent(YGNodeRef node, YGEdge edge, float position);
+YG_EXPORT void YGNodeStyleSetPositionCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent);
 YG_EXPORT YGValue YGNodeStyleGetPosition(YGNodeConstRef node, YGEdge edge);
 YG_EXPORT void YGNodeStyleSetPositionAuto(YGNodeRef node, YGEdge edge);
 
@@ -94,6 +101,11 @@ YG_EXPORT
 void YGNodeStyleSetMargin(YGNodeRef node, YGEdge edge, float margin);
 YG_EXPORT void
 YGNodeStyleSetMarginPercent(YGNodeRef node, YGEdge edge, float margin);
+YG_EXPORT void YGNodeStyleSetMarginCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent);
 YG_EXPORT void YGNodeStyleSetMarginAuto(YGNodeRef node, YGEdge edge);
 YG_EXPORT YGValue YGNodeStyleGetMargin(YGNodeConstRef node, YGEdge edge);
 
@@ -101,6 +113,11 @@ YG_EXPORT void
 YGNodeStyleSetPadding(YGNodeRef node, YGEdge edge, float padding);
 YG_EXPORT void
 YGNodeStyleSetPaddingPercent(YGNodeRef node, YGEdge edge, float padding);
+YG_EXPORT void YGNodeStyleSetPaddingCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent);
 YG_EXPORT YGValue YGNodeStyleGetPadding(YGNodeConstRef node, YGEdge edge);
 
 YG_EXPORT void YGNodeStyleSetBorder(YGNodeRef node, YGEdge edge, float border);
@@ -110,6 +127,11 @@ YG_EXPORT void
 YGNodeStyleSetGap(YGNodeRef node, YGGutter gutter, float gapLength);
 YG_EXPORT void
 YGNodeStyleSetGapPercent(YGNodeRef node, YGGutter gutter, float gapLength);
+YG_EXPORT void YGNodeStyleSetGapCalc(
+    YGNodeRef node,
+    YGGutter gutter,
+    float points,
+    float percent);
 YG_EXPORT YGValue YGNodeStyleGetGap(YGNodeConstRef node, YGGutter gutter);
 
 YG_EXPORT void YGNodeStyleSetBoxSizing(YGNodeRef node, YGBoxSizing boxSizing);
@@ -117,6 +139,8 @@ YG_EXPORT YGBoxSizing YGNodeStyleGetBoxSizing(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetWidth(YGNodeRef node, float width);
 YG_EXPORT void YGNodeStyleSetWidthPercent(YGNodeRef node, float width);
+YG_EXPORT void
+YGNodeStyleSetWidthCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetWidthAuto(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetWidthMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetWidthFitContent(YGNodeRef node);
@@ -125,6 +149,8 @@ YG_EXPORT YGValue YGNodeStyleGetWidth(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetHeight(YGNodeRef node, float height);
 YG_EXPORT void YGNodeStyleSetHeightPercent(YGNodeRef node, float height);
+YG_EXPORT void
+YGNodeStyleSetHeightCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetHeightAuto(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetHeightMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetHeightFitContent(YGNodeRef node);
@@ -133,6 +159,8 @@ YG_EXPORT YGValue YGNodeStyleGetHeight(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetMinWidth(YGNodeRef node, float minWidth);
 YG_EXPORT void YGNodeStyleSetMinWidthPercent(YGNodeRef node, float minWidth);
+YG_EXPORT void
+YGNodeStyleSetMinWidthCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetMinWidthMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMinWidthFitContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMinWidthStretch(YGNodeRef node);
@@ -140,6 +168,8 @@ YG_EXPORT YGValue YGNodeStyleGetMinWidth(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetMinHeight(YGNodeRef node, float minHeight);
 YG_EXPORT void YGNodeStyleSetMinHeightPercent(YGNodeRef node, float minHeight);
+YG_EXPORT void
+YGNodeStyleSetMinHeightCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetMinHeightMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMinHeightFitContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMinHeightStretch(YGNodeRef node);
@@ -147,6 +177,8 @@ YG_EXPORT YGValue YGNodeStyleGetMinHeight(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetMaxWidth(YGNodeRef node, float maxWidth);
 YG_EXPORT void YGNodeStyleSetMaxWidthPercent(YGNodeRef node, float maxWidth);
+YG_EXPORT void
+YGNodeStyleSetMaxWidthCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetMaxWidthMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMaxWidthFitContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMaxWidthStretch(YGNodeRef node);
@@ -154,6 +186,8 @@ YG_EXPORT YGValue YGNodeStyleGetMaxWidth(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetMaxHeight(YGNodeRef node, float maxHeight);
 YG_EXPORT void YGNodeStyleSetMaxHeightPercent(YGNodeRef node, float maxHeight);
+YG_EXPORT void
+YGNodeStyleSetMaxHeightCalc(YGNodeRef node, float points, float percent);
 YG_EXPORT void YGNodeStyleSetMaxHeightMaxContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMaxHeightFitContent(YGNodeRef node);
 YG_EXPORT void YGNodeStyleSetMaxHeightStretch(YGNodeRef node);
@@ -205,6 +239,32 @@ YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMax(
     float maxValue);
 
 /**
+ * A track of `calc(<points>px + <percent>%)`, the sum that
+ * YGNodeStyleSetWidthCalc takes. A term that is NaN or infinite leaves the
+ * track's size undefined.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+
+/**
+ * A `minmax()` track with a calc on either side. A side of YGGridTrackTypeCalc
+ * is `calc(<value>px + <percent>%)`, and a side of any other type ignores its
+ * percentage.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
+/**
  * Marks `trackCount` tracks of grid-template-columns, from `startIndex`, as
  * the track list of a `repeat(auto-fill, ...)` or `repeat(auto-fit, ...)`. Set
  * them once: layout repeats them as often as the container has room for.
@@ -234,6 +294,21 @@ YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+YG_EXPORT void YGNodeStyleSetGridTemplateRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
 /**
  * Like YGNodeStyleSetGridTemplateColumnsAutoRepeat, for grid-template-rows.
  */
@@ -257,6 +332,21 @@ YG_EXPORT void YGNodeStyleSetGridAutoColumnMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+YG_EXPORT void YGNodeStyleSetGridAutoColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridAutoColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
+
 YG_EXPORT void YGNodeStyleSetGridAutoRowsCount(YGNodeRef node, size_t count);
 YG_EXPORT void YGNodeStyleSetGridAutoRow(
     YGNodeRef node,
@@ -270,6 +360,21 @@ YG_EXPORT void YGNodeStyleSetGridAutoRowMinMax(
     float minValue,
     YGGridTrackType maxType,
     float maxValue);
+
+YG_EXPORT void YGNodeStyleSetGridAutoRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent);
+YG_EXPORT void YGNodeStyleSetGridAutoRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent);
 
 /**
  * grid-template-areas, as the size of the template and the number of named

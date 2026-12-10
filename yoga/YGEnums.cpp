@@ -215,6 +215,8 @@ const char* YGGridTrackTypeToString(const YGGridTrackType value) {
       return "max-content";
     case YGGridTrackTypeFitContent:
       return "fit-content";
+    case YGGridTrackTypeCalc:
+      return "calc";
   }
   return "unknown";
 }
@@ -339,6 +341,8 @@ const char* YGUnitToString(const YGUnit value) {
       return "fit-content";
     case YGUnitStretch:
       return "stretch";
+    case YGUnitCalc:
+      return "calc";
   }
   return "unknown";
 }

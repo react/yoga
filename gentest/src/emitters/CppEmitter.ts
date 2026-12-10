@@ -29,6 +29,8 @@ function toFunctionNameCpp(value: ValueWithUnit): string {
   switch (value.type) {
     case 'percent':
       return 'Percent';
+    case 'calc':
+      return 'Calc';
     case 'auto':
       return 'Auto';
     case 'max-content':
@@ -48,6 +50,8 @@ function valueWithUnitToString(value: ValueWithUnit): string {
       return toValueCpp(value.value);
     case 'percent':
       return toValueCpp(value.value);
+    case 'calc':
+      return toValueCpp(value.points) + ', ' + toValueCpp(value.percent);
     case 'auto':
       return 'YGAuto';
     case 'max-content':
@@ -61,20 +65,30 @@ function valueWithUnitToString(value: ValueWithUnit): string {
   }
 }
 
-function gridTrackValueArgs(track: GridTrackValue): string {
+// The arguments for one side of a track. `withPercent` adds the percentage
+// that the MinMaxCalc setters take after each value.
+function gridTrackValueArgs(
+  track: GridTrackValue,
+  withPercent = false,
+): string {
+  const percent = withPercent ? ', 0' : '';
   switch (track.type) {
     case 'auto':
-      return 'YGGridTrackTypeAuto, 0';
+      return `YGGridTrackTypeAuto, 0${percent}`;
     case 'points':
-      return `YGGridTrackTypePoints, ${toValueCpp(track.value)}`;
+      return `YGGridTrackTypePoints, ${toValueCpp(track.value)}${percent}`;
     case 'percent':
-      return `YGGridTrackTypePercent, ${toValueCpp(track.value)}`;
+      return `YGGridTrackTypePercent, ${toValueCpp(track.value)}${percent}`;
+    case 'calc':
+      return `YGGridTrackTypeCalc, ${toValueCpp(track.points)}, ${toValueCpp(
+        track.percent,
+      )}`;
     case 'fr':
-      return `YGGridTrackTypeFr, ${toValueCpp(track.value)}`;
+      return `YGGridTrackTypeFr, ${toValueCpp(track.value)}${percent}`;
     case 'max-content':
-      return 'YGGridTrackTypeMaxContent, 0';
+      return `YGGridTrackTypeMaxContent, 0${percent}`;
     case 'fit-content':
-      return `YGGridTrackTypeFitContent, ${toValueCpp(track.value)}`;
+      return `YGGridTrackTypeFitContent, ${toValueCpp(track.value)}${percent}`;
   }
 }
 
@@ -504,10 +518,20 @@ export class CppEmitter extends Emitter {
     this.push(`YGNodeStyleSet${list}Count(${node}, ${tracks.length});`);
     tracks.forEach((t, i) => {
       if (t.type === 'minmax') {
+        const calc = t.min.type === 'calc' || t.max.type === 'calc';
         this.push(
-          `YGNodeStyleSet${track}MinMax(${node}, ${i}, ${gridTrackValueArgs(
+          `YGNodeStyleSet${track}MinMax${
+            calc ? 'Calc' : ''
+          }(${node}, ${i}, ${gridTrackValueArgs(
             t.min,
-          )}, ${gridTrackValueArgs(t.max)});`,
+            calc,
+          )}, ${gridTrackValueArgs(t.max, calc)});`,
+        );
+      } else if (t.type === 'calc') {
+        this.push(
+          `YGNodeStyleSet${track}Calc(${node}, ${i}, ${toValueCpp(
+            t.points,
+          )}, ${toValueCpp(t.percent)});`,
         );
       } else {
         this.push(
