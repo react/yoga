@@ -818,7 +818,7 @@ static bool resolveCrossSizeBeforeAspectRatio(
   }
   const auto crossDimension = dimension(crossAxis);
   if (!child->hasDefiniteLength(crossDimension, ownerCrossSize) ||
-      (child->getProcessedDimension(crossDimension).isPercent() &&
+      (child->getProcessedDimension(crossDimension).hasPercentage() &&
        sizingModeCrossDim != SizingMode::StretchFit)) {
     return false;
   }
@@ -1042,7 +1042,7 @@ static float distributeFreeSpaceSecondPass(
           marginCross;
       const bool isLoosePercentageMeasurement =
           currentLineChild->getProcessedDimension(dimension(crossAxis))
-              .isPercent() &&
+              .hasPercentage() &&
           sizingModeCrossDim != SizingMode::StretchFit;
       childCrossSizingMode =
           yoga::isUndefined(childCrossSize) || isLoosePercentageMeasurement
