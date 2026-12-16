@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <yoga/algorithm/FastPath.h>
 #include <yoga/config/Config.h>
 #include <yoga/debug/Log.h>
 #include <yoga/node/Node.h>
@@ -22,6 +23,7 @@ bool configUpdateInvalidatesLayout(
 
 void Config::setUseWebDefaults(bool useWebDefaults) {
   useWebDefaults_ = useWebDefaults;
+  fastPathNoteConfigChanged();
 }
 
 void Config::setExperimentalFeatureEnabled(
@@ -30,6 +32,7 @@ void Config::setExperimentalFeatureEnabled(
   if (isExperimentalFeatureEnabled(feature) != enabled) {
     experimentalFeatures_.set(static_cast<size_t>(feature), enabled);
     version_++;
+    fastPathNoteConfigChanged();
   }
 }
 
@@ -41,6 +44,7 @@ void Config::setErrata(Errata errata) {
   if (errata_ != errata) {
     errata_ = errata;
     version_++;
+    fastPathNoteConfigChanged();
   }
 }
 
@@ -48,6 +52,7 @@ void Config::addErrata(Errata errata) {
   if (!hasErrata(errata)) {
     errata_ |= errata;
     version_++;
+    fastPathNoteConfigChanged();
   }
 }
 
@@ -55,6 +60,7 @@ void Config::removeErrata(Errata errata) {
   if (hasErrata(errata)) {
     errata_ &= (~errata);
     version_++;
+    fastPathNoteConfigChanged();
   }
 }
 
@@ -62,6 +68,7 @@ void Config::setPointScaleFactor(float pointScaleFactor) {
   if (pointScaleFactor_ != pointScaleFactor) {
     pointScaleFactor_ = pointScaleFactor;
     version_++;
+    fastPathNoteConfigChanged();
   }
 }
 

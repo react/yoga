@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-// Differential tests for the two-sweep fast path (yoga/YGFastPath.h): every
+// Differential tests for the fast path (yoga/YGFastPath.h): every
 // layout is computed twice, once by stock Yoga and once with the fast path
 // enabled, and the results must be identical.
 
@@ -14,7 +14,11 @@
 #include <yoga/Yoga.h>
 #include <yoga/event/event.h>
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <limits>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -259,58 +263,74 @@ TEST_F(YGFastPathTest, full_layout_matches_stock) {
   }
 }
 
-TEST_F(YGFastPathTest, incremental_edits_match_fresh_stock_layout) {
+TEST_F(YGFastPathTest, incremental_edits_match_stock_layout) {
   for (uint32_t seed = 1; seed <= 20; ++seed) {
     for (bool withText : {false, true}) {
       Screen s(seed, 10, 3.0f, withText);
+      // The same tree and edits, laid out only by the regular algorithm. A
+      // layout from scratch can differ from it by a pixel: it rounds nodes it
+      // does not visit again from their rounded frames.
+      Screen stock(seed, 10, 3.0f, withText);
       Rng r(seed * 7919);
-      YGFastPathSetEnabled(true);
-      YGNodeCalculateLayout(s.root, YGUndefined, YGUndefined, YGDirectionLTR);
-      for (int step = 0; step < 30; ++step) {
-        YGNodeRef n = s.nodes[static_cast<size_t>(
-            r.range(1, static_cast<int>(s.nodes.size()) - 1))];
-        switch (r.range(0, 6)) {
-          case 0:
-            YGNodeStyleSetFlexGrow(n, static_cast<float>(r.range(0, 2)));
-            break;
-          case 1:
-            YGNodeStyleSetPadding(
-                n, YGEdgeLeft, static_cast<float>(r.range(0, 12)));
-            break;
-          case 2:
-            YGNodeStyleSetMargin(
-                n, YGEdgeBottom, static_cast<float>(r.range(0, 8)));
-            break;
-          case 3:
-            YGNodeStyleSetDisplay(
-                n,
-                YGNodeStyleGetDisplay(n) == YGDisplayNone ? YGDisplayFlex
-                                                          : YGDisplayNone);
-            break;
-          case 4:
-            if (YGNodeHasMeasureFunc(n)) {
-              *static_cast<float*>(YGNodeGetContext(n)) =
-                  static_cast<float>(r.range(1, 80));
-              YGNodeMarkDirty(n);
-            }
-            break;
-          case 5: { // structural edit: move the last child to the front
-            const size_t count = YGNodeGetChildCount(n);
-            if (count > 1) {
-              YGNodeRef c = YGNodeGetChild(n, count - 1);
-              YGNodeRemoveChild(n, c);
-              YGNodeInsertChild(n, c, 0);
-            }
-            break;
-          }
-          default:
-            YGNodeStyleSetAlignSelf(
-                n, static_cast<YGAlign>(r.range(YGAlignAuto, YGAlignStretch)));
-            break;
-        }
+      const auto layoutBoth = [&]() {
         YGFastPathSetEnabled(true);
         YGNodeCalculateLayout(s.root, YGUndefined, YGUndefined, YGDirectionLTR);
-        expectSame(layoutOf(s.root), stockLayoutOfClone(s.root, s.config));
+        YGFastPathSetEnabled(false);
+        YGNodeCalculateLayout(
+            stock.root, YGUndefined, YGUndefined, YGDirectionLTR);
+      };
+      layoutBoth();
+      for (int step = 0; step < 30; ++step) {
+        const auto i = static_cast<size_t>(
+            r.range(1, static_cast<int>(s.nodes.size()) - 1));
+        const int kind = r.range(0, 6);
+        const int value = r.range(0, 1 << 16);
+        const auto pick = [&](int lo, int hi) {
+          return lo + value % (hi - lo + 1);
+        };
+        for (YGNodeRef n : {s.nodes[i], stock.nodes[i]}) {
+          switch (kind) {
+            case 0:
+              YGNodeStyleSetFlexGrow(n, static_cast<float>(pick(0, 2)));
+              break;
+            case 1:
+              YGNodeStyleSetPadding(
+                  n, YGEdgeLeft, static_cast<float>(pick(0, 12)));
+              break;
+            case 2:
+              YGNodeStyleSetMargin(
+                  n, YGEdgeBottom, static_cast<float>(pick(0, 8)));
+              break;
+            case 3:
+              YGNodeStyleSetDisplay(
+                  n,
+                  YGNodeStyleGetDisplay(n) == YGDisplayNone ? YGDisplayFlex
+                                                            : YGDisplayNone);
+              break;
+            case 4:
+              if (YGNodeHasMeasureFunc(n)) {
+                *static_cast<float*>(YGNodeGetContext(n)) =
+                    static_cast<float>(pick(1, 80));
+                YGNodeMarkDirty(n);
+              }
+              break;
+            case 5: { // structural edit: move the last child to the front
+              const size_t count = YGNodeGetChildCount(n);
+              if (count > 1) {
+                YGNodeRef c = YGNodeGetChild(n, count - 1);
+                YGNodeRemoveChild(n, c);
+                YGNodeInsertChild(n, c, 0);
+              }
+              break;
+            }
+            default:
+              YGNodeStyleSetAlignSelf(
+                  n, static_cast<YGAlign>(pick(YGAlignAuto, YGAlignStretch)));
+              break;
+          }
+        }
+        layoutBoth();
+        expectSame(layoutOf(s.root), layoutOf(stock.root));
         if (HasFailure()) {
           return;
         }
@@ -440,8 +460,8 @@ TEST_F(YGFastPathTest, single_flexible_text_in_column_is_measured_for_width) {
       YGUndefined));
 }
 
-TEST_F(YGFastPathTest, max_size_below_padding_falls_back) {
-  EXPECT_FALSE(compareWithStock(
+TEST_F(YGFastPathTest, max_size_below_padding_matches_stock) {
+  EXPECT_TRUE(compareWithStock(
       [](YGConfigConstRef config) {
         YGNodeRef root = YGNodeNewWithConfig(config);
         YGNodeStyleSetWidth(root, 300);
@@ -458,11 +478,11 @@ TEST_F(YGFastPathTest, max_size_below_padding_falls_back) {
       YGUndefined));
 }
 
-TEST_F(YGFastPathTest, degenerate_content_box_falls_back) {
+TEST_F(YGFastPathTest, degenerate_content_box_matches_stock) {
   // A text in a node whose padding exceeds its size: stock Yoga's result
-  // depends on its measurement order, so the regular algorithm lays it out.
+  // depends on its measurement order.
   static float glyphs = 12;
-  EXPECT_FALSE(compareWithStock(
+  EXPECT_TRUE(compareWithStock(
       [](YGConfigConstRef config) {
         YGNodeRef root = YGNodeNewWithConfig(config);
         YGNodeStyleSetWidth(root, 320);
@@ -480,9 +500,8 @@ TEST_F(YGFastPathTest, degenerate_content_box_falls_back) {
       YGUndefined));
 }
 
-TEST_F(YGFastPathTest, structural_edits_after_degenerate_fallback) {
-  // An incremental layout that turns degenerate is abandoned; the following
-  // layouts (structural edits included) must not reuse any of its state.
+TEST_F(YGFastPathTest, structural_edits_after_degenerate_layout) {
+  // An incremental layout turns degenerate, and structural edits follow.
   Screen s(13, 6, 3.0f, true);
   YGNodeRef list = s.nodes[5];
   YGFastPathSetEnabled(true);
@@ -750,6 +769,10 @@ TEST_F(YGFastPathTest, node_type_change_is_rounded_again) {
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
   const float textWidth = YGNodeLayoutGetWidth(t);
   YGNodeSetNodeType(t, YGNodeTypeDefault);
+  // Nothing to lay out: like the regular algorithm, keep the layout.
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_EQ(textWidth, YGNodeLayoutGetWidth(t));
+  YGNodeStyleSetHeight(root, 101);
   YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
   const auto fresh = stockLayoutOfClone(root, config);
   EXPECT_NE(textWidth, fresh[1].width) << "test needs a type-dependent width";
@@ -1060,10 +1083,10 @@ TEST_F(YGFastPathTest, text_measured_at_noisy_exact_width_keeps_its_size) {
   YGConfigFree(cfg);
 }
 
-TEST_F(YGFastPathTest, aborted_layout_leaves_no_text_measurements) {
-  // The first layout is abandoned (a text overflows the width offered) after
-  // measuring a text at a narrow width. That measurement (more lines) must
-  // not be reused later (height 224 instead of 179). Minimised by the fuzzer.
+TEST_F(YGFastPathTest, narrow_text_measurement_is_not_reused) {
+  // A text overflows the width offered in the first layout. That measurement
+  // (more lines) must not be reused later (height 224 instead of 179).
+  // Minimised by the fuzzer.
   YGConfigRef cfg = YGConfigNew();
   YGConfigSetPointScaleFactor(cfg, 1.0f);
   YGNodeRef root = YGNodeNewWithConfig(cfg);
@@ -1155,7 +1178,8 @@ TEST_F(YGFastPathTest, aborted_layout_leaves_no_text_measurements) {
   YGNodeInsertChild(root_0_1, root_0_1_0, 0);
   YGNodeInsertChild(root_0, root_0_1, 1);
   YGNodeInsertChild(root, root_0, 0);
-  EXPECT_FALSE(layoutFast(root, 419, 756));
+  EXPECT_TRUE(layoutFast(root, 419, 756));
+  expectIdenticalToFreshStock(root, cfg, measureWords, 419, 756);
   YGNodeStyleSetFlexDirection(root_0, YGFlexDirectionRow);
   static Words t1;
   t1.lineH = 19.3999996f;
@@ -1203,8 +1227,13 @@ TEST_F(YGFastPathTest, node_type_change_through_measure_func_is_rounded_again) {
   EXPECT_NE(defaultWidth, YGNodeLayoutGetWidth(t))
       << "test needs a type-dependent width";
   expectIdenticalToFreshStock(root, config, measureWords);
-  // A clean tree: only the type changes.
+  // A clean tree, only the type changes: like the regular algorithm, the next
+  // layout that has something to lay out rounds the node again.
+  const float width = YGNodeLayoutGetWidth(t);
   YGNodeSetNodeType(t, YGNodeTypeDefault);
+  EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+  EXPECT_EQ(width, YGNodeLayoutGetWidth(t));
+  YGNodeStyleSetWidth(box, 12.0f);
   EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
   EXPECT_EQ(defaultWidth, YGNodeLayoutGetWidth(t));
   expectIdenticalToFreshStock(root, config, measureWords);
@@ -1470,10 +1499,7 @@ YGSize measureOverflowing(
 
 } // namespace
 
-TEST_F(YGFastPathTest, text_overflow_within_tolerance_is_served) {
-  // A measured width within 1e-4 of the at-most width is not an overflow
-  // (Yoga compares sizes inexactly); a larger one depends on measurement
-  // order and is left to the regular algorithm.
+TEST_F(YGFastPathTest, text_wider_than_offered_matches_stock) {
   for (float overflow : {1e-5f, 2e-3f}) {
     gOverflow = overflow;
     YGConfigRef config = YGConfigNew();
@@ -1484,7 +1510,7 @@ TEST_F(YGFastPathTest, text_overflow_within_tolerance_is_served) {
     YGNodeRef t = YGNodeNewWithConfig(config);
     YGNodeSetMeasureFunc(t, measureOverflowing);
     YGNodeInsertChild(root, t, 0);
-    EXPECT_EQ(layoutFast(root, YGUndefined, YGUndefined), overflow < 1e-4f)
+    EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined))
         << YGFastPathLastFallbackReason();
     expectIdenticalToFreshStock(root, config, measureOverflowing);
     YGNodeFreeRecursive(root);
@@ -2030,8 +2056,7 @@ YGSize countingMeasure(
 TEST_F(YGFastPathTest, single_flexible_text_is_measured_as_often_as_in_stock) {
   // The single flexible child of an exact column gets flex basis 0: Yoga
   // never measures its content height, and measures it at all only if its
-  // width is not exact. (When it is not stretched, the fast path measures it
-  // once more than Yoga, with the same results; see the PR notes.)
+  // width is not exact.
   for (YGAlign align : {YGAlignStretch, YGAlignCenter}) {
     static Words w;
     w.words = {40.0f, 50.0f, 60.0f};
@@ -2058,8 +2083,7 @@ TEST_F(YGFastPathTest, single_flexible_text_is_measured_as_often_as_in_stock) {
       sizes[fast][1] = YGNodeLayoutGetHeight(text);
       YGNodeFreeRecursive(root);
     }
-    EXPECT_EQ(calls[0] + (align == YGAlignStretch ? 0 : 1), calls[1])
-        << "align " << align;
+    EXPECT_EQ(calls[0], calls[1]) << "align " << align;
     EXPECT_EQ(sizes[0][0], sizes[1][0]);
     EXPECT_EQ(sizes[0][1], sizes[1][1]);
   }
@@ -2122,6 +2146,60 @@ TEST_F(
   }
 }
 
+TEST_F(YGFastPathTest, measurements_made_with_an_older_config_are_not_reused) {
+  // The errata change in place, which marks no node dirty, and the regular
+  // algorithm measures the column with the changed config. Once the errata are
+  // back, the fast path must not make those measurements valid again for the
+  // next regular layout.
+  YGConfigRef config = YGConfigNew();
+  const YGErrata errata = YGConfigGetErrata(config);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 300);
+  YGNodeStyleSetHeight(root, 100);
+  YGNodeRef column = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(column, 100);
+  YGNodeInsertChild(root, column, 0);
+  YGNodeRef row = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetFlexGrow(row, 0.5f);
+  YGNodeStyleSetMaxWidth(row, 60);
+  YGNodeInsertChild(column, row, 0);
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeInsertChild(row, item, 0);
+  YGNodeRef box = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexGrow(box, 0.5f);
+  YGNodeStyleSetFlexBasis(box, 10);
+  YGNodeStyleSetWidth(box, 40);
+  YGNodeStyleSetHeight(box, 60);
+  YGNodeInsertChild(item, box, 0);
+  YGNodeRef sibling = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(sibling, 20);
+  YGNodeInsertChild(root, sibling, 1);
+
+  EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+  expectIdenticalToFreshStock(root, config, measureWords);
+
+  YGConfigSetErrata(config, YGErrataNone);
+  YGNodeStyleSetHeight(sibling, 21);
+  EXPECT_FALSE(layoutFast(root, YGUndefined, YGUndefined));
+
+  YGConfigSetErrata(config, errata);
+  YGNodeStyleSetHeight(sibling, 22);
+  EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+  expectIdenticalToFreshStock(root, config, measureWords);
+
+  YGNodeStyleSetHeight(sibling, 23);
+  YGFastPathSetEnabled(false);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  expectIdenticalToFreshStock(root, config, measureWords);
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
 TEST_F(YGFastPathTest, text_is_measured_again_when_it_stops_being_single_flex) {
   // The single flexible child of a fixed-height column is not measured for
   // its content height; once a flexible sibling joins it, it is.
@@ -2160,4 +2238,2493 @@ TEST_F(YGFastPathTest, text_is_measured_again_when_it_stops_being_single_flex) {
     YGNodeFreeRecursive(top);
     YGConfigFree(config);
   }
+}
+
+namespace {
+
+struct HeightOffer {
+  float height;
+  YGMeasureMode mode;
+  bool operator==(const HeightOffer& o) const {
+    return mode == o.mode &&
+        (height == o.height ||
+         (YGFloatIsUndefined(height) && YGFloatIsUndefined(o.height)));
+  }
+};
+std::vector<HeightOffer> gHeightOffers;
+
+// measureWords, recording the heights offered.
+YGSize measureWordsRecordingHeights(
+    YGNodeConstRef node,
+    float width,
+    YGMeasureMode widthMode,
+    float height,
+    YGMeasureMode heightMode) {
+  gHeightOffers.push_back({height, heightMode});
+  return measureWords(node, width, widthMode, height, heightMode);
+}
+
+// A text that clips its height to the space it is offered.
+YGNodeRef
+clippedText(YGConfigConstRef config, Words& w, int lines, float lineH) {
+  w.kind = 3;
+  w.lineH = lineH;
+  w.words.assign(static_cast<size_t>(lines), 200.0f); // one word per line
+  YGNodeRef n = YGNodeNewWithConfig(config);
+  YGNodeSetContext(n, &w);
+  YGNodeSetMeasureFunc(n, measureWordsRecordingHeights);
+  return n;
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, clipped_text_is_offered_the_same_heights_as_in_stock) {
+  // The content of a container is measured with the space the container is
+  // offered, not with the container's own (not yet known) height.
+  for (const YGFlexDirection dir :
+       {YGFlexDirectionColumn, YGFlexDirectionRow}) {
+    for (const YGAlign align : {YGAlignStretch, YGAlignCenter}) {
+      for (const int lines : {1, 3, 40}) {
+        std::vector<HeightOffer> offers[2];
+        std::vector<Rect> layouts[2];
+        for (const bool fast : {false, true}) {
+          Words w;
+          YGConfigRef config = YGConfigNew();
+          YGNodeRef root = YGNodeNewWithConfig(config);
+          YGNodeStyleSetWidth(root, 300.0f);
+          YGNodeStyleSetHeight(root, 400.0f);
+          YGNodeRef outer = YGNodeNewWithConfig(config);
+          YGNodeStyleSetPadding(outer, YGEdgeAll, 10.0f);
+          YGNodeInsertChild(root, outer, 0);
+          YGNodeRef card = YGNodeNewWithConfig(config);
+          YGNodeStyleSetFlexDirection(card, dir);
+          YGNodeStyleSetAlignItems(card, align);
+          YGNodeStyleSetMargin(card, YGEdgeTop, 5.0f);
+          YGNodeInsertChild(outer, card, 0);
+          YGNodeInsertChild(card, clippedText(config, w, lines, 20.0f), 0);
+          gHeightOffers.clear();
+          YGFastPathSetEnabled(fast);
+          const uint64_t hits = YGFastPathHits();
+          YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+          EXPECT_EQ(YGFastPathHits(), hits + (fast ? 1 : 0))
+              << YGFastPathLastFallbackReason();
+          offers[fast] = gHeightOffers;
+          layouts[fast] = layoutOf(root);
+          YGNodeFreeRecursive(root);
+          YGConfigFree(config);
+        }
+        EXPECT_GT(layouts[0].back().height, 0.0f);
+        expectSame(layouts[1], layouts[0]);
+        EXPECT_TRUE(offers[1] == offers[0])
+            << "dir " << dir << " align " << align << " lines " << lines;
+      }
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, clipped_text_height_does_not_depend_on_earlier_layouts) {
+  // header (text) + flexible body with cards of clipped texts. Every edit
+  // changes the height that is left for the body.
+  YGConfigRef config = YGConfigNew();
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 300.0f);
+  YGNodeStyleSetHeight(root, 400.0f);
+  Words header;
+  YGNodeRef headerText = clippedText(config, header, 2, 20.0f);
+  YGNodeInsertChild(root, headerText, 0);
+  YGNodeRef body = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlex(body, 1.0f);
+  YGNodeInsertChild(root, body, 1);
+  std::vector<std::unique_ptr<Words>> words;
+  for (int i = 0; i < 3; ++i) {
+    YGNodeRef card = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(card, YGFlexDirectionRow);
+    YGNodeStyleSetAlignItems(card, YGAlignCenter);
+    words.push_back(std::make_unique<Words>());
+    YGNodeInsertChild(
+        card, clippedText(config, *words.back(), 5 * i + 2, 20.0f), 0);
+    YGNodeInsertChild(body, card, static_cast<size_t>(i));
+  }
+  EXPECT_TRUE(layoutFast(root, YGUndefined, YGUndefined));
+  expectIdenticalToFreshStock(root, config, measureWords);
+  for (const int lines : {5, 12, 16, 1, 19, 3, 14, 2}) {
+    header.words.assign(static_cast<size_t>(lines), 200.0f);
+    YGNodeMarkDirty(headerText);
+    layoutFast(root, YGUndefined, YGUndefined);
+    expectIdenticalToFreshStock(root, config, measureWords);
+  }
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST_F(YGFastPathTest, clipped_text_offered_different_heights_matches_stock) {
+  // The row's content is measured with the 28 its parent has left, but the
+  // box makes the row 42 high, and the row is then laid out with that height:
+  // the text gets 12 in the first pass and 26 in the second.
+  Words w;
+  YGConfigRef config = YGConfigNew();
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(root, 400.0f);
+  YGNodeStyleSetHeight(root, 28.0f);
+  YGNodeRef row = YGNodeNewWithConfig(config);
+  YGNodeStyleSetAlignItems(row, YGAlignFlexEnd);
+  YGNodeInsertChild(root, row, 0);
+  YGNodeRef text = clippedText(config, w, 2, 16.0f);
+  YGNodeStyleSetMargin(text, YGEdgeTop, 16.0f);
+  YGNodeInsertChild(row, text, 0);
+  YGNodeRef box = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(box, 50.0f);
+  YGNodeStyleSetHeight(box, 42.0f);
+  YGNodeInsertChild(row, box, 1);
+  for (const YGFlexDirection dir :
+       {YGFlexDirectionRow, YGFlexDirectionColumn, YGFlexDirectionRow}) {
+    YGNodeStyleSetFlexDirection(row, dir);
+    const bool served = layoutFast(root, YGUndefined, YGUndefined);
+    EXPECT_TRUE(served);
+    if (dir == YGFlexDirectionRow) {
+      EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(text), 26.0f);
+    }
+    expectIdenticalToFreshStock(root, config, measureWords);
+  }
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+// ---------------------------------------------------------------------------
+// First layouts whose passes offer a node different sizes. Each tree is one
+// that the fast path once laid out differently from the regular algorithm.
+// ---------------------------------------------------------------------------
+namespace {
+
+// Owns the nodes' config and texts of a small tree.
+struct Tree {
+  YGConfigRef config = YGConfigNew();
+  std::vector<std::unique_ptr<Words>> words;
+  YGNodeRef root;
+
+  Tree(float width, float height) {
+    root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(root, width);
+    YGNodeStyleSetHeight(root, height);
+  }
+  Tree(const Tree&) = delete;
+  Tree& operator=(const Tree&) = delete;
+  ~Tree() {
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+  YGNodeRef add(YGNodeRef parent, YGFlexDirection dir = YGFlexDirectionColumn) {
+    YGNodeRef n = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(n, dir);
+    YGNodeInsertChild(parent, n, YGNodeGetChildCount(parent));
+    return n;
+  }
+  YGNodeRef box(YGNodeRef parent, float width, float height) {
+    YGNodeRef n = add(parent);
+    YGNodeStyleSetWidth(n, width);
+    YGNodeStyleSetHeight(n, height);
+    return n;
+  }
+  YGNodeRef text(YGNodeRef parent, std::vector<float> widths) {
+    YGNodeRef n = add(parent);
+    words.push_back(std::make_unique<Words>());
+    words.back()->words = std::move(widths);
+    YGNodeSetContext(n, words.back().get());
+    YGNodeSetMeasureFunc(n, measureWords);
+    return n;
+  }
+  // Lays the tree out and compares it with a fresh stock layout of it.
+  bool layout(float ownerWidth = YGUndefined, float ownerHeight = YGUndefined) {
+    const bool served = layoutFast(root, ownerWidth, ownerHeight);
+    expectIdenticalToFreshStock(
+        root, config, measureWords, ownerWidth, ownerHeight);
+    return served;
+  }
+};
+
+void setFlex(YGNodeRef n, float grow, float shrink, float basis) {
+  YGNodeStyleSetFlexGrow(n, grow);
+  YGNodeStyleSetFlexShrink(n, shrink);
+  YGNodeStyleSetFlexBasis(n, basis);
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, text_beside_overflowing_sibling_matches_stock) {
+  // The column is measured with 105, where the text takes 3 lines, and then
+  // becomes 125 wide, where 2 would do.
+  Tree t(105.0f, 200.0f);
+  YGNodeStyleSetAlignItems(t.root, YGAlignCenter);
+  YGNodeRef column = t.add(t.root);
+  YGNodeRef text = t.text(column, {50.0f, 60.0f, 34.0f, 75.0f});
+  YGNodeRef box = t.box(column, 125.0f, 10.0f);
+  EXPECT_TRUE(t.layout());
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(text), 51.0f);
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetWidth(text), 125.0f);
+  // The same after edits that change only the widths.
+  for (const float width : {60.0f, 150.0f, 100.0f, 130.0f}) {
+    YGNodeStyleSetWidth(box, width);
+    t.layout();
+  }
+  for (const float width : {120.0f, 200.0f, 90.0f, 105.0f}) {
+    YGNodeStyleSetWidth(t.root, width);
+    t.layout();
+  }
+}
+
+TEST_F(YGFastPathTest, nested_text_beside_overflowing_sibling_matches_stock) {
+  // As above, but one level deeper: the height of the inner column differs
+  // between the passes.
+  Tree t(225.0f, 612.0f);
+  YGNodeRef outer = t.add(t.root);
+  YGNodeStyleSetAlignItems(outer, YGAlignCenter);
+  YGNodeStyleSetPadding(outer, YGEdgeLeft, 15.0f);
+  YGNodeRef column = t.add(outer);
+  YGNodeRef box = t.box(column, 290.0f, 10.0f);
+  YGNodeRef inner = t.add(column);
+  YGNodeStyleSetAlignItems(inner, YGAlignFlexStart);
+  t.text(inner, {46.0f, 46.0f, 16.0f, 79.0f, 26.0f, 41.0f, 77.0f, 59.0f});
+  EXPECT_TRUE(t.layout());
+  // Without the overflow, and with a smaller one.
+  YGNodeStyleSetWidth(box, 200.0f);
+  EXPECT_TRUE(t.layout());
+  YGNodeStyleSetWidth(box, 212.0f);
+  EXPECT_TRUE(t.layout());
+}
+
+TEST_F(YGFastPathTest, row_with_flexible_text_sized_by_content_matches_stock) {
+  // The row is measured with its content's width, in which the text gets a
+  // width of 0, but the paragraph below makes the column wider.
+  Tree t(314.0f, 216.0f);
+  YGNodeStyleSetAlignItems(t.root, YGAlignCenter);
+  YGNodeRef column = t.add(t.root);
+  YGNodeRef row = t.add(column, YGFlexDirectionRow);
+  YGNodeRef text = t.text(row, {49.0f, 49.0f});
+  YGNodeStyleSetFlex(text, 1.0f);
+  t.text(column, {33.0f, 24.0f, 75.0f});
+  EXPECT_TRUE(t.layout());
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(row), 34.0f);
+  // A text that only shrinks has its own width in both passes.
+  setFlex(text, 0.0f, 1.0f, YGUndefined);
+  EXPECT_TRUE(t.layout());
+}
+
+TEST_F(YGFastPathTest, text_measured_below_its_min_width_matches_stock) {
+  // Yoga compares an exact width with the size it cached, to which the min
+  // size applies: it keeps the height measured with 88.
+  Tree t(400.0f, 400.0f);
+  YGNodeRef row = t.add(t.root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(row, 88.0f);
+  YGNodeRef text = t.text(row, {27.0f, 52.0f, 65.0f, 73.0f, 38.0f});
+  YGNodeStyleSetMinWidth(text, 136.0f);
+  EXPECT_TRUE(t.layout());
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(text), 68.0f);
+  // It does not measure a text for its width if it has a flex basis.
+  YGNodeStyleSetFlexBasis(text, 25.0f);
+  EXPECT_TRUE(t.layout());
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(text), 51.0f);
+}
+
+TEST_F(YGFastPathTest, text_laid_out_at_its_own_width_is_not_wrapped) {
+  // The row is as wide as its text and padding, so the text is offered its own
+  // width again, less a rounding error. It is not measured again only if it
+  // was measured with the same kind of height before.
+  {
+    Tree t(409.0f, 724.0f);
+    YGNodeStyleSetFlexDirection(t.root, YGFlexDirectionRow);
+    YGNodeRef row = t.add(t.root, YGFlexDirectionRow);
+    YGNodeStyleSetHeight(row, 101.333336f);
+    YGNodeStyleSetPadding(row, YGEdgeHorizontal, 11.8f);
+    YGNodeRef text = t.text(row, {10.0f, 36.0f, 27.0f, 53.0f, 64.0f, 73.0f});
+    EXPECT_TRUE(t.layout());
+    EXPECT_FLOAT_EQ(YGNodeLayoutGetWidth(text), 283.0f);
+  }
+  for (const float basis : {0.0f, 95.0f}) {
+    Tree t(364.0f, 720.0f);
+    YGNodeStyleSetFlexDirection(t.root, YGFlexDirectionRow);
+    YGNodeRef column = t.add(t.root);
+    YGNodeStyleSetAlignItems(column, YGAlignFlexEnd);
+    YGNodeStyleSetPadding(column, YGEdgeRight, 5.0f);
+    YGNodeRef text = t.text(column, {78.8f, 21.1f});
+    YGNodeStyleSetMargin(text, YGEdgeAll, 11.0f);
+    setFlex(text, 1.0f, 0.0f, basis);
+    EXPECT_TRUE(t.layout());
+    EXPECT_FLOAT_EQ(YGNodeLayoutGetWidth(text), 104.0f);
+  }
+}
+
+TEST_F(YGFastPathTest, offers_that_round_to_the_same_pixel_match_stock) {
+  // The text is measured with 144.5, where it wraps, and offered 145, which
+  // rounds to the same pixel, in the second pass.
+  Tree t(445.0f, 400.0f);
+  YGNodeRef row = t.add(t.root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(row, 162.5f);
+  YGNodeRef column = t.add(row);
+  YGNodeStyleSetAlignItems(column, YGAlignCenter);
+  YGNodeStyleSetPadding(column, YGEdgeStart, 12.0f);
+  YGNodeStyleSetMargin(column, YGEdgeHorizontal, 3.0f);
+  YGNodeRef text = t.text(column, {65.0f, 30.0f, 42.0f});
+  t.box(column, 145.0f, 0.0f);
+  EXPECT_TRUE(t.layout());
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(text), 34.0f);
+
+  // A text keeps the exact width of an earlier pass (99), if its final one
+  // (99.25) rounds to the same pixel.
+  Tree u(949.0f, 783.0f);
+  YGNodeStyleSetAlignItems(u.root, YGAlignFlexStart);
+  column = u.add(u.root);
+  row = u.add(column, YGFlexDirectionRow);
+  text = u.text(row, {30.0f, 66.0f});
+  setFlex(text, 1.0f, 0.0f, 99.0f);
+  YGNodeRef box = u.box(row, 50.0f, 10.0f);
+  YGNodeStyleSetFlexGrow(box, 3.0f);
+  u.box(column, 150.0f, 10.0f);
+  u.layout();
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetWidth(text), 99.0f);
+}
+
+TEST_F(YGFastPathTest, sizes_are_rounded_like_in_stock) {
+  // Yoga adds the margins to the sizes it passes down, and subtracts them
+  // again: here that decides whether the last word fits.
+  Tree t(363.0f, 744.0f);
+  YGConfigSetPointScaleFactor(t.config, 0.0f);
+  YGNodeRef outer = t.add(t.root);
+  YGNodeStyleSetWidth(outer, 125.2f);
+  YGNodeStyleSetMargin(outer, YGEdgeLeft, 5.6f);
+  YGNodeRef column = t.add(outer);
+  YGNodeStyleSetPadding(column, YGEdgeAll, 2.0f);
+  YGNodeStyleSetMargin(column, YGEdgeRight, 2.5f);
+  YGNodeRef text = t.text(column, {37.0f, 53.5f, 36.4f});
+  YGNodeStyleSetBorder(text, YGEdgeAll, 3.9f);
+  YGNodeStyleSetPadding(text, YGEdgeEnd, 3.0f);
+  YGNodeStyleSetMargin(text, YGEdgeLeft, 14.0f);
+  EXPECT_TRUE(t.layout());
+}
+
+TEST_F(YGFastPathTest, container_without_room_for_its_content_matches_stock) {
+  // The outer column is offered 21 and the inner one, less its margins, -1:
+  // Yoga then sizes it without its content. The outer column's final height
+  // does not show that.
+  for (const bool row : {false, true}) {
+    Tree t(200.0f, 200.0f);
+    YGNodeStyleSetFlexDirection(
+        t.root, row ? YGFlexDirectionRow : YGFlexDirectionColumn);
+    (row ? YGNodeStyleSetWidth : YGNodeStyleSetHeight)(t.root, 35.0f);
+    YGNodeStyleSetPadding(t.root, YGEdgeAll, 7.0f);
+    YGNodeRef outer = t.add(t.root);
+    YGNodeRef inner = t.add(outer);
+    YGNodeStyleSetMargin(inner, YGEdgeAll, 11.0f);
+    YGNodeRef box = t.box(inner, 85.0f, 85.0f);
+    EXPECT_TRUE(t.layout());
+    EXPECT_FLOAT_EQ(
+        row ? YGNodeLayoutGetWidth(outer) : YGNodeLayoutGetHeight(outer),
+        22.0f);
+    // It has some room: its content overflows, the same in every pass.
+    YGNodeStyleSetMargin(inner, YGEdgeAll, 5.0f);
+    EXPECT_TRUE(t.layout());
+    YGNodeStyleSetMargin(inner, YGEdgeAll, 11.0f);
+    EXPECT_TRUE(t.layout());
+    // Or no content to lose.
+    YGNodeStyleSetWidth(box, 0.0f);
+    YGNodeStyleSetHeight(box, 0.0f);
+    t.layout();
+  }
+}
+
+TEST_F(YGFastPathTest, flex_basis_lost_between_passes_matches_stock) {
+  // The inner row is laid out with an exact width, which makes the flex basis
+  // of its only flexible child 0, and then measured by its content again.
+  Tree t(284.0f, 894.0f);
+  YGNodeStyleSetAlignItems(t.root, YGAlignFlexStart);
+  YGNodeRef row = t.add(t.root, YGFlexDirectionRow);
+  t.box(row, 18.0f, 18.0f);
+  YGNodeRef inner = t.add(row, YGFlexDirectionRow);
+  YGNodeRef child = t.add(inner);
+  setFlex(child, 1.0f, 1.0f, 61.0f);
+  EXPECT_TRUE(t.layout());
+
+  // Nothing is lost without a flex basis and padding,
+  setFlex(child, 1.0f, 1.0f, 0.0f);
+  EXPECT_TRUE(t.layout());
+  // or if another child is flexible too,
+  setFlex(child, 1.0f, 1.0f, 61.0f);
+  YGNodeRef second = t.box(inner, 5.0f, 5.0f);
+  YGNodeStyleSetFlexShrink(second, 1.0f);
+  EXPECT_TRUE(t.layout());
+
+  // or if the row's parent is laid out only once, as it has a flex basis,
+  YGNodeFreeRecursive(second);
+  setFlex(row, 1.0f, 1.0f, 0.0f);
+  EXPECT_TRUE(t.layout());
+  setFlex(row, 0.0f, 0.0f, YGUndefined);
+  EXPECT_TRUE(t.layout());
+
+  // or if the passes know the width: the usual list of cards.
+  Tree u(390.0f, 844.0f);
+  YGNodeRef list = u.add(u.root);
+  for (int i = 0; i < 3; ++i) {
+    YGNodeRef card = u.add(list, YGFlexDirectionRow);
+    YGNodeStyleSetPadding(card, YGEdgeAll, 10.0f);
+    u.box(card, 48.0f, 48.0f);
+    YGNodeRef body = u.add(card);
+    setFlex(body, 1.0f, 1.0f, 0.0f);
+    YGNodeStyleSetPadding(body, YGEdgeHorizontal, 8.0f);
+    u.text(body, {90.0f, 120.0f, 60.0f, 80.0f});
+  }
+  EXPECT_TRUE(u.layout());
+}
+
+TEST_F(YGFastPathTest, negative_content_size_matches_stock) {
+  // The content is -35 high, the container 0: Yoga aligns the child at the end
+  // of the former.
+  Tree t(300.0f, YGUndefined);
+  YGNodeStyleSetMaxHeight(t.root, 374.0f);
+  YGNodeStyleSetJustifyContent(t.root, YGJustifyFlexEnd);
+  YGNodeRef child = t.add(t.root);
+  YGNodeStyleSetMargin(child, YGEdgeTop, -35.0f);
+  t.layout();
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetTop(child), -35.0f);
+}
+
+namespace {
+
+// Expects everything a host can read from a node's layout to be the same in
+// both.
+void expectSameGetters(YGNodeRef a, YGNodeRef b, float tolerance, size_t i) {
+  const auto expectNear = [&](float (*get)(YGNodeConstRef), const char* name) {
+    if (!(std::isnan(get(a)) && std::isnan(get(b)))) {
+      EXPECT_NEAR(get(a), get(b), tolerance) << name << " of " << i;
+    }
+  };
+  expectNear(YGNodeLayoutGetLeft, "left");
+  expectNear(YGNodeLayoutGetTop, "top");
+  expectNear(YGNodeLayoutGetRight, "right");
+  expectNear(YGNodeLayoutGetBottom, "bottom");
+  expectNear(YGNodeLayoutGetWidth, "width");
+  expectNear(YGNodeLayoutGetHeight, "height");
+  expectNear(YGNodeLayoutGetRawWidth, "raw width");
+  expectNear(YGNodeLayoutGetRawHeight, "raw height");
+  for (const YGEdge edge :
+       {YGEdgeLeft, YGEdgeTop, YGEdgeRight, YGEdgeBottom, YGEdgeStart}) {
+    EXPECT_EQ(YGNodeLayoutGetMargin(a, edge), YGNodeLayoutGetMargin(b, edge))
+        << i;
+    EXPECT_EQ(YGNodeLayoutGetBorder(a, edge), YGNodeLayoutGetBorder(b, edge))
+        << i;
+    EXPECT_EQ(YGNodeLayoutGetPadding(a, edge), YGNodeLayoutGetPadding(b, edge))
+        << i;
+  }
+  EXPECT_EQ(YGNodeLayoutGetDirection(a), YGNodeLayoutGetDirection(b)) << i;
+  EXPECT_EQ(YGNodeLayoutGetHadOverflow(a), YGNodeLayoutGetHadOverflow(b)) << i;
+  EXPECT_EQ(YGNodeGetHasNewLayout(a), YGNodeGetHasNewLayout(b)) << i;
+  EXPECT_EQ(YGNodeIsDirty(a), YGNodeIsDirty(b)) << i;
+}
+
+// Two trees with the same edit history, one of which only ever runs the
+// regular algorithm. `nodes` holds both copies of each node.
+struct Twins {
+  using Node = std::pair<YGNodeRef, YGNodeRef>;
+  std::vector<Node> nodes;
+  YGConfigRef config = YGConfigNew();
+  float tolerance = 0.0f;
+  YGDirection direction = YGDirectionLTR;
+
+  explicit Twins(float pointScale = 1.0f) {
+    YGConfigSetPointScaleFactor(config, pointScale);
+  }
+  Twins(const Twins&) = delete;
+  Twins& operator=(const Twins&) = delete;
+
+  Node add(int parent) {
+    const Node n{YGNodeNewWithConfig(config), YGNodeNewWithConfig(config)};
+    if (parent >= 0) {
+      const Node& p = nodes[static_cast<size_t>(parent)];
+      YGNodeInsertChild(p.first, n.first, YGNodeGetChildCount(p.first));
+      YGNodeInsertChild(p.second, n.second, YGNodeGetChildCount(p.second));
+    }
+    nodes.push_back(n);
+    return n;
+  }
+
+  template <typename F>
+  void edit(size_t i, F f) {
+    f(nodes[i].first);
+    f(nodes[i].second);
+  }
+
+  // Returns whether the fast path served the first tree.
+  bool layout(float width, float height, bool fast = true) {
+    const uint64_t hits = YGFastPathHits();
+    YGFastPathSetEnabled(fast);
+    for (const auto& [a, b] : nodes) {
+      YGNodeSetHasNewLayout(a, false);
+      YGNodeSetHasNewLayout(b, false);
+    }
+    YGNodeCalculateLayout(nodes[0].first, width, height, direction);
+    const bool served = YGFastPathHits() != hits;
+    YGFastPathSetEnabled(false);
+    YGNodeCalculateLayout(nodes[0].second, width, height, direction);
+    YGFastPathSetEnabled(true);
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      expectSameGetters(nodes[i].first, nodes[i].second, tolerance, i);
+    }
+    return served;
+  }
+
+  float height(size_t i) const {
+    return YGNodeLayoutGetHeight(nodes[i].first);
+  }
+
+  ~Twins() {
+    YGNodeFreeRecursive(nodes[0].first);
+    YGNodeFreeRecursive(nodes[0].second);
+    YGConfigFree(config);
+  }
+};
+
+void setFlexible(YGNodeRef n, float basis) {
+  YGNodeStyleSetFlexGrow(n, 1);
+  YGNodeStyleSetFlexShrink(n, 1);
+  YGNodeStyleSetFlexBasis(n, basis);
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, keeps_flex_basis_from_content) {
+  // An item measured with no main size to flex in keeps its content size as its
+  // flex basis until it is dirty, also once its container has a height.
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1: flexible, with content
+  t.add(0); // 2: flexible
+  t.add(1); // 3
+  t.edit(1, [](YGNodeRef n) { setFlexible(n, 0); });
+  t.edit(2, [](YGNodeRef n) { setFlexible(n, 0); });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 50); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(100, t.height(1));
+  EXPECT_TRUE(t.layout(100, YGUndefined));
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetMaxWidth(n, 60); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(125, t.height(1));
+  // Still there in a later fast layout, and in one of the regular algorithm.
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetMaxWidth(n, 70); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(125, t.height(1));
+  t.layout(100, 220, false);
+  // Gone once the item is dirty.
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 40); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(100, t.height(1));
+}
+
+TEST_F(YGFastPathTest, keeps_zero_flex_basis_of_sole_flexible_item) {
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(0); // 2
+  t.edit(1, [](YGNodeRef n) { setFlexible(n, 100); });
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(180, t.height(1));
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetFlexGrow(n, 1); });
+  EXPECT_TRUE(t.layout(100, 200));
+  EXPECT_EQ(90, t.height(1));
+  t.layout(100, 240, false);
+  EXPECT_TRUE(t.layout(100, 260));
+}
+
+TEST_F(YGFastPathTest, content_size_counts_sole_item_at_its_own_flex_basis) {
+  // The container (1) is measured with its item (2) at its flex basis of 30,
+  // and then leaves it the flex basis 0. That counts only once the container
+  // is measured again: not when a sibling changes, but when it is offered
+  // another height.
+  for (const bool fastSecond : {true, false}) {
+    Twins t;
+    t.add(-1); // 0
+    t.add(0); // 1
+    t.add(1); // 2
+    t.add(0); // 3
+    t.edit(2, [](YGNodeRef n) { setFlexible(n, 30); });
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+    EXPECT_TRUE(t.layout(100, 400));
+    EXPECT_EQ(30, t.height(1));
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20); });
+    EXPECT_EQ(fastSecond, t.layout(100, 400, fastSecond));
+    EXPECT_EQ(30, t.height(1));
+    t.layout(100, 350);
+    EXPECT_EQ(0, t.height(1));
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 30); });
+    EXPECT_TRUE(t.layout(100, 350));
+    EXPECT_EQ(0, t.height(1));
+  }
+}
+
+TEST_F(YGFastPathTest, counts_kept_flex_basis_below_padding_as_stock) {
+  Twins t;
+  t.add(-1); // 0: row
+  t.add(0); // 1: row
+  t.add(1); // 2
+  t.add(0); // 3
+  t.edit(0, [](YGNodeRef n) {
+    YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow);
+  });
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow);
+  });
+  t.edit(2, [](YGNodeRef n) {
+    setFlexible(n, 0);
+    YGNodeStyleSetPadding(n, YGEdgeLeft, 14);
+  });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 50); });
+  EXPECT_TRUE(t.layout(300, 100));
+  EXPECT_EQ(14, YGNodeLayoutGetWidth(t.nodes[1].first));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetMinHeight(n, 5); });
+  t.layout(300, 100);
+  EXPECT_EQ(0, YGNodeLayoutGetWidth(t.nodes[1].first));
+}
+
+TEST_F(YGFastPathTest, drops_kept_flex_basis_when_hidden_and_keeps_it_moved) {
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(1); // 2
+  t.add(1); // 3
+  t.add(2); // 4
+  t.add(0); // 5
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 100); });
+  t.edit(2, [](YGNodeRef n) { setFlexible(n, 0); });
+  t.edit(3, [](YGNodeRef n) { setFlexible(n, 0); });
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 40); });
+  EXPECT_TRUE(t.layout(100, 300));
+  EXPECT_EQ(50, t.height(2));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetHeightAuto(n); });
+  EXPECT_TRUE(t.layout(100, YGUndefined));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 100); });
+  EXPECT_TRUE(t.layout(100, 300));
+  EXPECT_EQ(70, t.height(2));
+  // Moved with its container
+  const auto move = [](YGNodeRef root, YGNodeRef n) {
+    YGNodeRemoveChild(root, n);
+    YGNodeInsertChild(root, n, 1);
+  };
+  move(t.nodes[0].first, t.nodes[1].first);
+  move(t.nodes[0].second, t.nodes[1].second);
+  EXPECT_TRUE(t.layout(100, 300));
+  EXPECT_EQ(70, t.height(2));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetDisplay(n, YGDisplayNone); });
+  EXPECT_TRUE(t.layout(100, 300));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetDisplay(n, YGDisplayFlex); });
+  EXPECT_TRUE(t.layout(100, 300));
+  EXPECT_EQ(50, t.height(2));
+}
+
+TEST_F(YGFastPathTest, sibling_edit_in_content_sized_root_keeps_flex_basis) {
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(1); // 2
+  t.add(0); // 3
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetFlexGrow(n, 1);
+    YGNodeStyleSetFlexBasis(n, 20);
+  });
+  t.edit(3, [](YGNodeRef n) {
+    YGNodeStyleSetWidth(n, 200);
+    YGNodeStyleSetHeight(n, 20);
+  });
+  t.layout(YGUndefined, YGUndefined);
+  EXPECT_EQ(0, t.height(2));
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 150); });
+  t.layout(YGUndefined, YGUndefined);
+  EXPECT_EQ(0, t.height(2));
+}
+
+namespace {
+
+// Two equal trees that get the same edits. One is laid out with the fast path
+// enabled, the other only by the regular algorithm, and both must be in the
+// same state after every layout: the fast path has to leave hidden subtrees as
+// the regular algorithm does, including layouts it never computed and nodes it
+// left dirty.
+struct HiddenTwins {
+  using Nodes = std::vector<YGNodeRef>;
+
+  YGConfigRef config = YGConfigNew();
+  Nodes fast, stock; // by creation order; null once freed
+  bool keepFlagsBelowHidden = false;
+
+  explicit HiddenTwins(float pointScale = 1.0f) {
+    YGConfigSetPointScaleFactor(config, pointScale);
+    add(-1); // the root
+    edit([](Nodes& n) {
+      YGNodeStyleSetWidth(n[0], 100.0f);
+      YGNodeStyleSetHeight(n[0], 100.0f);
+    });
+  }
+  ~HiddenTwins() {
+    Nodes roots;
+    for (const Nodes* n : {&fast, &stock}) {
+      std::copy_if(
+          n->begin(), n->end(), std::back_inserter(roots), [](YGNodeRef node) {
+            return node != nullptr && YGNodeGetOwner(node) == nullptr;
+          });
+    }
+    for (YGNodeRef node : roots) {
+      YGNodeFreeRecursive(node);
+    }
+    YGConfigFree(config);
+  }
+  HiddenTwins(const HiddenTwins&) = delete;
+  HiddenTwins& operator=(const HiddenTwins&) = delete;
+
+  template <typename Edit>
+  void edit(Edit e) {
+    e(fast);
+    e(stock);
+  }
+  // A new 20x10 node, the last child of `parent`.
+  size_t add(int parent) {
+    edit([&](Nodes& n) {
+      YGNodeRef node = YGNodeNewWithConfig(config);
+      if (parent >= 0) {
+        YGNodeRef p = n[static_cast<size_t>(parent)];
+        YGNodeStyleSetWidth(node, 20.0f);
+        YGNodeStyleSetHeight(node, 10.0f);
+        YGNodeInsertChild(p, node, YGNodeGetChildCount(p));
+      }
+      n.push_back(node);
+    });
+    return fast.size() - 1;
+  }
+  void setDisplay(size_t i, YGDisplay display) {
+    edit([&](Nodes& n) { YGNodeStyleSetDisplay(n[i], display); });
+  }
+  void move(size_t i, size_t parent) {
+    edit([&](Nodes& n) {
+      if (YGNodeRef owner = YGNodeGetOwner(n[i])) {
+        YGNodeRemoveChild(owner, n[i]);
+      }
+      YGNodeInsertChild(n[parent], n[i], 0);
+    });
+  }
+
+  // Lays out both trees; returns whether the fast path served the first one.
+  bool layout(bool fastPathEnabled = true) {
+    const uint64_t hits = YGFastPathHits();
+    YGFastPathSetEnabled(fastPathEnabled);
+    YGNodeCalculateLayout(fast[0], YGUndefined, YGUndefined, YGDirectionLTR);
+    const bool served = YGFastPathHits() != hits;
+    YGFastPathSetEnabled(false);
+    YGNodeCalculateLayout(stock[0], YGUndefined, YGUndefined, YGDirectionLTR);
+    YGFastPathSetEnabled(true);
+    expectSameState(fast[0], stock[0], false);
+    consume(fast[0], false);
+    consume(stock[0], false);
+    return served;
+  }
+
+ private:
+  void consume(YGNodeRef n, bool hidden) {
+    if (hidden && keepFlagsBelowHidden) {
+      return; // like an embedder that skips display: none subtrees
+    }
+    YGNodeSetHasNewLayout(n, false);
+    hidden |= YGNodeStyleGetDisplay(n) == YGDisplayNone;
+    for (size_t i = 0; i < YGNodeGetChildCount(n); ++i) {
+      consume(YGNodeGetChild(n, i), hidden);
+    }
+  }
+  void expectSameState(YGNodeRef a, YGNodeRef b, bool hidden) {
+    const auto same = [](float x, float y) {
+      return x == y || (std::isnan(x) && std::isnan(y));
+    };
+    EXPECT_PRED2(same, YGNodeLayoutGetLeft(a), YGNodeLayoutGetLeft(b));
+    EXPECT_PRED2(same, YGNodeLayoutGetTop(a), YGNodeLayoutGetTop(b));
+    EXPECT_PRED2(same, YGNodeLayoutGetWidth(a), YGNodeLayoutGetWidth(b));
+    EXPECT_PRED2(same, YGNodeLayoutGetHeight(a), YGNodeLayoutGetHeight(b));
+    EXPECT_PRED2(
+        same,
+        YGNodeLayoutGetMargin(a, YGEdgeRight),
+        YGNodeLayoutGetMargin(b, YGEdgeRight));
+    EXPECT_EQ(YGNodeIsDirty(a), YGNodeIsDirty(b));
+    EXPECT_EQ(YGNodeGetHasNewLayout(a), YGNodeGetHasNewLayout(b));
+    hidden |= YGNodeStyleGetDisplay(a) == YGDisplayNone;
+    ASSERT_EQ(YGNodeGetChildCount(a), YGNodeGetChildCount(b));
+    for (size_t i = 0; i < YGNodeGetChildCount(a); ++i) {
+      expectSameState(YGNodeGetChild(a, i), YGNodeGetChild(b, i), hidden);
+    }
+  }
+};
+
+} // namespace
+
+TEST_F(YGFastPathTest, node_inserted_below_hidden_node_like_stock) {
+  // The regular algorithm leaves the nodes below a hidden one dirty, so a node
+  // inserted there does not dirty the root and gets no layout until the parent
+  // of the hidden node is laid out again.
+  for (const bool keepFlags : {false, true}) {
+    for (const bool styleChange : {false, true}) {
+      HiddenTwins t;
+      t.keepFlagsBelowHidden = keepFlags;
+      const size_t hidden = t.add(0);
+      t.setDisplay(hidden, YGDisplayNone);
+      const size_t a = t.add(static_cast<int>(hidden));
+      const size_t sibling = t.add(0);
+      EXPECT_TRUE(t.layout());
+      if (styleChange) {
+        // Layouts that are still zeroed out are skipped, if the embedder left
+        // their hasNewLayout set
+        t.edit([&](auto& n) { YGNodeStyleSetMargin(n[a], YGEdgeLeft, 1.0f); });
+        t.edit([&](auto& n) { YGNodeStyleSetHeight(n[sibling], 11.0f); });
+        EXPECT_TRUE(t.layout());
+      }
+      const size_t inserted = t.add(static_cast<int>(a));
+      EXPECT_FALSE(YGNodeIsDirty(t.fast[0]));
+      EXPECT_TRUE(t.layout());
+      EXPECT_TRUE(YGFloatIsUndefined(YGNodeLayoutGetWidth(t.fast[inserted])));
+
+      t.edit([&](auto& n) { YGNodeStyleSetHeight(n[sibling], 12.0f); });
+      EXPECT_TRUE(t.layout());
+      EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[inserted]), 0.0f);
+
+      t.setDisplay(hidden, YGDisplayFlex);
+      EXPECT_TRUE(t.layout());
+      EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[inserted]), 20.0f);
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, nodes_freed_below_hidden_node_unseen) {
+  // Nothing tells the fast path about changes below dirty hidden nodes. It must
+  // not keep pointers to them, and find the subtree as it is when it is shown.
+  HiddenTwins t;
+  const size_t hidden = t.add(0);
+  const size_t a = t.add(static_cast<int>(hidden));
+  const size_t b = t.add(static_cast<int>(a));
+  t.add(static_cast<int>(b));
+  const size_t sibling = t.add(0);
+  EXPECT_TRUE(t.layout());
+  t.setDisplay(hidden, YGDisplayNone);
+  EXPECT_TRUE(t.layout());
+  t.add(static_cast<int>(a)); // leaves "a" dirty, but not "hidden"
+  t.setDisplay(hidden, YGDisplayNone);
+  EXPECT_TRUE(t.layout());
+  t.edit([&](auto& n) {
+    YGNodeFreeRecursive(n[b]);
+    n[b] = n[b + 1] = nullptr;
+  });
+  EXPECT_TRUE(t.layout());
+  t.add(static_cast<int>(a));
+  t.edit([&](auto& n) { YGNodeStyleSetHeight(n[sibling], 11.0f); });
+  EXPECT_TRUE(t.layout());
+  t.setDisplay(hidden, YGDisplayFlex);
+  EXPECT_TRUE(t.layout());
+  EXPECT_EQ(YGNodeLayoutGetWidth(t.fast.back()), 20.0f);
+}
+
+TEST_F(YGFastPathTest, laid_out_subtree_moved_below_hidden_node_and_back) {
+  // A subtree moved below a dirty hidden node keeps the layouts of its nodes,
+  // which are rounded to the pixel grid with the rest of the tree, until the
+  // parent of the hidden node is laid out.
+  for (const bool zeroed : {false, true}) {
+    HiddenTwins t(2.0f);
+    const size_t holder = t.add(0);
+    t.edit([&](auto& n) {
+      YGNodeStyleSetMargin(n[holder], YGEdgeLeft, 0.3f);
+      YGNodeStyleSetWidth(n[holder], 60.0f);
+    });
+    const size_t hidden = t.add(static_cast<int>(holder));
+    t.setDisplay(hidden, YGDisplayNone);
+    const size_t a = t.add(static_cast<int>(hidden));
+    const size_t moved = t.add(0);
+    const size_t child = t.add(static_cast<int>(moved));
+    t.edit([&](auto& n) {
+      YGNodeStyleSetWidth(n[child], 7.4f);
+      YGNodeStyleSetMargin(n[child], YGEdgeLeft, 3.3f);
+    });
+    EXPECT_TRUE(t.layout());
+    t.move(moved, a);
+    EXPECT_TRUE(t.layout());
+    EXPECT_GT(YGNodeLayoutGetWidth(t.fast[child]), 0.0f);
+    if (zeroed) {
+      t.edit([&](auto& n) { YGNodeStyleSetPadding(n[holder], YGEdgeTop, 2); });
+      EXPECT_TRUE(t.layout());
+      EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[child]), 0.0f);
+    }
+    t.move(moved, 0);
+    EXPECT_TRUE(t.layout());
+    EXPECT_GT(YGNodeLayoutGetWidth(t.fast[child]), 0.0f);
+    t.move(child, a);
+    EXPECT_TRUE(t.layout());
+    t.setDisplay(hidden, YGDisplayFlex);
+    EXPECT_TRUE(t.layout());
+  }
+}
+
+TEST_F(YGFastPathTest, hidden_subtree_is_zeroed_only_with_its_parents_layout) {
+  // "box" is offered another width by its resized parent, and is laid out again
+  // (which zeroes "inserted" out) only if that is below its maximum width.
+  for (const float maxWidth : {30.0f, 90.0f}) {
+    HiddenTwins t;
+    const size_t parent = t.add(0);
+    const size_t box = t.add(static_cast<int>(parent));
+    t.edit([&](auto& n) {
+      YGNodeStyleSetWidth(n[parent], 80.0f);
+      YGNodeStyleSetAlignItems(n[parent], YGAlignFlexStart);
+      YGNodeStyleSetWidthAuto(n[box]);
+      YGNodeStyleSetMaxWidth(n[box], maxWidth);
+    });
+    t.add(static_cast<int>(box));
+    const size_t hidden = t.add(static_cast<int>(box));
+    t.setDisplay(hidden, YGDisplayNone);
+    const size_t a = t.add(static_cast<int>(hidden));
+    EXPECT_TRUE(t.layout());
+    const size_t inserted = t.add(static_cast<int>(a));
+    t.edit([&](auto& n) { YGNodeStyleSetWidth(n[parent], 70.0f); });
+    EXPECT_TRUE(t.layout());
+    EXPECT_EQ(
+        YGFloatIsUndefined(YGNodeLayoutGetWidth(t.fast[inserted])),
+        maxWidth == 30.0f);
+    t.edit([&](auto& n) { YGNodeStyleSetWidth(n[parent], 80.0f); });
+    EXPECT_TRUE(t.layout());
+  }
+}
+
+TEST_F(YGFastPathTest, hidden_subtree_does_not_affect_the_fast_path) {
+  // What the fast path does not support is fine where nothing is laid out, and
+  // texts are not measured there.
+  HiddenTwins t;
+  const size_t hidden = t.add(0);
+  t.setDisplay(hidden, YGDisplayNone);
+  const size_t a = t.add(static_cast<int>(hidden));
+  const size_t text = t.add(static_cast<int>(a));
+  t.add(0);
+  static int calls;
+  calls = 0;
+  t.edit([&](auto& n) {
+    YGNodeStyleSetDisplay(n[a], YGDisplayGrid);
+    YGNodeStyleSetWidthAuto(n[text]);
+    YGNodeSetMeasureFunc(
+        n[text],
+        [](YGNodeConstRef, float, YGMeasureMode, float, YGMeasureMode) {
+          ++calls;
+          return YGSize{500.0f, 10.0f};
+        });
+  });
+  EXPECT_TRUE(t.layout());
+  EXPECT_EQ(calls, 0);
+  t.setDisplay(hidden, YGDisplayFlex);
+  EXPECT_FALSE(t.layout());
+  EXPECT_GT(calls, 0);
+}
+
+TEST_F(YGFastPathTest, layouts_below_hidden_node_are_rounded_like_stock) {
+  // A subtree laid out at another scale is inserted unseen below a hidden node.
+  // The regular algorithm rounds it with the rest of the tree.
+  for (const bool stockBefore : {false, true}) {
+    HiddenTwins t(2.0f);
+    const size_t holder = t.add(0);
+    const size_t hidden = t.add(static_cast<int>(holder));
+    const size_t a = t.add(static_cast<int>(hidden));
+    const size_t moved = t.add(0);
+    const size_t child = t.add(static_cast<int>(moved));
+    const size_t sibling = t.add(0);
+    t.edit([&](auto& n) {
+      YGNodeStyleSetWidth(n[child], 7.5f);
+      YGNodeStyleSetMargin(n[child], YGEdgeLeft, 3.5f);
+    });
+    EXPECT_TRUE(t.layout());
+    t.edit([&](auto& n) { YGNodeRemoveChild(n[0], n[moved]); });
+    YGConfigSetPointScaleFactor(t.config, 1.0f);
+    t.setDisplay(hidden, YGDisplayNone);
+    EXPECT_TRUE(t.layout());
+    // Every node below "hidden" is clean now. The new one is left dirty, by
+    // whichever algorithm lays the tree out.
+    const size_t b = t.add(static_cast<int>(a));
+    EXPECT_TRUE(YGNodeIsDirty(t.fast[0]));
+    EXPECT_EQ(t.layout(!stockBefore), !stockBefore);
+
+    t.move(moved, b);
+    EXPECT_FALSE(YGNodeIsDirty(t.fast[0]));
+    EXPECT_TRUE(t.layout());
+    EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[child]), 7.5f);
+    t.edit([&](auto& n) { YGNodeStyleSetHeight(n[sibling], 11.0f); });
+    EXPECT_TRUE(t.layout());
+    EXPECT_EQ(YGNodeLayoutGetLeft(t.fast[child]), 4.0f);
+  }
+}
+
+TEST_F(YGFastPathTest, nothing_is_kept_of_a_subtree_zeroed_out_below_hidden) {
+  // Zeroing a subtree out drops its measurements and box model, also if it is
+  // back where it was afterwards.
+  static float textWidth;
+  for (const bool hideInPlace : {false, true}) {
+    textWidth = 10.0f;
+    HiddenTwins t;
+    const size_t hidden = t.add(0);
+    t.setDisplay(hidden, YGDisplayNone);
+    const size_t box = t.add(0);
+    const size_t text = t.add(static_cast<int>(box));
+    const size_t emptyBox = t.add(0);
+    const size_t empty = t.add(static_cast<int>(emptyBox));
+    t.edit([&](auto& n) {
+      YGNodeStyleSetAlignItems(n[box], YGAlignFlexStart);
+      YGNodeStyleSetWidth(n[box], 40.0f);
+      YGNodeStyleSetHeight(n[box], 0.0f);
+      YGNodeStyleSetWidth(n[empty], 0.0f);
+      YGNodeStyleSetHeight(n[empty], 0.0f);
+      YGNodeStyleSetMargin(n[empty], YGEdgeRight, 5.0f);
+      YGNodeStyleSetWidthAuto(n[text]);
+      YGNodeStyleSetHeightAuto(n[text]);
+      YGNodeSetMeasureFunc(
+          n[text],
+          [](YGNodeConstRef, float, YGMeasureMode, float, YGMeasureMode) {
+            return YGSize{textWidth, 0.0f};
+          });
+    });
+    t.layout();
+    EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[text]), 10.0f);
+    for (const size_t i : {box, emptyBox}) {
+      if (hideInPlace) {
+        t.setDisplay(i, YGDisplayNone);
+      } else {
+        t.move(i, hidden);
+      }
+    }
+    t.layout();
+    textWidth = 12.0f; // only seen if the text is measured again
+    for (const size_t i : {box, emptyBox}) {
+      if (hideInPlace) {
+        t.setDisplay(i, YGDisplayFlex);
+      } else {
+        t.move(i, 0);
+      }
+    }
+    t.layout();
+    EXPECT_EQ(YGNodeLayoutGetWidth(t.fast[text]), 12.0f);
+    EXPECT_EQ(YGNodeLayoutGetMargin(t.fast[empty], YGEdgeRight), 5.0f);
+  }
+}
+
+TEST_F(YGFastPathTest, random_edits_around_hidden_nodes_like_stock) {
+  for (uint32_t seed = 1; seed <= 150; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    HiddenTwins t(seed % 2 == 0 ? 1.0f : 2.0f);
+    t.keepFlagsBelowHidden = r.chance(50);
+    const auto pick = [&]() {
+      for (;;) {
+        const auto i = static_cast<size_t>(
+            r.range(0, static_cast<int>(t.fast.size()) - 1));
+        if (t.fast[i] != nullptr) {
+          return i;
+        }
+      }
+    };
+    const auto below = [&](size_t node, size_t ancestor) {
+      for (YGNodeRef n = t.fast[node]; n != nullptr; n = YGNodeGetOwner(n)) {
+        if (n == t.fast[ancestor]) {
+          return true;
+        }
+      }
+      return false;
+    };
+    for (int i = 0; i < 12; ++i) {
+      const size_t n = t.add(static_cast<int>(pick()));
+      if (r.chance(30)) {
+        t.setDisplay(n, YGDisplayNone);
+      }
+    }
+    for (int step = 0; step < 40; ++step) {
+      for (int k = r.range(1, 2); k > 0; --k) {
+        const size_t i = pick();
+        const size_t to = pick();
+        switch (r.range(0, 6)) {
+          case 0:
+          case 1:
+            t.add(static_cast<int>(i));
+            break;
+          case 2:
+            if (i != 0) {
+              t.setDisplay(
+                  i,
+                  YGNodeStyleGetDisplay(t.fast[i]) == YGDisplayNone
+                      ? YGDisplayFlex
+                      : YGDisplayNone);
+            }
+            break;
+          case 3:
+            if (i != 0 && !below(to, i)) {
+              t.move(i, to);
+            }
+            break;
+          case 4:
+            if (i != 0 && t.fast.size() > 6) {
+              t.edit([&](auto& n) {
+                YGNodeFree(n[i]); // leaves its children without an owner
+                n[i] = nullptr;
+              });
+            }
+            break;
+          default: {
+            const auto v = static_cast<float>(r.range(4, 60));
+            const int kind = r.range(0, 3);
+            t.edit([&](auto& n) {
+              if (kind == 0) {
+                YGNodeStyleSetHeight(n[i], v);
+              } else if (kind == 1) {
+                YGNodeStyleSetMinHeight(n[i], v);
+              } else if (kind == 2) {
+                YGNodeStyleSetMargin(n[i], YGEdgeLeft, v);
+              } else {
+                YGNodeStyleSetPadding(n[i], YGEdgeTop, v);
+              }
+            });
+          }
+        }
+      }
+      t.layout();
+      if (HasFailure()) {
+        return;
+      }
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, node_laid_out_on_its_own_keeps_that_layout) {
+  // A layout of node 2 on its own leaves what is cached for its ancestors. The
+  // next layout of the tree visits node 2 only if it lays out node 1 again.
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(1); // 2
+  t.add(0); // 3
+  t.add(2); // 4
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  EXPECT_TRUE(t.layout(300, 300));
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeCalculateLayout(n, 50, YGUndefined, YGDirectionLTR);
+  });
+  for (float height : {5.0f, 6.0f, 7.0f}) {
+    t.edit(3, [&](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+    t.layout(300, 300);
+    EXPECT_EQ(50, YGNodeLayoutGetWidth(t.nodes[2].first));
+  }
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 200); });
+  t.layout(300, 300);
+  EXPECT_EQ(200, YGNodeLayoutGetWidth(t.nodes[2].first));
+  // Nothing is left of it: the fast path serves the tree again.
+  bool served = false;
+  for (float height : {8.0f, 9.0f, 10.0f}) {
+    t.edit(3, [&](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+    served = t.layout(300, 300);
+  }
+  EXPECT_TRUE(served);
+}
+
+TEST_F(YGFastPathTest, node_with_max_size_is_cached_under_it) {
+  // Laid out on its own under the constraints of its last layout, which its
+  // maximum height capped, node 2 keeps its position in node 1.
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1: row
+  t.add(1); // 2
+  t.add(1); // 3
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow);
+    YGNodeStyleSetAlignItems(n, YGAlignFlexStart);
+  });
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetWidth(n, 60);
+    YGNodeStyleSetMaxHeight(n, 40);
+    YGNodeStyleSetMargin(n, YGEdgeLeft, 3);
+  });
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetJustifyContent(n, YGJustifyFlexEnd);
+  });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20); });
+  EXPECT_TRUE(t.layout(300, 300));
+  EXPECT_EQ(240, YGNodeLayoutGetLeft(t.nodes[2].first));
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeCalculateLayout(n, YGUndefined, YGUndefined, YGDirectionLTR);
+  });
+  t.layout(300, 300);
+}
+
+TEST_F(YGFastPathTest, stock_finds_content_size_measured_with_older_basis) {
+  // Node 2 is flexible in an auto-height column (1), which is measured at a
+  // flex basis of 10. Laid out with no height to flex in, node 2 takes its
+  // content height as its basis, but the column keeps the size it was measured
+  // at under the first height.
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(1); // 2
+  t.add(2); // 3
+  t.add(0); // 4
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetFlexGrow(n, 1);
+    YGNodeStyleSetFlexBasis(n, 10);
+  });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 70); });
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 5); });
+  EXPECT_TRUE(t.layout(100, 300));
+  EXPECT_EQ(10, t.height(1));
+  EXPECT_TRUE(t.layout(100, YGUndefined));
+  EXPECT_EQ(70, t.height(1));
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 6); });
+  t.layout(100, 300, false);
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 7); });
+  t.layout(100, 300);
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 8); });
+  t.layout(100, 320);
+}
+
+TEST_F(YGFastPathTest, text_laid_out_before_it_is_mounted_is_not_remeasured) {
+  // Measured on its own at its width, 100, and then bounded by its maximum, the
+  // text still matches its maximum width when it is mounted: the regular
+  // algorithm reuses that measurement.
+  static Words w;
+  w.words = {30.0f, 30.0f, 30.0f, 30.0f};
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  EXPECT_TRUE(t.layout(300, 300));
+  t.nodes.emplace_back(YGNodeNew(), YGNodeNew()); // 2
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeSetContext(n, &w);
+    YGNodeSetMeasureFunc(n, measureWords);
+    YGNodeStyleSetWidth(n, 100);
+    YGNodeStyleSetMaxWidth(n, 64);
+    YGNodeCalculateLayout(n, YGUndefined, YGUndefined, YGDirectionLTR);
+  });
+  const float height = t.height(2);
+  YGNodeInsertChild(t.nodes[0].first, t.nodes[2].first, 1);
+  YGNodeInsertChild(t.nodes[0].second, t.nodes[2].second, 1);
+  EXPECT_TRUE(t.layout(300, 300));
+  EXPECT_EQ(height, t.height(2));
+}
+
+TEST_F(YGFastPathTest, measures_again_after_config_change_with_kept_basis) {
+  for (const bool fastBetween : {false, true}) {
+    const std::unique_ptr<YGConfig, decltype(&YGConfigFree)> owned(
+        YGConfigNew(), YGConfigFree);
+    const YGConfigRef config = owned.get();
+    Twins t; // freed before the config
+    const auto add = [&](int parent) {
+      t.add(parent);
+      YGNodeSetConfig(t.nodes.back().first, config);
+      YGNodeSetConfig(t.nodes.back().second, config);
+    };
+    add(-1); // 0
+    add(0); // 1
+    add(1); // 2
+    add(0); // 3
+    t.edit(2, [](YGNodeRef n) { setFlexible(n, 30); });
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+    EXPECT_TRUE(t.layout(100, 400));
+    EXPECT_EQ(30, t.height(1));
+    if (fastBetween) {
+      t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 15); });
+      EXPECT_TRUE(t.layout(100, 400));
+    }
+    // The config changes in place, which marks no node dirty.
+    YGConfigSetPointScaleFactor(config, 2.0f);
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20); });
+    t.layout(100, 400);
+    EXPECT_EQ(0, t.height(1));
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 25); });
+    t.layout(100, 400, false);
+  }
+}
+
+namespace {
+
+// A root with a spacer, above a box with a child at a fraction of a pixel
+struct RoundingTwins : Twins {
+  static constexpr size_t kSpacer = 1, kBox = 2, kChild = 3;
+
+  explicit RoundingTwins(float pointScale) : Twins(pointScale) {
+    add(-1);
+    add(0);
+    add(0);
+    add(2);
+    edit(0, [](YGNodeRef n) {
+      YGNodeStyleSetWidth(n, 100.0f);
+      YGNodeStyleSetHeight(n, 4000.0f);
+    });
+    edit(kSpacer, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10.0f); });
+    edit(kBox, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20.0f); });
+    edit(kChild, [](YGNodeRef n) {
+      YGNodeStyleSetMargin(n, YGEdgeTop, 0.3f);
+      YGNodeStyleSetHeight(n, 10.4f);
+    });
+  }
+
+  bool layoutAt(float spacerHeight, bool fast = true) {
+    edit(kSpacer, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, spacerHeight); });
+    return layout(YGUndefined, YGUndefined, fast);
+  }
+};
+
+} // namespace
+
+TEST_F(YGFastPathTest, rounds_nodes_that_are_not_visited_from_rounded_frames) {
+  for (const bool mixed : {false, true}) {
+    RoundingTwins t(1.0f);
+    EXPECT_TRUE(t.layoutAt(10.0f));
+    // From 10.3 to 20.7
+    EXPECT_EQ(11, t.height(t.kChild));
+    // From 10.7 to 21.1, or 10 in a layout from scratch. The regular algorithm
+    // does not visit the box, and rounds its child from {0, 11} again.
+    EXPECT_EQ(!mixed, t.layoutAt(10.4f, !mixed));
+    EXPECT_EQ(11, t.height(t.kChild));
+    // Visited again
+    t.edit(t.kBox, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 21.0f); });
+    EXPECT_TRUE(t.layout(YGUndefined, YGUndefined));
+    EXPECT_EQ(10, t.height(t.kChild));
+    EXPECT_TRUE(t.layoutAt(10.0f));
+    EXPECT_EQ(10, t.height(t.kChild));
+  }
+}
+
+TEST_F(YGFastPathTest, repeated_rounding_of_far_text_like_stock) {
+  // At this offset a third of a point is too inexact as a float, and a text's
+  // position is rounded down: every layout that does not visit the box moves
+  // the text up by a pixel, until its position is a whole number of points.
+  RoundingTwins t(3.0f);
+  t.edit(t.kChild, [](YGNodeRef n) {
+    YGNodeSetNodeType(n, YGNodeTypeText);
+    YGNodeStyleSetMargin(n, YGEdgeTop, 1024.7f);
+  });
+  t.edit(t.kBox, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 1100.0f); });
+  EXPECT_TRUE(t.layoutAt(10.0f));
+  const float top = YGNodeLayoutGetTop(t.nodes[t.kChild].first);
+  for (int i = 1; i <= 8; ++i) {
+    EXPECT_TRUE(t.layoutAt(10.0f + static_cast<float>(i)));
+  }
+  EXPECT_LT(YGNodeLayoutGetTop(t.nodes[t.kChild].first), top);
+}
+
+TEST_F(YGFastPathTest, node_offered_more_than_its_maximum_is_not_visited) {
+  // The box is offered another width, but is as wide as its maximum both times.
+  for (const float maxWidth : {50.0f, 150.0f}) {
+    RoundingTwins t(1.0f);
+    t.edit(t.kBox, [=](YGNodeRef n) { YGNodeStyleSetMaxWidth(n, maxWidth); });
+    EXPECT_TRUE(t.layoutAt(10.0f));
+    t.edit(0, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 90.0f); });
+    EXPECT_TRUE(t.layoutAt(10.4f));
+    EXPECT_EQ(maxWidth == 50.0f ? 11 : 10, t.height(t.kChild));
+  }
+}
+
+TEST_F(YGFastPathTest, laid_out_nodes_have_new_layout) {
+  // The regular algorithm sets it on all children of each node it lays out,
+  // and hosts do not look below nodes without it.
+  RoundingTwins t(1.0f);
+  t.add(static_cast<int>(t.kSpacer)); // below a node that is not laid out
+  EXPECT_TRUE(t.layoutAt(10.0f));
+  t.edit(t.kChild, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 13.0f); });
+  EXPECT_TRUE(t.layout(YGUndefined, YGUndefined));
+  for (const size_t i : {t.kChild, t.kBox, t.kSpacer, size_t{0}}) {
+    EXPECT_TRUE(YGNodeGetHasNewLayout(t.nodes[i].first)) << i;
+  }
+  EXPECT_FALSE(YGNodeGetHasNewLayout(t.nodes[4].first));
+  // Only the root if nothing changed.
+  EXPECT_TRUE(t.layout(YGUndefined, YGUndefined));
+  EXPECT_TRUE(YGNodeGetHasNewLayout(t.nodes[0].first));
+  EXPECT_FALSE(YGNodeGetHasNewLayout(t.nodes[t.kBox].first));
+}
+
+TEST_F(YGFastPathTest, trailing_positions_of_nodes_that_stay_in_place) {
+  for (const YGFlexDirection direction :
+       {YGFlexDirectionColumnReverse, YGFlexDirectionRowReverse}) {
+    Twins t;
+    t.add(-1); // 0
+    t.add(0); // 1: reverse, sized by its content
+    t.add(1); // 2
+    t.add(1); // 3: always at the start
+    t.edit(1, [=](YGNodeRef n) {
+      YGNodeStyleSetFlexDirection(n, direction);
+      YGNodeStyleSetAlignSelf(n, YGAlignFlexStart);
+    });
+    const auto resize = [&](size_t i, float size) {
+      t.edit(i, [=](YGNodeRef n) {
+        YGNodeStyleSetWidth(n, size);
+        YGNodeStyleSetHeight(n, size);
+      });
+    };
+    resize(2, 10.0f);
+    resize(3, 10.0f);
+    t.edit(3, [](YGNodeRef n) { YGNodeStyleSetMargin(n, YGEdgeAll, 2.0f); });
+    EXPECT_TRUE(t.layout(100, 100));
+    resize(2, 30.0f);
+    EXPECT_TRUE(t.layout(100, 100));
+    const YGNodeRef last = t.nodes[3].first;
+    EXPECT_EQ(
+        32.0f,
+        direction == YGFlexDirectionColumnReverse ? YGNodeLayoutGetBottom(last)
+                                                  : YGNodeLayoutGetRight(last));
+    // Its margins again once the container is no longer a reverse one.
+    t.edit(1, [](YGNodeRef n) {
+      YGNodeStyleSetFlexDirection(n, YGFlexDirectionColumn);
+    });
+    EXPECT_TRUE(t.layout(100, 100));
+    EXPECT_EQ(2.0f, YGNodeLayoutGetBottom(last));
+    EXPECT_EQ(2.0f, YGNodeLayoutGetRight(last));
+  }
+}
+
+TEST_F(YGFastPathTest, raw_size_of_nodes_that_keep_their_rounded_size) {
+  Twins t;
+  t.add(-1); // 0
+  t.add(0); // 1
+  t.add(1); // 2: as wide
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 10.2f); });
+  EXPECT_TRUE(t.layout(100, 100));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 10.4f); });
+  EXPECT_TRUE(t.layout(100, 100));
+  EXPECT_EQ(10.4f, YGNodeLayoutGetRawWidth(t.nodes[2].first));
+  EXPECT_EQ(10.0f, YGNodeLayoutGetWidth(t.nodes[2].first));
+}
+
+TEST_F(YGFastPathTest, box_model_after_a_layout_from_right_to_left) {
+  for (const bool edited : {false, true}) {
+    Twins t;
+    t.add(-1); // 0
+    t.add(0); // 1
+    t.add(1); // 2
+    t.edit(1, [](YGNodeRef n) {
+      YGNodeStyleSetPadding(n, YGEdgeStart, 3.0f);
+      YGNodeStyleSetPadding(n, YGEdgeEnd, 3.0f);
+      YGNodeStyleSetBorder(n, YGEdgeStart, 2.0f);
+      YGNodeStyleSetBorder(n, YGEdgeEnd, 2.0f);
+      YGNodeStyleSetHeight(n, 20.0f);
+    });
+    t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 5.0f); });
+    for (const YGDirection direction :
+         {YGDirectionLTR, YGDirectionRTL, YGDirectionLTR}) {
+      t.direction = direction;
+      if (edited) {
+        t.edit(2, [=](YGNodeRef n) {
+          YGNodeStyleSetHeight(n, 5.0f + static_cast<float>(direction));
+        });
+      }
+      EXPECT_EQ(direction == YGDirectionLTR, t.layout(100, 100));
+      EXPECT_EQ(direction, YGNodeLayoutGetDirection(t.nodes[2].first));
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, text_offered_a_width_on_the_same_pixel_keeps_its_size) {
+  // The regular algorithm reuses a text's layout if the offered sizes round to
+  // the same pixel, with the size it had.
+  static Words words;
+  words.words = {30.0f, 30.0f};
+  Twins t(1.0f);
+  t.add(-1);
+  t.add(0);
+  t.add(0);
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeSetContext(n, &words);
+    YGNodeSetMeasureFunc(n, measureWords);
+    YGNodeSetNodeType(n, YGNodeTypeDefault);
+    YGNodeStyleSetMargin(n, YGEdgeLeft, 0.3f);
+  });
+  const auto layoutAt = [&](float width) {
+    t.edit(0, [=](YGNodeRef n) {
+      YGNodeStyleSetWidth(n, width);
+      YGNodeStyleSetHeight(n, 100.0f);
+    });
+    EXPECT_TRUE(t.layout(YGUndefined, YGUndefined));
+    const auto [a, b] = t.nodes[1];
+    EXPECT_EQ(YGNodeLayoutGetRawWidth(a), YGNodeLayoutGetRawWidth(b));
+    return YGNodeLayoutGetRawWidth(a);
+  };
+  const float width = layoutAt(80.1f);
+  EXPECT_EQ(width, layoutAt(80.4f));
+  EXPECT_LT(width, layoutAt(80.6f));
+}
+
+TEST_F(YGFastPathTest, random_edits_like_stock) {
+  for (uint32_t seed = 1; seed <= 300; ++seed) {
+    const bool withText = seed > 150;
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    constexpr float scales[] = {1.0f, 2.0f, 3.0f, 2.625f, 0.0f};
+    Twins t(scales[seed % 5]);
+    std::vector<std::unique_ptr<Words>> texts;
+    const auto fraction = [&](int lo, int hi) {
+      return static_cast<float>(r.range(lo * 10, hi * 10)) / 10.0f;
+    };
+    const auto change = [&](size_t i) {
+      const float v = fraction(1, 60);
+      const int kind = r.range(0, 8);
+      t.edit(i, [&](YGNodeRef n) {
+        switch (kind) {
+          case 0:
+            YGNodeStyleSetHeight(n, v);
+            break;
+          case 1:
+            YGNodeStyleSetWidth(n, v);
+            break;
+          case 2:
+            YGNodeStyleSetMargin(n, YGEdgeTop, v / 4);
+            break;
+          case 3:
+            YGNodeStyleSetPadding(n, YGEdgeLeft, v / 8);
+            break;
+          case 4:
+            YGNodeStyleSetMaxWidth(n, 60.0f + v);
+            break;
+          case 5:
+            YGNodeStyleSetFlexDirection(
+                n, static_cast<YGFlexDirection>(static_cast<int>(v * 10) % 4));
+            break;
+          case 6:
+            YGNodeStyleSetJustifyContent(
+                n, v < 30 ? YGJustifyCenter : YGJustifyFlexStart);
+            break;
+          case 7:
+            YGNodeStyleSetAlignItems(
+                n, v < 30 ? YGAlignCenter : YGAlignStretch);
+            break;
+          default:
+            YGNodeSetNodeType(n, v < 30 ? YGNodeTypeText : YGNodeTypeDefault);
+        }
+      });
+    };
+    t.add(-1);
+    t.edit(0, [](YGNodeRef n) {
+      YGNodeStyleSetWidth(n, 200.3f);
+      YGNodeStyleSetHeight(n, 301.7f);
+    });
+    for (int i = 1; i < 40; ++i) {
+      int parent = 0;
+      do {
+        parent = r.range(0, i - 1);
+      } while (
+          YGNodeHasMeasureFunc(t.nodes[static_cast<size_t>(parent)].first));
+      t.add(parent);
+      if (withText && r.chance(35)) {
+        texts.push_back(std::make_unique<Words>());
+        Words* const words = texts.back().get();
+        words->words.resize(static_cast<size_t>(r.range(1, 4)));
+        for (float& word : words->words) {
+          word = fraction(5, 40);
+        }
+        words->lineH = fraction(8, 20);
+        t.edit(static_cast<size_t>(i), [=](YGNodeRef n) {
+          YGNodeSetContext(n, words);
+          YGNodeSetMeasureFunc(n, measureWords);
+        });
+      }
+      change(static_cast<size_t>(i));
+    }
+    for (int step = 0; step < 40; ++step) {
+      change(static_cast<size_t>(r.range(1, 39)));
+      t.layout(YGUndefined, YGUndefined, !r.chance(15));
+      if (HasFailure()) {
+        return;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Measure functions of all kinds, and hadOverflow
+// ---------------------------------------------------------------------------
+namespace {
+
+// What a measure function may do with its constraints.
+enum class ContentKind {
+  Picture, // width from the height, at most 90 high
+  PictureByWidth, // height from the width
+  Clipped, // both sizes clipped to the offers
+  Fixed, // ignores the offers
+  Filling, // as high as offered
+  Text, // wraps, at most 3 lines
+  Count
+};
+
+struct Content {
+  ContentKind kind = ContentKind::Picture;
+  float width = 160.0f, height = 90.0f;
+};
+
+YGSize measureContent(
+    YGNodeConstRef node,
+    float width,
+    YGMeasureMode widthMode,
+    float height,
+    YGMeasureMode heightMode) {
+  const auto& c = *static_cast<const Content*>(YGNodeGetContext(node));
+  const auto fit = [](float size, float offer, YGMeasureMode mode) {
+    return mode == YGMeasureModeExactly ? offer
+        : mode == YGMeasureModeAtMost   ? std::min(size, offer)
+                                        : size;
+  };
+  const float w = fit(c.width, width, widthMode);
+  const float h = fit(c.height, height, heightMode);
+  switch (c.kind) {
+    case ContentKind::Picture:
+      return {fit(h * c.width / c.height, width, widthMode), h};
+    case ContentKind::PictureByWidth:
+      return {w, fit(w * c.height / c.width, height, heightMode)};
+    case ContentKind::Clipped:
+      return {w, h};
+    case ContentKind::Filling:
+      return {w, heightMode == YGMeasureModeUndefined ? c.height : height};
+    case ContentKind::Text: {
+      const float lines =
+          std::min(3.0f, std::ceil(c.width / std::max(w, 7.0f) - 1e-3f));
+      return {w, std::max(lines, 1.0f) * c.height};
+    }
+    default:
+      return {c.width, c.height};
+  }
+}
+
+void setContent(YGNodeRef n, Content& content) {
+  YGNodeSetContext(n, &content);
+  YGNodeSetMeasureFunc(n, measureContent);
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, growing_picture_is_as_wide_as_in_stock) {
+  // Its width comes from the height it grows to, not from its content height.
+  for (int kind = 0; kind < static_cast<int>(ContentKind::Count); ++kind) {
+    SCOPED_TRACE(kind);
+    Content picture{static_cast<ContentKind>(kind)};
+    Twins t;
+    t.add(-1);
+    t.add(0);
+    t.edit(0, [](YGNodeRef n) { YGNodeStyleSetAlignItems(n, YGAlignCenter); });
+    t.edit(1, [&](YGNodeRef n) {
+      setContent(n, picture);
+      YGNodeStyleSetFlexGrow(n, 1);
+    });
+    EXPECT_TRUE(t.layout(400, 180));
+    if (picture.kind == ContentKind::Picture) {
+      EXPECT_EQ(YGNodeLayoutGetWidth(t.nodes[1].first), 320.0f);
+    }
+    EXPECT_TRUE(t.layout(400, 100));
+    EXPECT_TRUE(t.layout(100, 300));
+  }
+}
+
+TEST_F(YGFastPathTest, measure_calls_are_the_ones_of_stock) {
+  // The same constraints in the same order, also in layouts of changed trees.
+  struct Call {
+    float w, h;
+    YGMeasureMode wm, hm;
+    bool operator==(const Call& o) const {
+      const auto same = [](float a, float b) {
+        return a == b || (std::isnan(a) && std::isnan(b));
+      };
+      return same(w, o.w) && same(h, o.h) && wm == o.wm && hm == o.hm;
+    }
+  };
+  static std::vector<Call> calls;
+  const YGMeasureFunc record = [](YGNodeConstRef n,
+                                  float w,
+                                  YGMeasureMode wm,
+                                  float h,
+                                  YGMeasureMode hm) {
+    calls.push_back({w, h, wm, hm});
+    return measureContent(n, w, wm, h, hm);
+  };
+  Content contents[3] = {
+      {ContentKind::Text, 500.0f, 18.0f},
+      {ContentKind::Picture},
+      {ContentKind::PictureByWidth}};
+  std::vector<Call> expected;
+  for (const bool fast : {false, true}) {
+    calls.clear();
+    YGNodeRef root = YGNodeNew();
+    YGNodeRef row = YGNodeNew();
+    YGNodeInsertChild(root, row, 0);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetPadding(row, YGEdgeAll, 8);
+    YGNodeRef column = YGNodeNew();
+    YGNodeStyleSetAlignItems(column, YGAlignFlexStart);
+    YGNodeStyleSetFlexShrink(column, 1);
+    YGNodeInsertChild(row, column, 0);
+    for (size_t i = 0; i < 3; ++i) {
+      YGNodeRef leaf = YGNodeNew();
+      YGNodeSetContext(leaf, &contents[i]);
+      YGNodeSetMeasureFunc(leaf, record);
+      YGNodeInsertChild(i == 2 ? row : column, leaf, i == 2 ? 1 : i);
+    }
+    YGFastPathSetEnabled(fast);
+    for (const float width : {300.0f, 250.0f, 600.0f}) {
+      YGNodeCalculateLayout(root, width, 500, YGDirectionLTR);
+      YGNodeMarkDirty(YGNodeGetChild(column, 0));
+      YGNodeCalculateLayout(root, width, 500, YGDirectionLTR);
+    }
+    YGNodeFreeRecursive(root);
+    if (!fast) {
+      expected = calls;
+    }
+  }
+  EXPECT_GT(expected.size(), 6u);
+  EXPECT_TRUE(calls == expected);
+}
+
+TEST_F(YGFastPathTest, text_in_content_sized_row_matches_stock) {
+  // A text is measured once with the width of the screen, and then shares it
+  // with a wide text beside it.
+  Content wide{ContentKind::Clipped, 669.0f, 18.0f};
+  Content shrunk{ContentKind::Text, 561.0f, 28.0f};
+  Twins t;
+  t.add(-1);
+  t.add(0); // 1: column
+  t.add(1); // 2: row
+  t.add(2); // 3: wide
+  t.add(2); // 4: shrinks
+  t.add(4); // 5: text
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetAlignSelf(n, YGAlignFlexEnd); });
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow);
+  });
+  t.edit(3, [&](YGNodeRef n) { setContent(n, wide); });
+  t.edit(4, [](YGNodeRef n) {
+    YGNodeStyleSetAlignItems(n, YGAlignFlexStart);
+    YGNodeStyleSetFlexShrink(n, 1);
+  });
+  t.edit(5, [&](YGNodeRef n) { setContent(n, shrunk); });
+  EXPECT_TRUE(t.layout(412, 619));
+  EXPECT_TRUE(t.layout(800, 619));
+}
+
+TEST_F(YGFastPathTest, negative_and_huge_sizes_match_stock) {
+  for (const float basis : {-3.0f, 0.0f, 1e30f, 3e38f}) {
+    SCOPED_TRACE(basis);
+    Twins t;
+    t.add(-1);
+    t.add(0);
+    t.add(1);
+    t.edit(1, [=](YGNodeRef n) { YGNodeStyleSetFlexBasis(n, basis); });
+    t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 20); });
+    // Sizes that large are left to the regular algorithm.
+    EXPECT_EQ(t.layout(100, 100), basis < 1e15f);
+    t.edit(2, [](YGNodeRef n) { YGNodeStyleSetMaxHeight(n, 3e38f); });
+    EXPECT_FALSE(t.layout(100, 100));
+    t.edit(1, [](YGNodeRef n) { YGNodeStyleSetFlexBasisAuto(n); });
+    t.edit(2, [](YGNodeRef n) { YGNodeStyleSetMaxHeight(n, YGUndefined); });
+    t.layout(100, 100);
+  }
+}
+
+TEST_F(YGFastPathTest, infinite_owner_width_is_left_to_stock) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeInsertChild(root, YGNodeNew(), 0);
+  EXPECT_FALSE(layoutFast(root, std::numeric_limits<float>::infinity(), 100));
+  YGNodeFreeRecursive(root);
+}
+
+TEST_F(YGFastPathTest, had_overflow_matches_stock) {
+  // A node takes over the flags of its children before it stretches them, so
+  // an overflow below may never reach it.
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1); // 2: flexible, with padding
+  t.add(2);
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetFlex(n, 1);
+    YGNodeStyleSetPadding(n, YGEdgeAll, 16);
+  });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 32); });
+  EXPECT_TRUE(t.layout(1024, 825));
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(t.nodes[2].first));
+  // Clean subtrees keep their flags, and a layout by the regular algorithm
+  // goes on from them.
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  t.layout(1024, 825);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 500); });
+  t.layout(1024, 400, false);
+  t.layout(1024, 300);
+}
+
+TEST_F(YGFastPathTest, had_overflow_of_grown_children_matches_stock) {
+  // The sizes the children grow to add up to more than the 796 by a rounding
+  // error.
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(0);
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetFlexGrow(n, 1); });
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetFlexGrow(n, 2);
+    YGNodeStyleSetPadding(n, YGEdgeAll, 100);
+  });
+  EXPECT_TRUE(t.layout(444, 796));
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(t.nodes[0].first));
+}
+
+TEST_F(YGFastPathTest, owner_direction_change_visits_the_root_like_stock) {
+  YGNodeRef roots[2];
+  for (const bool fast : {true, false}) {
+    YGNodeRef root = YGNodeNew();
+    YGNodeStyleSetHeight(root, 0);
+    YGNodeRef child = YGNodeNew();
+    YGNodeInsertChild(root, child, 0);
+    YGNodeRef box = YGNodeNew();
+    YGNodeStyleSetHeight(box, 1);
+    YGNodeInsertChild(child, box, 0);
+    YGFastPathSetEnabled(fast);
+    YGNodeCalculateLayout(root, 85, 100, YGDirectionInherit);
+    YGNodeCalculateLayout(root, 85, 100, YGDirectionLTR);
+    roots[fast ? 0 : 1] = root;
+  }
+  EXPECT_EQ(
+      YGNodeLayoutGetHadOverflow(roots[0]),
+      YGNodeLayoutGetHadOverflow(roots[1]));
+  YGNodeFreeRecursive(roots[0]);
+  YGNodeFreeRecursive(roots[1]);
+}
+
+TEST_F(YGFastPathTest, child_config_changed_in_place_matches_stock) {
+  YGConfigRef own = YGConfigNew();
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(0);
+  t.edit(1, [=](YGNodeRef n) {
+    YGNodeSetConfig(n, own);
+    YGNodeStyleSetHeight(n, 10.3f);
+  });
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  EXPECT_TRUE(t.layout(100, 100));
+  YGConfigSetPointScaleFactor(own, 4);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 11); });
+  EXPECT_FALSE(t.layout(100, 100));
+  YGConfigSetPointScaleFactor(own, 1);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 12); });
+  t.layout(100, 100);
+  YGNodeSetConfig(t.nodes[1].first, t.config);
+  YGNodeSetConfig(t.nodes[1].second, t.config);
+  YGConfigFree(own);
+}
+
+TEST_F(YGFastPathTest, roots_sized_by_their_content_match_stock) {
+  Content content{ContentKind::Text, 500.0f, 18.0f};
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1);
+  t.add(0);
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetPadding(n, YGEdgeAll, 5);
+    YGNodeStyleSetFlexGrow(n, 1);
+    YGNodeStyleSetFlexBasis(n, 20);
+  });
+  t.edit(2, [&](YGNodeRef n) { setContent(n, content); });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  for (const float width : {YGUndefined, 200.0f, 90.0f}) {
+    for (const float height : {YGUndefined, 300.0f, YGUndefined}) {
+      EXPECT_TRUE(t.layout(width, height));
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, unsupported_size_behind_unsupported_style) {
+  // The negative maximum is found only once the baseline alignment is gone.
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetMaxWidth(n, -3);
+    YGNodeStyleSetAlignSelf(n, YGAlignBaseline);
+  });
+  t.layout(100, 100);
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeAll, 1); });
+  t.layout(100, 100);
+  for (const float padding : {2.0f, 3.0f, 4.0f}) {
+    t.edit(1, [=](YGNodeRef n) {
+      YGNodeStyleSetAlignSelf(n, YGAlignStretch);
+      YGNodeStyleSetPadding(n, YGEdgeAll, padding);
+    });
+    EXPECT_FALSE(t.layout(1, 100));
+  }
+}
+
+TEST_F(YGFastPathTest, children_are_rounded_where_their_owner_was) {
+  // Node 2 keeps its frame from before the scale changed, and is rounded to the
+  // new grid. Its child is rounded at the position it had before that.
+  YGConfigRef next = YGConfigNew();
+  YGConfigSetPointScaleFactor(next, 2.625f);
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1);
+  t.add(2);
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeAll, 6.3f); });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 12); });
+  EXPECT_TRUE(t.layout(84, 228));
+  // Laid out without a cache once, the next layout makes a new one.
+  YGFastPathReleaseCaches();
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 1); });
+  t.layout(84, 228);
+  YGConfigSetPointScaleFactor(t.config, 2.625f);
+  for (size_t i = 0; i < t.nodes.size(); ++i) {
+    t.edit(i, [=](YGNodeRef n) { YGNodeSetConfig(n, next); });
+  }
+  for (const float padding : {2.5f, 3.5f, 4.5f}) {
+    t.edit(
+        0, [=](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeTop, padding); });
+    t.layout(84, 228);
+  }
+  for (size_t i = 0; i < t.nodes.size(); ++i) {
+    t.edit(i, [&](YGNodeRef n) { YGNodeSetConfig(n, t.config); });
+  }
+  YGConfigFree(next);
+}
+
+TEST_F(YGFastPathTest, clean_tree_is_visited_after_a_config_change) {
+  // Back at the old scale, but another version: everything is laid out again,
+  // and node 2 is then measured only, which leaves the flag of node 1 set.
+  Twins t(1.1f);
+  t.add(-1);
+  t.add(0);
+  t.add(1);
+  t.add(2);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 0); });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeTop, 1); });
+  EXPECT_TRUE(t.layout(448, 192));
+  YGConfigSetPointScaleFactor(t.config, 0.0f);
+  YGConfigSetPointScaleFactor(t.config, 1.1f);
+  EXPECT_TRUE(t.layout(448, 192));
+}
+
+TEST_F(YGFastPathTest, positions_far_out_round_like_stock) {
+  // Doubles are coarse there: the same size is rounded to another float.
+  Twins t(3.5f);
+  t.add(-1);
+  t.add(0); // 1: moves away and back
+  t.add(0); // 2
+  t.add(2); // 3
+  t.add(3); // 4
+  for (const size_t i : {2, 3}) {
+    t.edit(i, [](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeTop, 1); });
+  }
+  t.edit(4, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 1); });
+  for (const float height : {3.0f, 1.25e9f, 5.0f, 1.25e10f, 1e6f, 7.0f}) {
+    t.edit(1, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+    EXPECT_TRUE(t.layout(177, 100));
+  }
+}
+
+TEST_F(YGFastPathTest, repeated_rounding_at_half_a_pixel_like_stock) {
+  // Nodes 1 to 6 are nested and start at half a pixel, so far out that the
+  // floats are off by more than rounding tolerates. The ones that a layout does
+  // not write are rounded again from their last frames, and place what is below
+  // them by these. Which ones that are depends on where the edit is.
+  for (uint32_t seed = 1; seed <= 200; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    Twins t(2.625f);
+    for (int i = 0; i < 7; ++i) {
+      t.add(i - 1);
+    }
+    for (int i = 0; i < 7; ++i) {
+      t.add(i); // 7 + i: to edit
+    }
+    for (size_t i = 1; i < 7; ++i) {
+      const float halves = static_cast<float>(4 * r.range(-700, 700));
+      const float height = static_cast<float>(4 * r.range(1, 700));
+      t.edit(i, [=](YGNodeRef n) {
+        YGNodeStyleSetMargin(n, YGEdgeTop, halves);
+        YGNodeStyleSetHeight(n, height);
+      });
+    }
+    for (int step = 0; step < 30; ++step) {
+      const size_t i = 7 + static_cast<size_t>(r.range(0, 6));
+      t.edit(i, [=](YGNodeRef n) {
+        YGNodeStyleSetMaxWidth(n, static_cast<float>(10 + step));
+      });
+      EXPECT_TRUE(t.layout(400, 300));
+    }
+    if (HasFailure()) {
+      return;
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, rounding_when_the_owner_got_another_slot_like_stock) {
+  // The node removed before node 1 gives that another place in the arrays. What
+  // is below it keeps its frames, at the rounded position of node 2.
+  for (int tops = -900; tops < -800; ++tops) {
+    SCOPED_TRACE(tops);
+    Twins t(2.625f);
+    t.add(-1); // 0
+    t.add(0); // 1
+    t.add(1); // 2
+    t.add(2); // 3
+    t.add(3); // 4
+    t.add(4); // 5
+    t.add(0); // 6
+    t.edit(2, [=](YGNodeRef n) {
+      YGNodeStyleSetMargin(n, YGEdgeTop, static_cast<float>(tops));
+    });
+    t.edit(4, [](YGNodeRef n) { YGNodeStyleSetPadding(n, YGEdgeAll, 4); });
+    t.edit(5, [=](YGNodeRef n) {
+      YGNodeStyleSetHeight(n, static_cast<float>(2800 + tops) + 0.5f);
+      YGNodeSetNodeType(n, YGNodeTypeText);
+    });
+    EXPECT_TRUE(t.layout(375, 923));
+    YGNodeRemoveChild(t.nodes[0].first, t.nodes[6].first);
+    YGNodeRemoveChild(t.nodes[0].second, t.nodes[6].second);
+    EXPECT_TRUE(t.layout(375, 923));
+    t.edit(0, [&](YGNodeRef n) {
+      YGNodeInsertChild(
+          n, n == t.nodes[0].first ? t.nodes[6].first : t.nodes[6].second, 0);
+    });
+    EXPECT_TRUE(t.layout(375, 923));
+    if (HasFailure()) {
+      return;
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, subtree_removed_after_a_right_to_left_layout) {
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1); // 2: moves to the root
+  t.add(2);
+  EXPECT_TRUE(t.layout(70, 100));
+  t.direction = YGDirectionRTL;
+  EXPECT_FALSE(t.layout(70, 100));
+  t.direction = YGDirectionLTR;
+  const auto [a, b] = t.nodes[2];
+  YGNodeRemoveChild(t.nodes[1].first, a);
+  YGNodeRemoveChild(t.nodes[1].second, b);
+  EXPECT_TRUE(t.layout(0, 100));
+  YGNodeInsertChild(t.nodes[0].first, a, 0);
+  YGNodeInsertChild(t.nodes[0].second, b, 0);
+  EXPECT_TRUE(t.layout(0, 100));
+}
+
+TEST_F(YGFastPathTest, measure_functions_see_their_box_model) {
+  // It is stored in the node before the measure function is called.
+  static std::vector<float> seen;
+  const YGMeasureFunc measure = [](YGNodeConstRef node,
+                                   float width,
+                                   YGMeasureMode /*widthMode*/,
+                                   float /*height*/,
+                                   YGMeasureMode /*heightMode*/) {
+    const YGNodeConstRef owner = YGNodeGetOwner(const_cast<YGNodeRef>(node));
+    for (const YGNodeConstRef n : {node, owner}) {
+      for (const YGEdge edge : {YGEdgeLeft, YGEdgeTop, YGEdgeRight}) {
+        seen.push_back(YGNodeLayoutGetPadding(n, edge));
+        seen.push_back(YGNodeLayoutGetBorder(n, edge));
+        seen.push_back(YGNodeLayoutGetMargin(n, edge));
+      }
+      seen.push_back(static_cast<float>(YGNodeLayoutGetDirection(n)));
+    }
+    return YGSize{width - YGNodeLayoutGetPadding(node, YGEdgeLeft), 20.0f};
+  };
+  std::vector<float> all[2];
+  for (const bool fast : {false, true}) {
+    YGFastPathSetEnabled(fast);
+    seen.clear();
+    YGNodeRef root = YGNodeNew();
+    YGNodeRef owner = YGNodeNew();
+    YGNodeRef node = YGNodeNew();
+    YGNodeInsertChild(root, owner, 0);
+    YGNodeInsertChild(owner, node, 0);
+    YGNodeSetMeasureFunc(node, measure);
+    YGNodeStyleSetAlignSelf(node, YGAlignFlexStart);
+    for (int i = 0; i < 4; ++i) {
+      const auto v = static_cast<float>(i);
+      YGNodeStyleSetPadding(node, YGEdgeLeft, 10 + 20 * v);
+      YGNodeStyleSetBorder(node, YGEdgeTop, 1 + v);
+      YGNodeStyleSetMargin(node, YGEdgeAll, 3 + v);
+      YGNodeStyleSetPadding(owner, YGEdgeAll, 2 * v);
+      YGNodeCalculateLayout(root, 100, 100, YGDirectionLTR);
+      seen.push_back(YGNodeLayoutGetWidth(node));
+    }
+    all[fast ? 1 : 0] = seen;
+    YGNodeFreeRecursive(root);
+  }
+  EXPECT_EQ(all[0], all[1]);
+}
+
+TEST_F(YGFastPathTest, compaction_keeps_what_was_rounded_like_stock) {
+  // Removing the 1100 nodes compacts the arrays.
+  Twins t(2.625f);
+  const std::pair<int, size_t> places[] = {
+      {-1, 0},
+      {0, 0},
+      {0, 1},
+      {2, 0},
+      {2, 0},
+      {2, 1},
+      {5, 0},
+      {5, 1},
+      {7, 0},
+      {7, 1},
+      {9, 0}};
+  const auto insert = [&](int parent, size_t at) {
+    const size_t i = t.nodes.size();
+    t.add(-1);
+    if (parent >= 0) {
+      const auto& p = t.nodes[static_cast<size_t>(parent)];
+      YGNodeInsertChild(p.first, t.nodes[i].first, at);
+      YGNodeInsertChild(p.second, t.nodes[i].second, at);
+    }
+  };
+  for (const auto& [parent, at] : places) {
+    insert(parent, at);
+  }
+  const auto setHeight = [&](size_t i, float height) {
+    t.edit(i, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+  };
+  t.edit(7, [](YGNodeRef n) { YGNodeStyleSetMargin(n, YGEdgeTop, 1); });
+  setHeight(9, 0);
+  setHeight(10, 10605.1426f);
+  setHeight(1, 1523.80957f);
+  setHeight(4, 781.142944f);
+  EXPECT_TRUE(t.layout(400, 300));
+  YGNodeRef big[2];
+  for (const bool first : {true, false}) {
+    YGNodeRef b = big[first ? 0 : 1] = YGNodeNewWithConfig(t.config);
+    for (size_t i = 0; i < 1100; ++i) {
+      YGNodeInsertChild(b, YGNodeNewWithConfig(t.config), i);
+    }
+    YGNodeInsertChild(first ? t.nodes[4].first : t.nodes[4].second, b, 0);
+  }
+  EXPECT_TRUE(t.layout(400, 300));
+  insert(5, 1);
+  YGNodeFreeRecursive(big[0]);
+  YGNodeFreeRecursive(big[1]);
+  setHeight(1, 781.142944f);
+  EXPECT_TRUE(t.layout(400, 300));
+  setHeight(4, 1067.80957f);
+  EXPECT_TRUE(t.layout(400, 300));
+}
+
+TEST_F(YGFastPathTest, infinite_content_matches_stock) {
+  Content content{ContentKind::Fixed, 50.0f, INFINITY};
+  for (int variant = 0; variant < 5; ++variant) {
+    for (const float height : {100.0f, YGUndefined}) {
+      SCOPED_TRACE(variant);
+      Twins t;
+      t.add(-1);
+      t.add(0);
+      t.add(0);
+      t.add(2);
+      t.edit(1, [&](YGNodeRef n) { setContent(n, content); });
+      t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 42); });
+      t.edit(variant < 3 ? 2 : 0, [=](YGNodeRef n) {
+        switch (variant) {
+          case 0:
+            YGNodeStyleSetFlexShrink(n, 0.1f);
+            YGNodeStyleSetMinHeight(n, 20);
+            break;
+          case 1:
+            YGNodeStyleSetDisplay(n, YGDisplayNone);
+            break;
+          case 2:
+            YGNodeStyleSetFlexGrow(n, 1);
+            break;
+          case 3:
+            YGNodeStyleSetMinHeight(n, 100);
+            YGNodeStyleSetJustifyContent(n, YGJustifyCenter);
+            break;
+          default:
+            YGNodeStyleSetMaxHeight(n, 300);
+            YGNodeStyleSetFlexDirection(n, YGFlexDirectionColumnReverse);
+        }
+      });
+      for (const float width : {100.0f, 120.0f}) {
+        EXPECT_TRUE(t.layout(width, height));
+      }
+      t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 43); });
+      EXPECT_TRUE(t.layout(120, height));
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, very_tall_content_is_rounded_like_stock) {
+  // Floats are too coarse for the pixel grid at these sizes.
+  Twins t(2.75f);
+  for (const int parent : {-1, 0, 0, 2, 3, 3, 5, 5}) {
+    t.add(parent);
+  }
+  const auto setHeight = [&](size_t i, float height) {
+    t.edit(i, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+  };
+  setHeight(4, 128187.688f);
+  setHeight(6, 174014.141f);
+  setHeight(7, 10);
+  EXPECT_TRUE(t.layout(400, 300));
+  for (const float height : {0.0f, 18344.9199f, 3.3f, 18344.9199f, 0.0f}) {
+    setHeight(1, height);
+    EXPECT_TRUE(t.layout(400, 300));
+  }
+}
+
+TEST_F(YGFastPathTest, parts_laid_out_alone_like_stock) {
+  // Subtrees laid out on their own, from right to left too, and configs that
+  // change what a cached height is good for.
+  for (uint32_t seed = 1; seed <= 1500; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    Twins t;
+    const int count = r.range(4, 12);
+    for (int i = 0; i < count; ++i) {
+      t.add(i == 0 ? -1 : r.range(std::max(0, i - 3), i - 1));
+    }
+    for (int step = 0; step < 12; ++step) {
+      const auto i = static_cast<size_t>(r.range(0, count - 1));
+      const float v = static_cast<float>(10 * r.range(0, 12));
+      const int kind = r.range(0, 9);
+      t.edit(i, [=](YGNodeRef n) {
+        switch (kind) {
+          case 0:
+            YGNodeStyleSetHeight(n, v);
+            break;
+          case 1:
+            YGNodeStyleSetMinWidth(n, v);
+            break;
+          case 2:
+            YGNodeStyleSetMargin(n, YGEdgeLeft, v);
+            break;
+          case 3:
+            YGNodeStyleSetAlignItems(
+                n, v < 60 ? YGAlignStretch : YGAlignCenter);
+            break;
+          case 4:
+            YGNodeStyleSetFlexDirection(
+                n, v < 60 ? YGFlexDirectionColumn : YGFlexDirectionRow);
+            break;
+          case 5:
+            YGNodeStyleSetPadding(n, YGEdgeRight, v / 8);
+            break;
+          default:
+            break;
+        }
+      });
+      if (kind == 6) {
+        t.edit(i, [=](YGNodeRef n) {
+          YGNodeCalculateLayout(
+              n, v, YGUndefined, v < 60 ? YGDirectionRTL : YGDirectionLTR);
+        });
+      } else if (kind == 7) {
+        YGConfigSetErrata(
+            t.config,
+            v < 60 ? YGErrataNone : YGConfigGetErrata(YGConfigGetDefault()));
+      }
+      t.layout(r.chance(70) ? 100.0f : v, r.chance(50) ? YGUndefined : v);
+    }
+    if (HasFailure()) {
+      return;
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, sizes_cached_for_an_indefinite_height_like_stock) {
+  // Laid out without the errata of the default config, containers of unknown
+  // height are cached as such. Another config that is equal to the one they
+  // have by then makes these results pass for current ones.
+  YGConfigRef next = YGConfigNew();
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1);
+  t.add(0);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  t.layout(200, YGUndefined);
+  YGFastPathReleaseCaches();
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 19); });
+  t.layout(200, YGUndefined); // the next one gets a cache
+  const YGErrata errata = YGConfigGetErrata(t.config);
+  YGConfigSetErrata(t.config, YGErrataNone);
+  t.layout(250, YGUndefined);
+  YGConfigSetErrata(t.config, errata);
+  for (size_t i = 0; i < t.nodes.size(); ++i) {
+    t.edit(i, [=](YGNodeRef n) { YGNodeSetConfig(n, next); });
+  }
+  for (const float height : {20.0f, 21.0f, 22.0f}) {
+    t.edit(3, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+    t.layout(250, YGUndefined);
+  }
+  for (size_t i = 0; i < t.nodes.size(); ++i) {
+    t.edit(i, [&](YGNodeRef n) { YGNodeSetConfig(n, t.config); });
+  }
+  YGConfigFree(next);
+}
+
+TEST_F(YGFastPathTest, what_follows_huge_content_is_rounded_like_stock) {
+  // Node 5 is so far out that moving its owner by whole pixels changes how its
+  // edges are rounded.
+  for (const float scale : {7.0f, 3.0f, 1.0f}) {
+    for (const float content : {1.1e7f, 3.3e9f, 9e14f, 1.1e16f, 3.3e17f}) {
+      for (const float height : {20.0f, 7.0f, 100.0f}) {
+        SCOPED_TRACE(content);
+        Content huge{ContentKind::Fixed, 10.0f, content};
+        Twins t(scale);
+        t.add(-1);
+        t.add(0); // 1: moves node 2
+        t.add(0);
+        t.add(2); // 3: visited with node 2
+        t.add(2); // 4: huge
+        t.add(2); // 5
+        t.edit(4, [&](YGNodeRef n) { setContent(n, huge); });
+        t.edit(5, [=](YGNodeRef n) { YGNodeStyleSetHeight(n, height); });
+        for (int i = 0; i < 24; ++i) {
+          t.edit(i % 3 == 2 ? 3 : 1, [=](YGNodeRef n) {
+            YGNodeStyleSetHeight(n, static_cast<float>(i * i % 37));
+          });
+          EXPECT_TRUE(t.layout(100, 100));
+        }
+      }
+    }
+  }
+}
+
+TEST_F(YGFastPathTest, hidden_node_laid_out_on_its_own_is_rounded_like_stock) {
+  // It keeps that layout until its owner is laid out again, and every layout of
+  // the tree rounds it once more. The floats are coarse at this scale, so that
+  // it keeps growing.
+  Twins t(1000.0f);
+  t.add(-1);
+  t.add(0);
+  t.add(1); // hidden
+  t.add(0);
+  t.edit(
+      1, [](YGNodeRef n) { YGNodeStyleSetMargin(n, YGEdgeLeft, 42.2148209f); });
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetDisplay(n, YGDisplayNone);
+    YGNodeStyleSetWidth(n, 49.9418716f);
+    YGNodeStyleSetHeight(n, 20.3337f);
+    YGNodeSetNodeType(n, YGNodeTypeText);
+  });
+  t.layout(150, 100);
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeCalculateLayout(n, 10, 100, YGDirectionLTR);
+  });
+  for (int i = 0; i < 8; ++i) {
+    t.edit(3, [=](YGNodeRef n) {
+      YGNodeStyleSetMaxWidth(n, static_cast<float>(20 + i));
+    });
+    t.layout(150, 100);
+  }
+}
+
+// Guards the copy of the regular algorithm's passes in FastPath.cpp: any change
+// of the regular algorithm it lacks shows up here.
+TEST_F(YGFastPathTest, random_trees_with_content_like_stock) {
+  int served = 0;
+  for (uint32_t seed = 1; seed <= 400; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    constexpr float scales[] = {1.0f, 2.0f, 3.0f, 2.625f, 0.0f};
+    Twins t(scales[seed % 5]);
+    std::vector<std::unique_ptr<Content>> contents;
+    const auto length = [&](int hi) {
+      return static_cast<float>(r.range(0, hi * 4)) / 4.0f;
+    };
+    const auto change = [&](size_t i) {
+      const float v = length(120);
+      const int kind = r.range(0, 15);
+      const int choice = r.range(0, 3);
+      t.edit(i, [&](YGNodeRef n) {
+        switch (kind) {
+          case 0:
+            YGNodeStyleSetHeight(n, choice == 0 ? YGUndefined : v);
+            break;
+          case 1:
+            YGNodeStyleSetWidth(n, choice == 0 ? YGUndefined : v);
+            break;
+          case 2:
+            YGNodeStyleSetMargin(
+                n, choice == 0 ? YGEdgeAll : YGEdgeTop, v / 8 - 2);
+            break;
+          case 3:
+            YGNodeStyleSetPadding(
+                n, choice == 0 ? YGEdgeAll : YGEdgeLeft, v / 8);
+            break;
+          case 4:
+            YGNodeStyleSetMinWidth(n, v / 2);
+            break;
+          case 5:
+            YGNodeStyleSetMaxWidth(n, 60.0f + v);
+            break;
+          case 6:
+            YGNodeStyleSetMinHeight(n, v / 2);
+            break;
+          case 7:
+            YGNodeStyleSetMaxHeight(n, 60.0f + v);
+            break;
+          case 8:
+          case 9:
+            YGNodeStyleSetFlexDirection(
+                n, static_cast<YGFlexDirection>(choice));
+            break;
+          case 10:
+            YGNodeStyleSetJustifyContent(
+                n, static_cast<YGJustify>(YGJustifyFlexStart + choice + 1));
+            break;
+          case 11:
+            YGNodeStyleSetAlignItems(
+                n, static_cast<YGAlign>(YGAlignFlexStart + choice));
+            break;
+          case 12:
+            YGNodeStyleSetFlexGrow(n, static_cast<float>(choice));
+            break;
+          case 13:
+            YGNodeStyleSetFlexShrink(n, static_cast<float>(choice));
+            break;
+          case 14:
+            YGNodeStyleSetFlexBasis(n, choice == 0 ? YGUndefined : v / 2);
+            break;
+          default:
+            YGNodeStyleSetGap(n, YGGutterAll, v / 16);
+        }
+      });
+    };
+    t.add(-1);
+    const int count = r.range(3, 25);
+    for (int i = 1; i < count; ++i) {
+      int parent = 0;
+      do {
+        parent = r.range(0, i - 1);
+      } while (
+          YGNodeHasMeasureFunc(t.nodes[static_cast<size_t>(parent)].first));
+      t.add(parent);
+      if (r.chance(35)) {
+        contents.push_back(
+            std::make_unique<Content>(Content{
+                static_cast<ContentKind>(
+                    r.range(0, static_cast<int>(ContentKind::Count) - 1)),
+                length(300) + 1.0f,
+                length(60) + 1.0f}));
+        t.edit(static_cast<size_t>(i), [&](YGNodeRef n) {
+          setContent(n, *contents.back());
+        });
+      }
+      for (int k = r.range(0, 3); k > 0; --k) {
+        change(static_cast<size_t>(i));
+      }
+    }
+    float width = 320.0f;
+    for (int step = 0; step < 15; ++step) {
+      if (step != 0) {
+        change(static_cast<size_t>(r.range(0, count - 1)));
+      }
+      if (r.chance(15)) {
+        width = 200.0f + length(300);
+      }
+      served += t.layout(width, 480.0f, !r.chance(10)) ? 1 : 0;
+      if (HasFailure()) {
+        return;
+      }
+    }
+  }
+  EXPECT_GT(served, 4000);
 }

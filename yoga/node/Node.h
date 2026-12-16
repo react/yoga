@@ -31,6 +31,27 @@ struct YGNode {};
 
 namespace facebook::yoga {
 
+// FastPathStamp::value: the id of a cache, and whether the node is the root of
+// the tree, or was removed from it.
+constexpr uint32_t kFastPathDetached = 1u << 31;
+constexpr uint32_t kFastPathRoot = 1u << 30;
+
+// Which fast path cache relies on a node, 0 for none (see FastPath.h). It
+// belongs to the node object: copies of the node, and what is assigned to it,
+// start without one.
+class FastPathStamp {
+ public:
+  FastPathStamp() = default;
+  FastPathStamp(const FastPathStamp& /*other*/) noexcept {}
+  FastPathStamp& operator=(const FastPathStamp& /*other*/) noexcept {
+    value = 0;
+    return *this;
+  }
+  ~FastPathStamp() = default;
+
+  uint32_t value = 0;
+};
+
 class YG_EXPORT Node : public ::YGNode {
  public:
   using LayoutableChildren = yoga::LayoutableChildren<Node>;
@@ -233,6 +254,14 @@ class YG_EXPORT Node : public ::YGNode {
     hasNewLayout_ = hasNewLayout;
   }
 
+  uint32_t getFastPathStamp() const {
+    return fastPathStamp_.value;
+  }
+
+  void setFastPathStamp(uint32_t stamp) {
+    fastPathStamp_.value = stamp;
+  }
+
   void setNodeType(NodeType nodeType);
 
   void setMeasureFunc(YGMeasureFunc measureFunc);
@@ -274,6 +303,10 @@ class YG_EXPORT Node : public ::YGNode {
   }
 
   void setOwner(Node* owner) {
+    if (fastPathStamp_.value != 0 ||
+        (owner != nullptr && getOwner() != nullptr)) {
+      noteOwnerChange(owner);
+    }
     owner_.store(owner);
   }
 
@@ -375,6 +408,9 @@ class YG_EXPORT Node : public ::YGNode {
   // Used to allow resetting the node
   Node& operator=(Node&&) noexcept = default;
 
+  // For the fast path, before the owner is set.
+  void noteOwnerChange(const Node* owner);
+
   void useWebDefaults() {
     style_.setFlexDirection(FlexDirection::Row);
     style_.setAlignContent(Align::Stretch);
@@ -385,6 +421,7 @@ class YG_EXPORT Node : public ::YGNode {
   bool isDirty_ : 1 = true;
   bool alwaysFormsContainingBlock_ : 1 = false;
   NodeType nodeType_ : bitCount<NodeType>() = NodeType::Default;
+  FastPathStamp fastPathStamp_{}; // in what would be padding
   void* context_ = nullptr;
   YGMeasureFunc measureFunc_ = nullptr;
   YGMinContentMeasureFunc minContentMeasureFunc_ = nullptr;

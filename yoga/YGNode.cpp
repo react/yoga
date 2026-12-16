@@ -33,8 +33,10 @@ YGNodeRef YGNodeNewWithConfig(const YGConfigConstRef config) {
 
 YGNodeRef YGNodeClone(YGNodeConstRef oldNodeRef) {
   auto oldNode = resolveRef(oldNodeRef);
-  fastPathNoteNodeCloned(oldNode);
   const auto node = new yoga::Node(*oldNode);
+  if (node->getChildCount() != 0) {
+    fastPathNoteShared();
+  }
   Event::publish<Event::NodeAllocation>(node, {node->getConfig()});
   node->setOwner(nullptr);
   return node;
@@ -45,6 +47,7 @@ void YGNodeFree(const YGNodeRef nodeRef) {
 
   if (auto owner = node->getOwner()) {
     owner->removeChild(node);
+    fastPathNoteDetached(node);
     node->setOwner(nullptr);
     owner->markDirtyAndPropagate();
   }
@@ -53,13 +56,14 @@ void YGNodeFree(const YGNodeRef nodeRef) {
   for (size_t i = 0; i < childCount; i++) {
     auto child = node->getChild(i);
     if (child->getOwner() == node) {
+      fastPathNoteDetached(child);
       child->setOwner(nullptr);
     }
   }
 
   node->clearChildren();
 
-  fastPathNoteNodeFreed(node);
+  fastPathNoteFreed(node);
   Event::publish<Event::NodeDeallocation>(node, {YGNodeGetConfig(node)});
   delete resolveRef(node);
 }
@@ -82,7 +86,7 @@ void YGNodeFreeRecursive(YGNodeRef rootRef) {
 }
 
 void YGNodeFinalize(const YGNodeRef node) {
-  fastPathNoteNodeFreed(resolveRef(node));
+  fastPathNoteFreed(resolveRef(node));
   Event::publish<Event::NodeDeallocation>(node, {YGNodeGetConfig(node)});
   delete resolveRef(node);
 }
@@ -183,6 +187,7 @@ void YGNodeRemoveChild(
   if (owner->removeChild(excludedChild)) {
     if (owner == childOwner) {
       excludedChild->setLayout({}); // layout is no longer valid
+      fastPathNoteDetached(excludedChild);
       excludedChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
       // since the node is being detached from the tree and should not
@@ -208,6 +213,7 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
     yoga::Node* oldChild = owner->getChild(i);
     if (oldChild->getOwner() == owner) {
       oldChild->setLayout({}); // layout is no longer valid
+      fastPathNoteDetached(oldChild);
       oldChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
       // since the node is being detached from the tree and should not
@@ -238,6 +244,11 @@ void YGNodeSetChildren(
     if (owner->getChildCount() > 0) {
       for (auto* child : owner->getChildren()) {
         child->setLayout({});
+        if (child->getOwner() == owner) {
+          fastPathNoteDetached(child);
+        } else {
+          fastPathNoteShared();
+        }
         child->setOwner(nullptr);
       }
       owner->setChildren({});
@@ -251,6 +262,11 @@ void YGNodeSetChildren(
         if (std::find(childrenVector.begin(), childrenVector.end(), oldChild) ==
             childrenVector.end()) {
           oldChild->setLayout({});
+          if (oldChild->getOwner() == owner) {
+            fastPathNoteDetached(oldChild);
+          } else {
+            fastPathNoteShared();
+          }
           oldChild->setOwner(nullptr);
         }
       }

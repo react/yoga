@@ -130,8 +130,19 @@ bool Node::isLayoutDimensionDefined(const FlexDirection axis) {
 
 // Setters
 
+void Node::noteOwnerChange(const Node* owner) {
+  if (owner != getOwner()) {
+    if (owner != nullptr && getOwner() != nullptr) {
+      fastPathNoteShared(); // the previous owner may still have it as a child
+    }
+    if (getFastPathStamp() != 0) {
+      fastPathNoteOwnerChanged(this);
+    }
+  }
+}
+
 void Node::setNodeType(NodeType nodeType) {
-  if (nodeType != nodeType_) {
+  if (nodeType != nodeType_ && getFastPathStamp() != 0) {
     // Pixel rounding depends on the node type.
     fastPathNoteNodeTypeChanged(this);
   }
@@ -154,6 +165,10 @@ void Node::setMeasureFunc(YGMeasureFunc measureFunc) {
     setNodeType(NodeType::Text);
   }
 
+  if ((measureFunc == nullptr) != (measureFunc_ == nullptr) &&
+      getFastPathStamp() != 0) {
+    fastPathNoteMeasureFuncChanged(this); // does not mark it dirty
+  }
   measureFunc_ = measureFunc;
 }
 
@@ -169,6 +184,7 @@ void Node::replaceChild(Node* child, size_t index) {
   }
 
   children_[index] = child;
+  fastPathNoteChanged(this); // does not mark it dirty
 }
 
 void Node::replaceChild(Node* oldChild, Node* newChild) {
@@ -182,6 +198,7 @@ void Node::replaceChild(Node* oldChild, Node* newChild) {
   }
 
   std::replace(children_.begin(), children_.end(), oldChild, newChild);
+  fastPathNoteChanged(this); // does not mark it dirty
 }
 
 void Node::insertChild(Node* child, size_t index) {
@@ -209,6 +226,9 @@ void Node::setConfig(yoga::Config* config) {
     layout_.configVersion = config->getVersion();
   }
 
+  if (config_ != config) {
+    fastPathNoteChanged(this); // may not mark it dirty
+  }
   config_ = config;
 }
 
@@ -469,6 +489,9 @@ void Node::cloneContentsChildrenIfNeeded() {
 }
 
 void Node::markDirtyAndPropagate() {
+  if (getFastPathStamp() != 0) {
+    fastPathNoteDirty(this);
+  }
   if (!isDirty_) {
     setDirty(true);
     setLayoutComputedFlexBasis(FloatOptional());

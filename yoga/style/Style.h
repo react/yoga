@@ -472,7 +472,7 @@ class YG_EXPORT Style {
     return hasPadding_ || hasBorder_;
   }
 
-  // Used by the two-sweep fast path: true if all length/size values are points,
+  // Used by the fast path: true if all length/size values are points,
   // undefined or (for sizes / flex-basis) auto, and there are no insets and no
   // aspect ratio. Reads only the handle type bits (no value-pool resolution).
   bool fastPathLengthsEligible() const {
