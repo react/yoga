@@ -483,8 +483,7 @@ class YG_EXPORT Style {
       return h.isUndefined() || h.isPoint() || h.isAuto();
     };
     for (size_t i = 0; i < margin_.size(); ++i) {
-      if (!pt(margin_[i]) || !pt(padding_[i]) || !pt(border_[i]) ||
-          position_[i].isDefined()) {
+      if (!ptAuto(margin_[i]) || !pt(padding_[i]) || !pt(border_[i])) {
         return false;
       }
     }
@@ -494,12 +493,30 @@ class YG_EXPORT Style {
       }
     }
     for (size_t i = 0; i < dimensions_.size(); ++i) {
-      if (!ptAuto(dimensions_[i]) || !pt(minDimensions_[i]) ||
-          !pt(maxDimensions_[i])) {
+      if (!(ptAuto(dimensions_[i]) || dimensions_[i].isPercent()) ||
+          !(pt(minDimensions_[i]) || minDimensions_[i].isPercent()) ||
+          !(pt(maxDimensions_[i]) || maxDimensions_[i].isPercent())) {
         return false;
       }
     }
     return ptAuto(flexBasis_) && aspectRatio_.isUndefined();
+  }
+  bool fastPathHasAutoMargins() const {
+    if (hasMargin_) {
+      for (const auto& m : margin_) {
+        if (m.isAuto()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  bool fastPathHasPercentSizes() const {
+    return anyIsPercent(dimensions_) || anyIsPercent(minDimensions_) ||
+        anyIsPercent(maxDimensions_);
+  }
+  bool fastPathHasInsets() const {
+    return hasPosition_;
   }
 
   bool horizontalInsetsDefined() const {

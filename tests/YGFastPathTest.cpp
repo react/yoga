@@ -15,7 +15,9 @@
 #include <yoga/event/event.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -343,8 +345,8 @@ TEST_F(YGFastPathTest, unsupported_feature_falls_back_to_stock) {
   Screen fast(3, 8, 3.0f, false);
   Screen stock(3, 8, 3.0f, false);
   for (Screen* s : {&fast, &stock}) {
-    YGNodeStyleSetPositionType(s->nodes[2], YGPositionTypeAbsolute);
-    YGNodeStyleSetWidthPercent(s->nodes.back(), 50);
+    YGNodeStyleSetAspectRatio(s->nodes[2], 2.0f);
+    YGNodeStyleSetMarginPercent(s->nodes.back(), YGEdgeLeft, 5.0f);
   }
   YGFastPathSetEnabled(false);
   YGNodeCalculateLayout(stock.root, YGUndefined, YGUndefined, YGDirectionLTR);
@@ -353,19 +355,6 @@ TEST_F(YGFastPathTest, unsupported_feature_falls_back_to_stock) {
   YGNodeCalculateLayout(fast.root, YGUndefined, YGUndefined, YGDirectionLTR);
   EXPECT_EQ(YGFastPathHits(), hits);
   expectSame(layoutOf(fast.root), layoutOf(stock.root));
-}
-
-TEST_F(YGFastPathTest, becomes_eligible_again_after_fallback) {
-  Screen s(5, 6, 3.0f, true);
-  YGFastPathSetEnabled(true);
-  YGNodeCalculateLayout(s.root, YGUndefined, YGUndefined, YGDirectionLTR);
-  for (int i = 0; i < 6; ++i) {
-    YGNodeStyleSetPositionType(
-        s.nodes[2], i % 2 ? YGPositionTypeRelative : YGPositionTypeAbsolute);
-    YGNodeStyleSetFlexGrow(s.nodes[5], static_cast<float>(i % 2));
-    YGNodeCalculateLayout(s.root, YGUndefined, YGUndefined, YGDirectionLTR);
-    expectSame(layoutOf(s.root), stockLayoutOfClone(s.root, s.config));
-  }
 }
 
 TEST_F(YGFastPathTest, stock_layout_in_between_keeps_results_consistent) {
@@ -897,6 +886,19 @@ bool layoutFast(YGNodeRef root, float ownerWidth, float ownerHeight) {
 }
 
 } // namespace
+
+TEST_F(YGFastPathTest, becomes_eligible_again_after_fallback) {
+  Screen s(5, 6, 3.0f, true);
+  EXPECT_TRUE(layoutFast(s.root, YGUndefined, YGUndefined));
+  for (int i = 0; i < 6; ++i) {
+    for (const bool supported : {false, true}) {
+      YGNodeStyleSetAspectRatio(s.nodes[2], supported ? YGUndefined : 2.0f);
+      YGNodeStyleSetFlexGrow(s.nodes[5], static_cast<float>(i % 2));
+      EXPECT_EQ(layoutFast(s.root, YGUndefined, YGUndefined), supported);
+    }
+    expectSame(layoutOf(s.root), stockLayoutOfClone(s.root, s.config));
+  }
+}
 
 TEST_F(
     YGFastPathTest,
@@ -1993,25 +1995,6 @@ TEST_F(YGFastPathTest, layout_events_are_published_while_subscribed) {
   EXPECT_TRUE(layoutFast(root2, YGUndefined, YGUndefined));
   YGNodeFreeRecursive(root2);
   YGNodeFreeRecursive(root);
-}
-
-TEST_F(YGFastPathTest, trees_with_clone_callback_use_regular_algorithm) {
-  // A clone callback marks a persistent tree: the regular algorithm clones
-  // only the nodes it visits and reuses the caches of the shared ones.
-  YGConfigRef config = YGConfigNew();
-  YGConfigSetCloneNodeFunc(
-      config, [](YGNodeConstRef node, YGNodeConstRef, size_t) {
-        return YGNodeClone(node);
-      });
-  YGNodeRef root = YGNodeNewWithConfig(config);
-  YGNodeStyleSetWidth(root, 100.0f);
-  YGNodeStyleSetHeight(root, 100.0f);
-  YGNodeInsertChild(root, YGNodeNewWithConfig(config), 0);
-  EXPECT_FALSE(layoutFast(root, YGUndefined, YGUndefined));
-  EXPECT_STREQ(
-      "clone callback (persistent tree)", YGFastPathLastFallbackReason());
-  YGNodeFreeRecursive(root);
-  YGConfigFree(config);
 }
 
 TEST_F(YGFastPathTest, text_laid_out_alone_then_mounted_matches_stock) {
@@ -3202,8 +3185,9 @@ TEST_F(YGFastPathTest, hidden_subtree_does_not_affect_the_fast_path) {
   static int calls;
   calls = 0;
   t.edit([&](auto& n) {
-    YGNodeStyleSetDisplay(n[a], YGDisplayGrid);
+    YGNodeStyleSetAspectRatio(n[a], 2.0f);
     YGNodeStyleSetWidthAuto(n[text]);
+    YGNodeStyleSetHeightAuto(n[text]);
     YGNodeSetMeasureFunc(
         n[text],
         [](YGNodeConstRef, float, YGMeasureMode, float, YGMeasureMode) {
@@ -4727,4 +4711,449 @@ TEST_F(YGFastPathTest, random_trees_with_content_like_stock) {
     }
   }
   EXPECT_GT(served, 4000);
+}
+
+// ---------------------------------------------------------------------------
+// What apps use: absolute nodes, percentages, scroll containers, auto margins,
+// subtrees that are left to the regular algorithm, and cloned trees
+// ---------------------------------------------------------------------------
+namespace {
+
+using Change = std::function<void(YGNodeRef)>;
+
+// A random change of a node's style. The root only gets those that the fast
+// path supports there.
+Change randomAppStyle(Rng& r, bool isRoot) {
+  const float v = static_cast<float>(r.range(0, 480)) / 4.0f;
+  const auto percent = static_cast<float>(r.range(0, 12) * 10);
+  const int choice = r.range(0, 3);
+  const auto edge = static_cast<YGEdge>(r.range(YGEdgeLeft, YGEdgeAll));
+  const bool horizontal = r.chance(50);
+  const bool isPercent = r.chance(50);
+  const auto axis = [=](auto point, auto percentage) -> Change {
+    return
+        [=](YGNodeRef n) { isPercent ? percentage(n, percent) : point(n, v); };
+  };
+  switch (r.range(isRoot ? 3 : 0, 17)) {
+    case 0:
+    case 1:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetPositionType(
+            n, choice == 0 ? YGPositionTypeRelative : YGPositionTypeAbsolute);
+      };
+    case 2:
+      // Left to the regular algorithm, with everything below.
+      return [=](YGNodeRef n) {
+        if (choice == 0) {
+          YGNodeStyleSetAlignItems(n, YGAlignBaseline);
+        } else {
+          YGNodeStyleSetFlexWrap(n, choice == 1 ? YGWrapNoWrap : YGWrapWrap);
+        }
+      };
+    case 3:
+    case 4:
+      return [=](YGNodeRef n) {
+        isPercent ? YGNodeStyleSetPositionPercent(n, edge, percent)
+                  : YGNodeStyleSetPosition(n, edge, v / 4 - 10);
+      };
+    case 5:
+      return horizontal
+          ? axis(YGNodeStyleSetWidth, YGNodeStyleSetWidthPercent)
+          : axis(YGNodeStyleSetHeight, YGNodeStyleSetHeightPercent);
+    case 6:
+      return horizontal
+          ? axis(YGNodeStyleSetMinWidth, YGNodeStyleSetMinWidthPercent)
+          : axis(YGNodeStyleSetMinHeight, YGNodeStyleSetMinHeightPercent);
+    case 7:
+      return horizontal
+          ? axis(YGNodeStyleSetMaxWidth, YGNodeStyleSetMaxWidthPercent)
+          : axis(YGNodeStyleSetMaxHeight, YGNodeStyleSetMaxHeightPercent);
+    case 8:
+      return [=](YGNodeRef n) {
+        horizontal ? YGNodeStyleSetWidthAuto(n) : YGNodeStyleSetHeightAuto(n);
+      };
+    case 9:
+      return [=](YGNodeRef n) { YGNodeStyleSetMarginAuto(n, edge); };
+    case 10:
+      return [=](YGNodeRef n) { YGNodeStyleSetMargin(n, edge, v / 8 - 2); };
+    case 11:
+      return [=](YGNodeRef n) { YGNodeStyleSetPadding(n, edge, v / 8); };
+    case 12:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetOverflow(n, static_cast<YGOverflow>(choice % 3));
+      };
+    case 13:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetFlexDirection(n, static_cast<YGFlexDirection>(choice));
+      };
+    case 14:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetJustifyContent(
+            n, static_cast<YGJustify>(YGJustifyFlexStart + choice + 1));
+      };
+    case 15:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetAlignItems(
+            n, static_cast<YGAlign>(YGAlignFlexStart + choice));
+      };
+    case 16:
+      return [=](YGNodeRef n) {
+        horizontal ? YGNodeStyleSetFlexGrow(n, static_cast<float>(choice))
+                   : YGNodeStyleSetFlexShrink(n, static_cast<float>(choice));
+      };
+    default:
+      return [=](YGNodeRef n) {
+        YGNodeStyleSetDisplay(n, choice == 0 ? YGDisplayNone : YGDisplayFlex);
+      };
+  }
+}
+
+std::unique_ptr<Content> randomContent(Rng& r) {
+  return std::make_unique<Content>(Content{
+      static_cast<ContentKind>(
+          r.range(0, static_cast<int>(ContentKind::Count) - 1)),
+      static_cast<float>(r.range(1, 300)),
+      static_cast<float>(r.range(1, 60))});
+}
+
+// Revisions of a tree that share the nodes that did not change, as in the new
+// architecture of React Native.
+struct Revisions {
+  YGConfigRef config = YGConfigNew();
+  std::vector<YGNodeRef> roots; // the last ones
+  std::vector<YGNodeRef> all; // every node, to free them at the end
+  std::vector<std::array<float, 2>> offers; // to measure functions
+  int clonedInLayout = 0;
+
+  Revisions(float pointScale, YGErrata errata) {
+    YGConfigSetPointScaleFactor(config, pointScale);
+    YGConfigSetErrata(config, errata);
+    YGConfigSetContext(config, this);
+    YGConfigSetCloneNodeFunc(
+        config, [](YGNodeConstRef node, YGNodeConstRef, size_t) {
+          Revisions& r = of(node);
+          ++r.clonedInLayout;
+          return r.clone(node);
+        });
+    roots.push_back(create());
+  }
+  ~Revisions() {
+    for (YGNodeRef n : all) {
+      YGNodeFinalize(n);
+    }
+    YGConfigFree(config);
+  }
+  Revisions(const Revisions&) = delete;
+  Revisions& operator=(const Revisions&) = delete;
+
+  static Revisions& of(YGNodeConstRef node) {
+    return *static_cast<Revisions*>(
+        YGConfigGetContext(YGNodeGetConfig(const_cast<YGNodeRef>(node))));
+  }
+  YGNodeRef create() {
+    all.push_back(YGNodeNewWithConfig(config));
+    return all.back();
+  }
+  YGNodeRef clone(YGNodeConstRef node) {
+    all.push_back(YGNodeClone(node));
+    return all.back();
+  }
+  // The node at `path` in a new revision.
+  YGNodeRef commit(const std::vector<size_t>& path) {
+    YGNodeRef n = clone(roots.back());
+    roots.push_back(n);
+    if (roots.size() > 3) {
+      roots.erase(roots.begin());
+    }
+    for (size_t i : path) {
+      YGNodeRef child = clone(YGNodeGetChild(n, i));
+      YGNodeSwapChild(n, child, i);
+      n = child;
+    }
+    return n;
+  }
+  void setContent(YGNodeRef n, Content& content) {
+    YGNodeSetContext(n, &content);
+    YGNodeSetMeasureFunc(
+        n,
+        [](YGNodeConstRef node,
+           float w,
+           YGMeasureMode wm,
+           float h,
+           YGMeasureMode hm) {
+          of(node).offers.push_back(
+              {std::isnan(w) ? -1.0f : w, std::isnan(h) ? -1.0f : h});
+          return measureContent(node, w, wm, h, hm);
+        });
+  }
+  void layout(float width, float height) {
+    offers.clear();
+    clonedInLayout = 0;
+    YGNodeCalculateLayout(roots.back(), width, height, YGDirectionLTR);
+  }
+};
+
+void expectSameTree(YGNodeRef a, YGNodeRef b) {
+  expectSameGetters(a, b, 0.0f, 0);
+  ASSERT_EQ(YGNodeGetChildCount(a), YGNodeGetChildCount(b));
+  for (size_t i = 0; i < YGNodeGetChildCount(a); ++i) {
+    YGNodeRef x = YGNodeGetChild(a, i);
+    YGNodeRef y = YGNodeGetChild(b, i);
+    // The same nodes are shared with other revisions.
+    EXPECT_EQ(YGNodeGetOwner(x) == a, YGNodeGetOwner(y) == b);
+    expectSameTree(x, y);
+  }
+}
+
+// Lays out the newest revision of both, the first one with the fast path.
+bool layoutBoth(Revisions (&t)[2], float width, float height) {
+  const uint64_t hits = YGFastPathHits();
+  YGFastPathSetEnabled(true);
+  t[0].layout(width, height);
+  const bool served = YGFastPathHits() != hits;
+  YGFastPathSetEnabled(false);
+  t[1].layout(width, height);
+  YGFastPathSetEnabled(true);
+  EXPECT_EQ(t[0].clonedInLayout, t[1].clonedInLayout);
+  EXPECT_TRUE(t[0].offers == t[1].offers);
+  for (size_t i = 0; i < t[0].roots.size(); ++i) {
+    expectSameTree(t[0].roots[i], t[1].roots[i]);
+  }
+  return served;
+}
+
+} // namespace
+
+TEST_F(YGFastPathTest, absolute_nodes_and_percentages_are_supported) {
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(0);
+  t.add(2);
+  t.edit(0, [](YGNodeRef n) { YGNodeStyleSetOverflow(n, YGOverflowScroll); });
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetPositionType(n, YGPositionTypeAbsolute);
+    YGNodeStyleSetPosition(n, YGEdgeRight, 10);
+    YGNodeStyleSetPositionPercent(n, YGEdgeTop, 10);
+    YGNodeStyleSetWidthPercent(n, 25);
+    YGNodeStyleSetHeight(n, 30);
+  });
+  t.edit(2, [](YGNodeRef n) {
+    YGNodeStyleSetWidthPercent(n, 50);
+    YGNodeStyleSetHeight(n, 40);
+    YGNodeStyleSetMarginAuto(n, YGEdgeLeft);
+  });
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetHeightPercent(n, 50); });
+  EXPECT_TRUE(t.layout(200, 100));
+  EXPECT_EQ(YGNodeLayoutGetLeft(t.nodes[1].first), 140.0f);
+  EXPECT_EQ(YGNodeLayoutGetTop(t.nodes[1].first), 10.0f);
+  EXPECT_EQ(YGNodeLayoutGetLeft(t.nodes[2].first), 100.0f);
+  EXPECT_EQ(YGNodeLayoutGetHeight(t.nodes[3].first), 20.0f);
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 60); });
+  EXPECT_TRUE(t.layout(200, 100));
+  EXPECT_TRUE(t.layout(300, 100));
+}
+
+TEST_F(YGFastPathTest, wrapping_container_does_not_stop_the_fast_path) {
+  // Only the subtree of the container is left to the regular algorithm.
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  for (int i = 0; i < 3; ++i) {
+    t.add(1);
+    t.edit(t.nodes.size() - 1, [](YGNodeRef n) {
+      YGNodeStyleSetWidth(n, 40);
+      YGNodeStyleSetHeight(n, 10);
+    });
+  }
+  t.add(0);
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetFlexDirection(n, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(n, YGWrapWrap);
+  });
+  t.edit(5, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 5); });
+  EXPECT_TRUE(t.layout(100, 100));
+  EXPECT_EQ(t.height(1), 20.0f);
+  t.edit(3, [](YGNodeRef n) { YGNodeStyleSetWidth(n, 80); });
+  EXPECT_TRUE(t.layout(100, 100));
+  EXPECT_EQ(t.height(1), 30.0f);
+}
+
+TEST_F(YGFastPathTest, wrapping_container_without_a_box_is_left_to_stock) {
+  // With display: contents its children belong to its parent.
+  Twins t;
+  t.add(-1);
+  t.add(0);
+  t.add(1);
+  t.edit(1, [](YGNodeRef n) {
+    YGNodeStyleSetFlexWrap(n, YGWrapWrap);
+    YGNodeStyleSetDisplay(n, YGDisplayContents);
+  });
+  t.edit(2, [](YGNodeRef n) { YGNodeStyleSetHeight(n, 10); });
+  EXPECT_FALSE(t.layout(100, 100));
+  t.edit(1, [](YGNodeRef n) { YGNodeStyleSetDisplay(n, YGDisplayFlex); });
+  t.layout(100, 100);
+}
+
+TEST_F(YGFastPathTest, random_app_trees_like_stock) {
+  int served = 0;
+  for (uint32_t seed = 1; seed <= 400; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    constexpr float scales[] = {1.0f, 2.0f, 3.0f, 2.625f, 0.0f};
+    Twins t(scales[seed % 5]);
+    YGConfigSetErrata(
+        t.config, seed % 2 == 0 ? YGErrataAll : YGConfigGetErrata(t.config));
+    std::vector<std::unique_ptr<Content>> contents;
+    const auto change = [&](int i) {
+      t.edit(static_cast<size_t>(i), randomAppStyle(r, i == 0));
+    };
+    t.add(-1);
+    const int count = r.range(3, 25);
+    for (int i = 1; i < count; ++i) {
+      int parent = 0;
+      do {
+        parent = r.range(0, i - 1);
+      } while (
+          YGNodeHasMeasureFunc(t.nodes[static_cast<size_t>(parent)].first));
+      t.add(parent);
+      if (r.chance(35)) {
+        contents.push_back(randomContent(r));
+        t.edit(static_cast<size_t>(i), [&](YGNodeRef n) {
+          setContent(n, *contents.back());
+        });
+      }
+      for (int k = r.range(0, 4); k > 0; --k) {
+        change(i);
+      }
+    }
+    float width = 320.0f;
+    for (int step = 0; step < 15; ++step) {
+      if (step != 0) {
+        change(r.range(0, count - 1));
+      }
+      if (r.chance(15)) {
+        width = static_cast<float>(r.range(100, 500));
+      }
+      served += t.layout(width, 480.0f, !r.chance(10)) ? 1 : 0;
+      if (HasFailure()) {
+        return;
+      }
+    }
+  }
+  EXPECT_GT(served, 3000);
+}
+
+TEST_F(YGFastPathTest, cloned_tree_shares_what_did_not_change) {
+  Revisions t[2] = {{1.0f, YGErrataAll}, {1.0f, YGErrataAll}};
+  Content content{ContentKind::Text, 300.0f, 10.0f};
+  for (Revisions& r : t) {
+    for (size_t i = 0; i < 3; ++i) {
+      YGNodeRef row = r.create();
+      YGNodeInsertChild(r.roots[0], row, i);
+      YGNodeRef text = r.create();
+      r.setContent(text, content);
+      YGNodeInsertChild(row, text, 0);
+    }
+  }
+  EXPECT_TRUE(layoutBoth(t, 100, 100));
+  EXPECT_EQ(t[0].offers.size(), 3u);
+  for (Revisions& r : t) {
+    YGNodeStyleSetHeight(r.commit({1, 0}), 25.0f);
+  }
+  EXPECT_TRUE(layoutBoth(t, 100, 100));
+  EXPECT_TRUE(t[0].offers.empty());
+  YGNodeRef before = t[0].roots[0];
+  YGNodeRef after = t[0].roots[1];
+  EXPECT_EQ(YGNodeLayoutGetHeight(YGNodeGetChild(before, 1)), 30.0f);
+  EXPECT_EQ(YGNodeLayoutGetHeight(YGNodeGetChild(after, 1)), 25.0f);
+  EXPECT_EQ(YGNodeLayoutGetTop(YGNodeGetChild(after, 2)), 55.0f);
+  // The other rows got new nodes, their texts did not.
+  EXPECT_EQ(
+      YGNodeGetChild(YGNodeGetChild(before, 0), 0),
+      YGNodeGetChild(YGNodeGetChild(after, 0), 0));
+}
+
+TEST_F(YGFastPathTest, random_revisions_of_cloned_trees_like_stock) {
+  int served = 0;
+  for (uint32_t seed = 1; seed <= 400; ++seed) {
+    SCOPED_TRACE(seed);
+    Rng r(seed);
+    constexpr float scales[] = {1.0f, 2.0f, 3.0f, 2.625f, 0.0f};
+    const YGErrata errata = seed % 4 == 0 ? YGErrataNone : YGErrataAll;
+    Revisions t[2] = {{scales[seed % 5], errata}, {scales[seed % 5], errata}};
+    std::vector<std::unique_ptr<Content>> contents;
+    // Inserts the same new node below both.
+    const auto insert = [&](YGNodeRef(&parents)[2]) {
+      Content* content = nullptr;
+      if (r.chance(35)) {
+        contents.push_back(randomContent(r));
+        content = contents.back().get();
+      }
+      std::vector<Change> changes;
+      for (int k = r.range(0, 4); k > 0; --k) {
+        changes.push_back(randomAppStyle(r, false));
+      }
+      const auto index = static_cast<size_t>(
+          r.range(0, static_cast<int>(YGNodeGetChildCount(parents[0]))));
+      for (size_t j = 0; j < 2; ++j) {
+        YGNodeRef n = t[j].create();
+        if (content != nullptr) {
+          t[j].setContent(n, *content);
+        }
+        for (const Change& change : changes) {
+          change(n);
+        }
+        YGNodeInsertChild(parents[j], n, index);
+        parents[j] = n;
+      }
+    };
+    const auto randomPath = [&](int stopPercent) {
+      std::vector<size_t> path;
+      YGNodeRef n = t[0].roots.back();
+      while (YGNodeGetChildCount(n) != 0 && !r.chance(stopPercent)) {
+        path.push_back(
+            static_cast<size_t>(
+                r.range(0, static_cast<int>(YGNodeGetChildCount(n)) - 1)));
+        n = YGNodeGetChild(n, path.back());
+      }
+      return path;
+    };
+    for (int i = r.range(2, 8); i > 0; --i) {
+      YGNodeRef parents[2] = {t[0].roots[0], t[1].roots[0]};
+      for (int depth = r.range(1, 4); depth > 0; --depth) {
+        insert(parents);
+        if (YGNodeHasMeasureFunc(parents[0])) {
+          break;
+        }
+      }
+    }
+    float width = 320.0f;
+    for (int step = 0; step < 15; ++step) {
+      if (step != 0) {
+        const auto path = randomPath(25);
+        YGNodeRef nodes[2] = {t[0].commit(path), t[1].commit(path)};
+        const int kind = r.range(0, 9);
+        if (kind == 0 && YGNodeGetChildCount(nodes[0]) != 0) {
+          for (YGNodeRef n : nodes) {
+            YGNodeRemoveChild(n, YGNodeGetChild(n, 0));
+          }
+        } else if (kind <= 2 && !YGNodeHasMeasureFunc(nodes[0])) {
+          insert(nodes);
+        } else {
+          const Change change = randomAppStyle(r, path.empty());
+          change(nodes[0]);
+          change(nodes[1]);
+        }
+      }
+      if (r.chance(15)) {
+        width = static_cast<float>(r.range(100, 500));
+      }
+      served += layoutBoth(t, width, 480.0f) ? 1 : 0;
+      if (HasFailure()) {
+        return;
+      }
+    }
+  }
+  EXPECT_GT(served, 3000);
 }

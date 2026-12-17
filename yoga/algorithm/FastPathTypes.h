@@ -57,6 +57,20 @@ enum : uint32_t {
 constexpr float GL_MAX_UNDEF = std::numeric_limits<float>::infinity();
 constexpr float GL_MIN_UNDEF = -GL_MAX_UNDEF;
 constexpr uint32_t GL_FLAG_HIDDEN = 1u << 11; // display:none
+constexpr uint32_t GL_FLAG_ABSOLUTE = 1u << 12;
+constexpr uint32_t GL_FLAG_OUT_OF_FLOW = GL_FLAG_HIDDEN | GL_FLAG_ABSOLUTE;
+constexpr uint32_t GL_FLAG_SCROLL = 1u << 13;
+// Percentages are not in the packed values: they are resolved where they are
+// used, against the size that the regular algorithm uses there.
+constexpr uint32_t GL_FLAG_PERCENT_SIZE = 1u << 14;
+constexpr uint32_t GL_FLAG_PERCENT_BOUNDS = 1u << 15;
+constexpr uint32_t GL_FLAG_AUTO_MARGIN = 1u
+    << 16; // << left, top, right, bottom
+constexpr uint32_t GL_FLAG_AUTO_MARGINS = 15u << 16;
+constexpr uint32_t GL_FLAG_INSETS = 1u << 20;
+// LayoutResults caches depend on the owner's size.
+constexpr uint32_t GL_FLAG_OWNER_WIDTH = 1u << 21;
+constexpr uint32_t GL_FLAG_OWNER_HEIGHT = 1u << 22;
 
 // Resolved style of a node. Per axis: 0 horizontal, 1 vertical; margin and
 // padding: left, top, right, bottom. auto and undefined are size, basis < 0,

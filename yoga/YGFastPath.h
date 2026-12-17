@@ -12,9 +12,12 @@
  * the fast path supports (see FastPath.cpp). If so it makes the steps of the
  * normal Yoga algorithm on a flattened copy of the tree, which it keeps for the
  * next layout, and writes the results back into the nodes. Otherwise it falls
- * back to the normal Yoga algorithm, with the same results. It also
- * steps aside while layout events have subscribers and for configs with a
- * clone callback (persistent trees).
+ * back to the normal Yoga algorithm, with the same results. It also steps aside
+ * while layout events have subscribers.
+ *
+ * Containers that wrap, are a grid or align to the baseline do not stop it: the
+ * normal algorithm lays out just these subtrees. Trees whose config has a clone
+ * callback (persistent trees) are flattened for one layout only.
  *
  * YGFastPathSetEnabled(false) turns it off for the whole process.
  */

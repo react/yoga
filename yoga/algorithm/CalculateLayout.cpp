@@ -3109,6 +3109,10 @@ static uint32_t nextGenerationCount() {
   return next;
 }
 
+uint32_t fastPathNextGeneration() {
+  return nextGenerationCount();
+}
+
 // Whether an in-flow child of `node` has a size, margin, padding or horizontal
 // offset that is a percentage of the node's width.
 static bool hasChildWithPercentageOfWidth(const yoga::Node* const node) {
