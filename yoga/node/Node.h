@@ -199,6 +199,13 @@ class YG_EXPORT Node : public ::YGNode {
     return processedDimensions_[static_cast<size_t>(dimension)];
   }
 
+  // Replaces a processed dimension, as layout does with a `max-content` size
+  // it has resolved for the rest of its owner's layout pass. The owner's next
+  // pass calls processDimensions() before it reads the dimension again.
+  void setProcessedDimension(Dimension dimension, Style::SizeLength value) {
+    processedDimensions_[static_cast<size_t>(dimension)] = value;
+  }
+
   FloatOptional getResolvedDimension(
       Direction direction,
       Dimension dimension,
