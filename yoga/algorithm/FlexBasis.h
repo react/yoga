@@ -369,7 +369,7 @@ inline bool canStretchAspectRatioItemForBasis(
 // which the item flexes from once the row has that width.
 template <bool useRowContributions>
 #if defined(__clang__)
-[[clang::always_inline]]
+[[gnu::always_inline]]
 #endif
 inline bool computeFlexBasisForChild(
     const yoga::Node* const node,
@@ -775,7 +775,7 @@ inline bool computeFlexBasisForChild(
 
 template <bool useRowContributions>
 #if defined(__clang__)
-[[clang::always_inline]] inline
+[[gnu::always_inline]] inline
 #endif
     FlexBasisResult computeFlexBasisForChildren(
         yoga::Node* const node,
