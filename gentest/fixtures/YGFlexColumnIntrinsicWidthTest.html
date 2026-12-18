@@ -1,0 +1,329 @@
+<div id="percent_flex_basis_of_fractionally_growing_item_in_content_sized_column" data-errata="None"
+  style="height: 200px; align-items: flex-start;">
+  <div style="flex-basis: 45%; flex-grow: 0.5; flex-shrink: 1; min-height: 0; box-sizing: content-box;
+    padding-top: 50%; aspect-ratio: 2;"></div>
+  <div style="width: 180px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_ignores_flexed_height_of_only_item" data-errata="None"
+  style="height: 200px; align-items: flex-start;">
+  <div style="flex-basis: 45%; flex-grow: 0.5; flex-shrink: 1; min-height: 0; box-sizing: content-box;
+    padding-top: 50%; aspect-ratio: 2;"></div>
+</div>
+
+<div id="column_intrinsic_width_includes_measured_item_margin" data-errata="None"
+  style="width: max-content; height: 140px; align-items: flex-start; padding: 5px;">
+  <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="margin-left: 5px; margin-right: 5px;">XX XX XX XX</div>
+</div>
+
+<div id="column_intrinsic_width_can_transfer_authored_height" data-errata="None"
+  style="height: 150px; align-items: flex-start;">
+  <div style="height: 25px; flex-grow: 1; aspect-ratio: 2; margin-left: 5px;"></div>
+  <div style="width: 20px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_transfers_min_height" data-errata="None"
+  style="height: 80px; align-items: flex-start;">
+  <div style="min-height: 30px; flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_transfers_max_height" data-errata="None"
+  style="width: max-content; height: 80px; align-items: flex-start;">
+  <div style="max-height: 30px; flex-grow: 1; aspect-ratio: 2;">
+    <div style="width: 70px;"></div>
+  </div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_drives_stretch_basis" data-errata="None" style="height: 80px;">
+  <div style="flex-grow: 0.5; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_below_authored_maximum" data-errata="None"
+  style="max-width: 100px; height: 80px; align-items: flex-start;">
+  <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_honors_ratio_items_content_floor" data-errata="None"
+  style="height: 100px; align-items: flex-start;">
+  <div style="height: 30px; flex-grow: 1; aspect-ratio: 2;">
+    <div style="width: 70px; height: 5px;"></div>
+  </div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_keeps_nested_percentage_basis_provisional" data-errata="None"
+  style="height: 140px;">
+  <div style="flex-basis: 60px; align-self: flex-start; aspect-ratio: 2;"></div>
+  <div style="width: 80px; height: 20px;"></div>
+  <div style="flex-basis: 40px;">
+    <div style="flex-basis: 50%; padding-top: 5%;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_transfers_ratio_item_padding" data-errata="None"
+  style="height: 100px; align-items: flex-start;">
+  <div style="aspect-ratio: 2; padding: 10px;"></div>
+  <div style="width: 1px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_transfers_content_box_ratio_item_padding" data-errata="None"
+  style="height: 100px; align-items: flex-start;">
+  <div style="aspect-ratio: 2; padding: 10px; box-sizing: content-box;"></div>
+  <div style="width: 1px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_transfers_asymmetric_ratio_item_padding" data-errata="None"
+  style="height: 100px; align-items: flex-start;">
+  <div style="aspect-ratio: 2; padding-top: 15px; padding-left: 5px;"></div>
+  <div style="aspect-ratio: 2; padding-top: 6px; padding-right: 10px; box-sizing: content-box;"></div>
+  <div style="width: 1px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_lets_item_min_width_win" data-errata="None"
+  style="height: 80px; align-items: flex-start;">
+  <div style="width: 100px; min-width: 80px; max-width: 60px; height: 20px; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_of_stretched_nested_column" data-errata="None"
+  style="height: 150px;">
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_of_nested_column_in_row" data-errata="None"
+  style="flex-direction: row; height: 100px; align-items: flex-start;">
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+  <div style="width: 30px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_lets_ratio_item_min_height_win" data-errata="None"
+  style="height: 200px; align-items: flex-start;">
+  <div style="height: 100px; min-height: 80px; max-height: 60px; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_lets_root_min_width_win" data-errata="None"
+  style="min-width: 140px; max-width: 100px; height: 80px; align-items: flex-start;">
+  <div style="height: 100px; aspect-ratio: 2;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_resolves_percent_at_root_min_width" data-errata="None"
+  style="min-width: 140px; max-width: 100px; height: 80px; align-items: flex-start;">
+  <div style="height: 100px; aspect-ratio: 2;"></div>
+  <div style="width: 50%; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_includes_ratio_item_under_contents" data-errata="None"
+  style="height: 80px; align-items: flex-start;">
+  <div style="display: contents;">
+    <div style="display: contents;">
+      <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    </div>
+  </div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_matches_non_stretch_layout" data-errata="None"
+  style="height: 150px; align-items: flex-start;">
+  <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_matches_non_stretch_layout_with_maximum" data-errata="None"
+  style="height: 150px; align-items: flex-start;">
+  <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="height: 80px; max-width: 100px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_preserves_nested_max_content_request" data-errata="None"
+  style="width: 200px; height: 150px; align-items: flex-start;">
+  <div style="height: 80px; width: max-content; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_matches_deep_non_stretch_layout" data-errata="None"
+  style="height: 200px; align-items: flex-start;">
+  <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+  <div style="height: 100px;">
+    <div style="height: 80px; align-items: flex-start;">
+      <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+      <div style="width: 40px; height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_floors_fit_content_at_min_content" data-errata="None"
+  style="width: 30px; height: 150px; align-items: flex-start;">
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div style="width: 40px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_transfers_padding_into_fit_content_floor" data-errata="None"
+  style="width: 25px; height: 150px; align-items: flex-start;">
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="aspect-ratio: 2; padding: 10px;"></div>
+    <div style="width: 1px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_fits_between_content_bounds" data-errata="None"
+  style="width: 45px; height: 150px; align-items: flex-start;">
+  <div style="height: 80px; align-items: flex-start;">
+    <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+    <div>XX XX XX XX</div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_matches_nested_column_in_stretched_row" data-errata="None"
+  style="height: 150px;">
+  <div style="height: 100px; flex-direction: row;">
+    <div style="height: 80px; align-items: flex-start;">
+      <div style="flex-grow: 1; aspect-ratio: 2;"></div>
+      <div style="width: 40px; height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_keeps_ratio_grid_content_floor" data-errata="None"
+  style="height: 100px; align-items: flex-start;">
+  <div style="height: 30px; flex-grow: 1; aspect-ratio: 2;
+    display: grid; grid-template-columns: 160px;">
+    <div style="width: 10px; height: 5px;"></div>
+  </div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="column_intrinsic_width_transfers_nested_padding_into_fit_content_floor" data-errata="None"
+  style="width: 25px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 80px; align-items: flex-start;">
+      <div style="aspect-ratio: 2; padding: 10px;"></div>
+      <div style="width: 1px; height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_transfers_padding_through_column_wrapper" data-errata="None"
+  style="width: 25px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; align-items: flex-start;">
+      <div style="height: 80px; align-items: flex-start;">
+        <div style="aspect-ratio: 2; padding: 10px;"></div>
+        <div style="width: 1px; height: 20px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_transfers_padding_through_row_wrapper" data-errata="None"
+  style="width: 25px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; flex-direction: row; align-items: flex-start;">
+      <div style="height: 80px; align-items: flex-start;">
+        <div style="aspect-ratio: 2; padding: 10px;"></div>
+        <div style="width: 1px; height: 20px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Yoga's row layout gives the ratio item 20x20, where Chrome transfers the
+     item's padding through its aspect ratio to give 40x20 -->
+<div id="column_intrinsic_width_transfers_padding_of_ratio_item_in_row_wrapper" data-errata="None"
+  data-disabled="true"
+  style="width: 25px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; flex-direction: row; align-items: flex-start;">
+      <div style="aspect-ratio: 2; padding: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_transfers_padding_of_ratio_item_in_wrapping_column" data-errata="None"
+  style="width: 25px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; flex-wrap: wrap; align-items: flex-start;">
+      <div style="aspect-ratio: 2; padding: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_resolves_ratio_height_in_stretched_nested_column" data-errata="None"
+  style="width: 50px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; padding-top: 20px; padding-bottom: 20px; flex-direction: row;">
+      <div style="align-items: flex-start;">
+        <div style="height: 50%; aspect-ratio: 2;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_resolves_ratio_height_in_row_wrapper" data-errata="None"
+  style="width: 50px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; padding-top: 20px; padding-bottom: 20px; flex-direction: row;">
+      <div style="height: 50%; aspect-ratio: 2;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_resolves_percent_min_height_of_ratio_item" data-errata="None"
+  style="width: 400px; height: 800px; align-items: flex-start;">
+  <div style="height: 300px; padding-top: 100px;">
+    <div style="aspect-ratio: 1; min-height: 25%;"></div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_keeps_non_stretched_nested_height_indefinite" data-errata="None"
+  style="width: 50px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; padding-top: 20px; padding-bottom: 20px; flex-direction: row;">
+      <div style="align-self: flex-start; align-items: flex-start;">
+        <div style="height: 50%; aspect-ratio: 2;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="column_intrinsic_width_resolves_ratio_height_in_nested_stretch_size" data-errata="None"
+  style="width: 50px; height: 200px; align-items: flex-start;">
+  <div style="height: 150px; align-items: flex-start;">
+    <div style="height: 0; aspect-ratio: 2;"></div>
+    <div style="height: 100px; padding-top: 20px; padding-bottom: 20px; flex-direction: row;">
+      <div style="height: stretch; align-items: flex-start;">
+        <div style="height: 50%; aspect-ratio: 2;"></div>
+      </div>
+    </div>
+  </div>
+</div>

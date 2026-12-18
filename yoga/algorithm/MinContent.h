@@ -13,7 +13,9 @@
 
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
+#include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/FlexBasis.h>
+#include <yoga/algorithm/FlexColumnSizing.h>
 
 namespace facebook::yoga {
 
@@ -30,7 +32,8 @@ inline bool hasMemoizedMinContent(
           .minContentGeneration[yoga::to_underlying(axisDimension)];
   return memoizedGeneration == generationCount ||
       (memoizedGeneration != 0 &&
-       !isCacheStale(node, ownerDirection, generationCount));
+       !isCacheStale(
+           node, static_cast<uint8_t>(ownerDirection), generationCount));
 }
 
 // A min-content size, and whether the walk behind it resolved a percentage
@@ -65,6 +68,7 @@ inline MinContentSize leafMinContentSize(
 // The min-content of `node` that reading it gives, without writing to it: a
 // static value, an empty node's, or a memo that holds; none when the node has
 // to be measured or walked.
+template <bool columnAware = false>
 inline std::optional<MinContentSize> readMinContentMainSize(
     const yoga::Node* const node,
     const FlexDirection requestedAxis,
@@ -87,6 +91,12 @@ inline std::optional<MinContentSize> readMinContentMainSize(
     return MinContentSize{0.0f, false};
   }
 
+  if constexpr (columnAware) {
+    if (!node->hasMeasureFunc()) {
+      return std::nullopt;
+    }
+  }
+
   const Dimension axisDimension = dimension(requestedAxis);
   const LayoutResults& layout = node->getLayout();
   const auto axisIndex = yoga::to_underlying(axisDimension);
@@ -105,7 +115,22 @@ inline std::optional<MinContentSize> readMinContentMainSize(
       layout.minContentResolvesAgainstOwnerWidth(axisDimension)};
 }
 
-template <bool trackOwnerWidth>
+struct ColumnMinContentProbe {
+  LayoutData* layoutData;
+  uint32_t depth;
+  float stretchedHeight = YGUndefined;
+  // The height that the items' percentage minimum and maximum heights resolve
+  // against
+  float itemBoundsOwnerHeight = YGUndefined;
+};
+
+struct OrdinaryMinContentProbe {};
+
+template <bool columnAware>
+using MinContentProbe = std::
+    conditional_t<columnAware, ColumnMinContentProbe, OrdinaryMinContentProbe>;
+
+template <bool trackOwnerWidth, bool columnAware = false>
 inline std::conditional_t<trackOwnerWidth, MinContentSize, float>
 computeChildMinContentContribution(
     yoga::Node* node,
@@ -114,7 +139,8 @@ computeChildMinContentContribution(
     Direction direction,
     float ownerWidth,
     float ownerHeight,
-    uint32_t generationCount);
+    uint32_t generationCount,
+    MinContentProbe<columnAware> probe = {});
 
 // The content-box width of `node` under an owner whose content box is
 // `ownerWidth` wide: the width it states, else the owner's less its margins,
@@ -157,15 +183,63 @@ inline float contentWidthUnderOwner(
   return yoga::maxOrDefined(borderBoxWidth.unwrap() - paddingAndBorder, 0.0f);
 }
 
+inline float rowItemStretchedHeight(
+    const yoga::Node* row,
+    const yoga::Node* child,
+    Direction direction,
+    float rowInnerHeight) {
+  const auto axis = FlexDirection::Column;
+  if (yoga::isUndefined(rowInnerHeight) ||
+      (!isAutomaticCrossSize(child, axis) &&
+       !child->style().dimension(Dimension::Height).isStretch()) ||
+      child->style().aspectRatio().isDefined() ||
+      resolveChildAlignment(row, child) != Align::Stretch ||
+      child->style().flexStartMarginIsAuto(axis, direction) ||
+      child->style().flexEndMarginIsAuto(axis, direction)) {
+    return YGUndefined;
+  }
+  const auto childDirection = child->resolveDirection(direction);
+  const float padding =
+      paddingAndBorderForAxis(child, axis, childDirection, YGUndefined);
+  return calculateAvailableInnerDimension(
+             child,
+             childDirection,
+             Dimension::Height,
+             rowInnerHeight -
+                 child->style().computeMarginForAxis(axis, YGUndefined),
+             padding,
+             rowInnerHeight,
+             YGUndefined) +
+      padding;
+}
+
 // Measures or walks `node`, which the tree being laid out owns, and memoizes
 // the result.
+template <bool columnAware = false>
 inline MinContentSize measureOrWalkMinContentMainSize(
     yoga::Node* const node,
     const FlexDirection requestedAxis,
     const Direction ownerDirection,
     const float ownerWidth,
     const float ownerHeight,
-    const uint32_t generationCount) {
+    const uint32_t generationCount,
+    MinContentProbe<columnAware> probe = {}) {
+  if constexpr (columnAware) {
+    if (takesFlexColumnItemWidths(node) &&
+        canSizeFlexColumnFromItems(node, ownerDirection)) {
+      return {
+          measureFlexColumnContentFloor(
+              node,
+              ownerDirection,
+              ownerHeight,
+              probe.stretchedHeight,
+              *probe.layoutData,
+              probe.depth,
+              generationCount),
+          false};
+    }
+  }
+
   const bool wantRow = isRow(requestedAxis);
   LayoutResults& layout = node->getLayout();
   const auto axisIndex = yoga::to_underlying(dimension(requestedAxis));
@@ -216,6 +290,30 @@ inline MinContentSize measureOrWalkMinContentMainSize(
         : YGUndefined;
   }
 
+  float childOwnerHeight = ownerHeight;
+  if constexpr (columnAware) {
+    probe.depth++;
+    node->processDimensions();
+    const float borderBoxHeight = yoga::isDefined(probe.stretchedHeight)
+        ? probe.stretchedHeight
+        : node->getResolvedDimension(
+                  direction, Dimension::Height, ownerHeight, YGUndefined)
+              .unwrap();
+    childOwnerHeight = calculateAvailableInnerDimension(
+        node,
+        direction,
+        Dimension::Height,
+        borderBoxHeight,
+        paddingAndBorderForAxis(
+            node, FlexDirection::Column, direction, YGUndefined),
+        ownerHeight,
+        YGUndefined);
+    probe.itemBoundsOwnerHeight = isColumn(node->style().flexDirection()) &&
+            node->hasErrata(Errata::FlexItemPercentMinMaxAgainstContainerOwner)
+        ? ownerHeight
+        : childOwnerHeight;
+  }
+
   float minContent = 0.0f;
   size_t itemCount = 0;
   bool resolvesAgainstOwnerWidth = node->style().hasPercentPadding();
@@ -228,14 +326,22 @@ inline MinContentSize measureOrWalkMinContentMainSize(
     }
     itemCount++;
 
-    const MinContentSize child = computeChildMinContentContribution<true>(
-        node,
-        i,
-        requestedAxis,
-        direction,
-        childOwnerWidth,
-        ownerHeight,
-        generationCount);
+    if constexpr (columnAware) {
+      probe.stretchedHeight = childrenAddUp
+          ? rowItemStretchedHeight(
+                node, node->getChild(i), direction, childOwnerHeight)
+          : YGUndefined;
+    }
+    const MinContentSize child =
+        computeChildMinContentContribution<true, columnAware>(
+            node,
+            i,
+            requestedAxis,
+            direction,
+            childOwnerWidth,
+            childOwnerHeight,
+            generationCount,
+            probe);
     const float childSize = child.size +
         childStyle.computeMarginForAxis(requestedAxis, childOwnerWidth);
     minContent = childrenAddUp ? minContent + childSize
@@ -256,14 +362,19 @@ inline MinContentSize measureOrWalkMinContentMainSize(
       node->style().computeFlexEndPaddingAndBorder(
           requestedAxis, direction, ownerWidth);
 
-  layout.minContent[axisIndex] = minContent;
-  layout.minContentOwnerWidth[axisIndex] = ownerWidth;
-  layout.setMinContentResolvesAgainstOwnerWidth(
-      dimension(requestedAxis), resolvesAgainstOwnerWidth);
-  layout.minContentGeneration[axisIndex] = generationCount;
+  // An ordinary walk does not see corrected column floors, so it cannot
+  // reuse a container width found here
+  if constexpr (!columnAware) {
+    layout.minContent[axisIndex] = minContent;
+    layout.minContentOwnerWidth[axisIndex] = ownerWidth;
+    layout.setMinContentResolvesAgainstOwnerWidth(
+        dimension(requestedAxis), resolvesAgainstOwnerWidth);
+    layout.minContentGeneration[axisIndex] = generationCount;
+  }
   return {minContent, resolvesAgainstOwnerWidth};
 }
 
+template <bool columnAware>
 inline MinContentSize computeChildMinContentMainSize(
     yoga::Node* const node,
     const size_t index,
@@ -271,24 +382,27 @@ inline MinContentSize computeChildMinContentMainSize(
     const Direction ownerDirection,
     const float ownerWidth,
     const float ownerHeight,
-    const uint32_t generationCount) {
-  const std::optional<MinContentSize> read = readMinContentMainSize(
-      node->getChild(index),
-      requestedAxis,
-      ownerDirection,
-      ownerWidth,
-      generationCount);
+    const uint32_t generationCount,
+    const MinContentProbe<columnAware> probe) {
+  const std::optional<MinContentSize> read =
+      readMinContentMainSize<columnAware>(
+          node->getChild(index),
+          requestedAxis,
+          ownerDirection,
+          ownerWidth,
+          generationCount);
   if (read.has_value()) {
     return *read;
   }
   node->cloneChildIfNeeded(index);
-  return measureOrWalkMinContentMainSize(
+  return measureOrWalkMinContentMainSize<columnAware>(
       node->getChild(index),
       requestedAxis,
       ownerDirection,
       ownerWidth,
       ownerHeight,
-      generationCount);
+      generationCount,
+      probe);
 }
 
 // The size `style` states on `dimension`, as a border-box size. A percentage
@@ -314,7 +428,7 @@ inline FloatOptional statedSize(
 // its aspect ratio transfers from the size it states on the other axis
 // (css-sizing-4), within the minimum and maximum it states. A child that states
 // its size on `axis` is not measured, walked or cloned for it.
-template <bool trackOwnerWidth>
+template <bool trackOwnerWidth, bool columnAware>
 inline std::conditional_t<trackOwnerWidth, MinContentSize, float>
 computeChildMinContentContribution(
     yoga::Node* const node,
@@ -323,18 +437,44 @@ computeChildMinContentContribution(
     const Direction direction,
     const float ownerWidth,
     const float ownerHeight,
-    const uint32_t generationCount) {
+    const uint32_t generationCount,
+    const MinContentProbe<columnAware> probe) {
   // A clone made below has the same style.
   const Style& style = node->getChild(index)->style();
   MinContentSize contribution{0.0f, false};
   const FloatOptional stated =
       statedSize(style, direction, dimension(axis), ownerWidth);
+  if constexpr (columnAware) {
+    // Size an aspect-ratio item as a column sizes its own items, which
+    // resolves its percentage height and transfers its height bounds
+    if (isRow(axis) && stated.isUndefined() && style.hasAspectRatio()) {
+      node->cloneChildIfNeeded(index);
+      return MinContentSize{
+          columnItemBorderBoxWidth(
+              node->getChild(index),
+              direction,
+              ownerHeight,
+              probe.itemBoundsOwnerHeight,
+              true,
+              *probe.layoutData,
+              probe.depth,
+              generationCount),
+          false};
+    }
+  }
   if (stated.isDefined()) {
     contribution = {
         stated.unwrap(), trackOwnerWidth && style.hasPercentPadding()};
   } else {
-    contribution = computeChildMinContentMainSize(
-        node, index, axis, direction, ownerWidth, ownerHeight, generationCount);
+    contribution = computeChildMinContentMainSize<columnAware>(
+        node,
+        index,
+        axis,
+        direction,
+        ownerWidth,
+        ownerHeight,
+        generationCount,
+        probe);
     const FloatOptional aspectRatio = style.aspectRatio();
     const FloatOptional statedAcross = aspectRatio.isDefined()
         ? statedSize(

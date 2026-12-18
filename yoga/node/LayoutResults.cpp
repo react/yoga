@@ -20,7 +20,7 @@ bool LayoutResults::operator==(LayoutResults layout) const {
       yoga::inexactEquals(padding_, layout.padding_) &&
       direction() == layout.direction() &&
       hadOverflow() == layout.hadOverflow() &&
-      lastOwnerDirection == layout.lastOwnerDirection &&
+      cacheContext == layout.cacheContext &&
       configVersion == layout.configVersion &&
       nextCachedMeasurementsIndex == layout.nextCachedMeasurementsIndex &&
       cachedLayout == layout.cachedLayout &&
