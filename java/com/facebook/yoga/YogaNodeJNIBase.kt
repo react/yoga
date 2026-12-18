@@ -323,6 +323,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetFlexBasisPercentJNI(nativePointer, percent)
   }
 
+  override fun setFlexBasisCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetFlexBasisCalcJNI(nativePointer, points, percent)
+  }
+
   override fun setFlexBasisAuto() {
     YogaNative.jni_YGNodeStyleSetFlexBasisAutoJNI(nativePointer)
   }
@@ -350,6 +354,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetMarginPercentJNI(nativePointer, edge.intValue(), percent)
   }
 
+  override fun setMarginCalc(edge: YogaEdge, points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetMarginCalcJNI(nativePointer, edge.intValue(), points, percent)
+  }
+
   override fun setMarginAuto(edge: YogaEdge) {
     YogaNative.jni_YGNodeStyleSetMarginAutoJNI(nativePointer, edge.intValue())
   }
@@ -363,6 +371,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun setPaddingPercent(edge: YogaEdge, percent: Float) {
     YogaNative.jni_YGNodeStyleSetPaddingPercentJNI(nativePointer, edge.intValue(), percent)
+  }
+
+  override fun setPaddingCalc(edge: YogaEdge, points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetPaddingCalcJNI(nativePointer, edge.intValue(), points, percent)
   }
 
   override fun getBorder(edge: YogaEdge): Float =
@@ -383,6 +395,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetPositionPercentJNI(nativePointer, edge.intValue(), percent)
   }
 
+  override fun setPositionCalc(edge: YogaEdge, points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetPositionCalcJNI(nativePointer, edge.intValue(), points, percent)
+  }
+
   override fun setPositionAuto(edge: YogaEdge) {
     YogaNative.jni_YGNodeStyleSetPositionAutoJNI(nativePointer, edge.intValue())
   }
@@ -396,6 +412,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun setWidthPercent(percent: Float) {
     YogaNative.jni_YGNodeStyleSetWidthPercentJNI(nativePointer, percent)
+  }
+
+  override fun setWidthCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetWidthCalcJNI(nativePointer, points, percent)
   }
 
   override fun setWidthAuto() {
@@ -425,6 +445,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetHeightPercentJNI(nativePointer, percent)
   }
 
+  override fun setHeightCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetHeightCalcJNI(nativePointer, points, percent)
+  }
+
   override fun setHeightAuto() {
     YogaNative.jni_YGNodeStyleSetHeightAutoJNI(nativePointer)
   }
@@ -452,6 +476,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetMinWidthPercentJNI(nativePointer, percent)
   }
 
+  override fun setMinWidthCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetMinWidthCalcJNI(nativePointer, points, percent)
+  }
+
   override fun setMinWidthMaxContent() {
     YogaNative.jni_YGNodeStyleSetMinWidthMaxContentJNI(nativePointer)
   }
@@ -473,6 +501,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun setMinHeightPercent(percent: Float) {
     YogaNative.jni_YGNodeStyleSetMinHeightPercentJNI(nativePointer, percent)
+  }
+
+  override fun setMinHeightCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetMinHeightCalcJNI(nativePointer, points, percent)
   }
 
   override fun setMinHeightMaxContent() {
@@ -498,6 +530,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     YogaNative.jni_YGNodeStyleSetMaxWidthPercentJNI(nativePointer, percent)
   }
 
+  override fun setMaxWidthCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetMaxWidthCalcJNI(nativePointer, points, percent)
+  }
+
   override fun setMaxWidthMaxContent() {
     YogaNative.jni_YGNodeStyleSetMaxWidthMaxContentJNI(nativePointer)
   }
@@ -519,6 +555,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun setMaxHeightPercent(percent: Float) {
     YogaNative.jni_YGNodeStyleSetMaxHeightPercentJNI(nativePointer, percent)
+  }
+
+  override fun setMaxHeightCalc(points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetMaxHeightCalcJNI(nativePointer, points, percent)
   }
 
   override fun setMaxHeightMaxContent() {
@@ -837,6 +877,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun setGapPercent(gutter: YogaGutter, gapLength: Float) {
     YogaNative.jni_YGNodeStyleSetGapPercentJNI(nativePointer, gutter.intValue(), gapLength)
+  }
+
+  override fun setGapCalc(gutter: YogaGutter, points: Float, percent: Float) {
+    YogaNative.jni_YGNodeStyleSetGapCalcJNI(nativePointer, gutter.intValue(), points, percent)
   }
 
   public companion object {

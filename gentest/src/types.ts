@@ -10,6 +10,7 @@
 export type ValueWithUnit =
   | {type: 'points'; value: number}
   | {type: 'percent'; value: number}
+  | {type: 'calc'; points: number; percent: number}
   | {type: 'auto'}
   | {type: 'max-content'}
   | {type: 'fit-content'}

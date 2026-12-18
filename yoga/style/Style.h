@@ -358,7 +358,8 @@ class YG_EXPORT Style {
     if (handle.isUndefined()) {
       return FloatOptional{};
     }
-    FloatOptional value = resolve(handle, referenceLength);
+    FloatOptional value =
+        resolve<CalcRule::IndefiniteAsZero>(handle, referenceLength);
     if (boxSizing() == BoxSizing::BorderBox || !value.isDefined()) {
       return value;
     }
@@ -393,7 +394,8 @@ class YG_EXPORT Style {
     if (handle.isUndefined()) {
       return FloatOptional{};
     }
-    FloatOptional value = resolve(handle, referenceLength);
+    FloatOptional value =
+        resolve<CalcRule::NonNegative>(handle, referenceLength);
     if (boxSizing() == BoxSizing::BorderBox || !value.isDefined()) {
       return value;
     }
@@ -410,26 +412,28 @@ class YG_EXPORT Style {
   // axes, and a percentage size or size bound against the owner's size on its
   // own axis.
   bool resolvesAgainstOwnerWidth() const {
-    return (hasMargin_ && anyIsPercent(margin_)) ||
-        (hasPadding_ && anyIsPercent(padding_)) ||
-        dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
-        minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
-        maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();
+    return (hasMargin_ && anyHasPercentage(margin_)) ||
+        (hasPadding_ && anyHasPercentage(padding_)) ||
+        dimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage() ||
+        minDimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Width)].hasPercentage();
   }
 
   bool resolvesAgainstOwnerHeight() const {
-    return dimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
-        minDimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
-        maxDimensions_[yoga::to_underlying(Dimension::Height)].isPercent();
+    return dimensions_[yoga::to_underlying(Dimension::Height)]
+               .hasPercentage() ||
+        minDimensions_[yoga::to_underlying(Dimension::Height)]
+            .hasPercentage() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Height)].hasPercentage();
   }
 
   // Kept out of resolvesAgainstOwnerWidth(), which every cache lookup runs.
   bool hasPercentMargin() const {
-    return hasMargin_ && anyIsPercent(margin_);
+    return hasMargin_ && anyHasPercentage(margin_);
   }
 
   bool hasPercentPadding() const {
-    return hasPadding_ && anyIsPercent(padding_);
+    return hasPadding_ && anyHasPercentage(padding_);
   }
 
   bool hasPercentHorizontalPosition() const {
@@ -443,7 +447,7 @@ class YG_EXPORT Style {
           Edge::End,
           Edge::Horizontal,
           Edge::All}) {
-      if (position_[yoga::to_underlying(edge)].isPercent()) {
+      if (position_[yoga::to_underlying(edge)].hasPercentage()) {
         return true;
       }
     }
@@ -594,7 +598,8 @@ class YG_EXPORT Style {
     if (!hasMargin_) {
       return 0.0f;
     }
-    return resolve(computeMargin(flexStartEdge(axis), direction), widthSize)
+    return resolve<CalcRule::IndefiniteAsZero>(
+               computeMargin(flexStartEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
 
@@ -605,7 +610,7 @@ class YG_EXPORT Style {
     if (!hasMargin_) {
       return 0.0f;
     }
-    return resolve(
+    return resolve<CalcRule::IndefiniteAsZero>(
                computeMargin(inlineStartEdge(axis, direction), direction),
                widthSize)
         .unwrapOrDefault(0.0f);
@@ -618,7 +623,8 @@ class YG_EXPORT Style {
     if (!hasMargin_) {
       return 0.0f;
     }
-    return resolve(computeMargin(flexEndEdge(axis), direction), widthSize)
+    return resolve<CalcRule::IndefiniteAsZero>(
+               computeMargin(flexEndEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
 
@@ -629,7 +635,7 @@ class YG_EXPORT Style {
     if (!hasMargin_) {
       return 0.0f;
     }
-    return resolve(
+    return resolve<CalcRule::IndefiniteAsZero>(
                computeMargin(inlineEndEdge(axis, direction), direction),
                widthSize)
         .unwrapOrDefault(0.0f);
@@ -683,7 +689,8 @@ class YG_EXPORT Style {
       return 0.0f;
     }
     return maxOrDefined(
-        resolve(computePadding(flexStartEdge(axis), direction), widthSize)
+        resolve<CalcRule::IndefiniteAsZero>(
+            computePadding(flexStartEdge(axis), direction), widthSize)
             .unwrap(),
         0.0f);
   }
@@ -696,7 +703,7 @@ class YG_EXPORT Style {
       return 0.0f;
     }
     return maxOrDefined(
-        resolve(
+        resolve<CalcRule::IndefiniteAsZero>(
             computePadding(inlineStartEdge(axis, direction), direction),
             widthSize)
             .unwrap(),
@@ -711,7 +718,8 @@ class YG_EXPORT Style {
       return 0.0f;
     }
     return maxOrDefined(
-        resolve(computePadding(flexEndEdge(axis), direction), widthSize)
+        resolve<CalcRule::IndefiniteAsZero>(
+            computePadding(flexEndEdge(axis), direction), widthSize)
             .unwrap(),
         0.0f);
   }
@@ -724,7 +732,7 @@ class YG_EXPORT Style {
       return 0.0f;
     }
     return maxOrDefined(
-        resolve(
+        resolve<CalcRule::IndefiniteAsZero>(
             computePadding(inlineEndEdge(axis, direction), direction),
             widthSize)
             .unwrap(),
@@ -874,11 +882,11 @@ class YG_EXPORT Style {
   using Gutters = std::array<StyleValueHandle, ordinalCount<Gutter>()>;
 
   template <size_t N>
-  static inline bool anyIsPercent(
+  static inline bool anyHasPercentage(
       const std::array<StyleValueHandle, N>& handles) {
     return std::any_of(
         handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
-          return handle.isPercent();
+          return handle.hasPercentage();
         });
   }
 
@@ -1077,6 +1085,8 @@ class YG_EXPORT Style {
     }
   }
 
+  using CalcRule = StyleValuePool::CalcRule;
+
   /**
    * Internal resolution of a StyleValueHandle.
    *
@@ -1086,11 +1096,12 @@ class YG_EXPORT Style {
    * StyleLength/StyleSizeLength object on the stack during hot-path overhead
    * calculations.
    */
+  template <CalcRule calcRule = CalcRule::None>
   FloatOptional resolve(StyleValueHandle handle, float referenceLength) const {
     if (!handle.isResolvableLength()) {
       return FloatOptional{};
     }
-    return pool_.resolveLength(handle, referenceLength);
+    return pool_.resolveLength<calcRule>(handle, referenceLength);
   }
 
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
