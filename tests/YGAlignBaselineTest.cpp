@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
+#include <yoga/algorithm/Baseline.h>
+#include <yoga/node/Node.h>
 
 static float _baselineFunc(
     YGNodeConstRef /*node*/,
@@ -1149,3 +1151,59 @@ TEST(YogaTest, grid_align_baseline_of_item_that_wraps_in_its_column) {
 
   YGNodeFreeRecursive(root);
 }
+
+namespace facebook::yoga {
+namespace {
+
+void setMeasuredSize(Node& node, float width, float height) {
+  node.setLayoutMeasuredDimension(width, Dimension::Width);
+  node.setLayoutMeasuredDimension(height, Dimension::Height);
+}
+
+float baselineFromContext(
+    YGNodeConstRef node,
+    float /*width*/,
+    float /*height*/) {
+  return *static_cast<const float*>(resolveRef(node)->getContext());
+}
+
+TEST(YogaTest, calculate_baseline_ignores_children_after_first_line) {
+  Node root;
+  Node firstLineChild;
+  Node secondLineChild;
+  float secondLineBaseline = 3.0f;
+
+  setMeasuredSize(firstLineChild, 30.0f, 20.0f);
+  setMeasuredSize(secondLineChild, 30.0f, 10.0f);
+  firstLineChild.setLayoutPosition(4.0f, PhysicalEdge::Top);
+  secondLineChild.setLayoutPosition(100.0f, PhysicalEdge::Top);
+  secondLineChild.setLineIndex(1);
+  secondLineChild.setContext(&secondLineBaseline);
+  secondLineChild.setBaselineFunc(baselineFromContext);
+  secondLineChild.setIsReferenceBaseline(true);
+  root.setChildren({&firstLineChild, &secondLineChild});
+
+  EXPECT_FLOAT_EQ(24.0f, calculateBaseline(&root));
+}
+
+TEST(YogaTest, baseline_layout_requires_row_and_participating_child) {
+  Node root;
+  Node child;
+
+  root.style().setFlexDirection(FlexDirection::Row);
+  child.style().setAlignSelf(Align::Baseline);
+  root.setChildren({&child});
+
+  EXPECT_TRUE(isBaselineLayout(&root));
+
+  child.style().setPositionType(PositionType::Absolute);
+  EXPECT_FALSE(isBaselineLayout(&root));
+
+  child.style().setPositionType(PositionType::Relative);
+  root.style().setFlexDirection(FlexDirection::Column);
+  root.style().setAlignItems(Align::Baseline);
+  EXPECT_FALSE(isBaselineLayout(&root));
+}
+
+} // namespace
+} // namespace facebook::yoga
