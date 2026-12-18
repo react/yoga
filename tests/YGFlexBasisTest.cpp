@@ -285,6 +285,48 @@ TEST(
   YGConfigFree(config);
 }
 
+TEST(YogaTest, web_defaults_keep_legacy_fit_content_row_sizing_with_erratum) {
+  for (const bool keepLegacyRowSizing : {false, true}) {
+    SCOPED_TRACE(keepLegacyRowSizing);
+    YGConfigRef config = YGConfigNew();
+    YGConfigSetUseWebDefaults(config, true);
+    YGConfigSetExperimentalFeatureEnabled(
+        config, YGExperimentalFeatureWebFlexBasis, true);
+    YGConfigSetErrata(
+        config,
+        keepLegacyRowSizing ? YGErrataFitContentRowKeepsMaxContentWidth
+                            : YGErrataNone);
+
+    YGNodeRef root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(root, YGFlexDirectionColumn);
+    YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+    YGNodeStyleSetWidth(root, 200);
+
+    YGNodeRef row = YGNodeNewWithConfig(config);
+    YGNodeInsertChild(root, row, 0);
+
+    YGNodeRef text = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasis(text, 0);
+    YGNodeStyleSetFlexGrow(text, 1);
+    YGNodeStyleSetWidth(text, 160);
+    YGNodeStyleSetHeight(text, 10);
+    YGNodeInsertChild(row, text, 0);
+
+    YGNodeRef action = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(action, 40);
+    YGNodeStyleSetHeight(action, 10);
+    YGNodeInsertChild(row, action, 1);
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(keepLegacyRowSizing ? 40 : 200, YGNodeLayoutGetWidth(row));
+    EXPECT_FLOAT_EQ(keepLegacyRowSizing ? 0 : 160, YGNodeLayoutGetLeft(action));
+    EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(action));
+
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+}
+
 TEST(YogaTest, row_contributions_use_config_after_child_cloning) {
   for (const bool initiallyEnabled : {false, true}) {
     SCOPED_TRACE(initiallyEnabled);
