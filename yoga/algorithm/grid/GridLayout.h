@@ -33,6 +33,19 @@ void calculateGridLayoutInternal(
     uint32_t depth,
     uint32_t generationCount);
 
+// The min-content size of grid container `node` along `axis`, for the
+// min-content walk, which it memoizes as the walk does. A grid container's
+// min-content size is the size of its tracks under a min-content constraint,
+// which only grid layout can find. Its max-content size stands in for it: in
+// the inline axis that is no smaller, so nothing becomes narrower than the
+// grid's tracks.
+float measureGridMinContent(
+    yoga::Node* node,
+    FlexDirection axis,
+    Direction ownerDirection,
+    float ownerWidth,
+    uint32_t generationCount);
+
 class TrackSizing;
 
 // boundAxis() for a content-box size. The min and max dimensions and the

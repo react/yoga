@@ -85,6 +85,39 @@ GridTrackList explicitGridTracks(
       coverSize);
 }
 
+float measureGridMinContent(
+    yoga::Node* const node,
+    const FlexDirection axis,
+    const Direction ownerDirection,
+    const float ownerWidth,
+    const uint32_t generationCount) {
+  // The walk carries no layout statistics, so this measurement is not counted
+  // in them, as the walk's measure callbacks are not, and it passes a depth
+  // below the root's, which is all that a measurement reads of the depth.
+  LayoutData layoutData{};
+  calculateLayoutInternal(
+      node,
+      YGUndefined,
+      YGUndefined,
+      ownerDirection,
+      SizingMode::MaxContent,
+      SizingMode::MaxContent,
+      ownerWidth,
+      YGUndefined,
+      /* performLayout */ false,
+      LayoutPassReason::kMeasureChild,
+      layoutData,
+      /* depth */ 2,
+      generationCount);
+  LayoutResults& layout = node->getLayout();
+  const auto axisIndex = yoga::to_underlying(dimension(axis));
+  layout.minContent[axisIndex] = layout.measuredDimension(dimension(axis));
+  layout.minContentOwnerWidth[axisIndex] = ownerWidth;
+  layout.setMinContentResolvesAgainstOwnerWidth(dimension(axis), true);
+  layout.minContentGeneration[axisIndex] = generationCount;
+  return layout.minContent[axisIndex];
+}
+
 void calculateGridLayoutInternal(
     Node* node,
     float availableWidth,

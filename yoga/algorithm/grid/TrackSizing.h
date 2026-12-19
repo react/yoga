@@ -129,6 +129,8 @@ class TrackSizing {
   // among those an item spans, by their sizing function for the affected size
   enum class AffectedTracks {
     Intrinsic,
+    // The min-content and max-content minimums
+    ContentBased,
     MaxContent,
     // The max-content maximums, without the fit-content() tracks that have
     // reached their limit
@@ -177,9 +179,11 @@ class TrackSizing {
       AffectedSize affectedSizeType,
       AffectedTracks affectedTracks);
 
+  // `affectedTracks` selects the minimum sizing functions eligible for growth
   void distributeSpaceToFlexibleTracksForItems(
       Dimension dimension,
-      const std::vector<ItemSizeContribution>& gridItemSizeContributions);
+      const std::vector<ItemSizeContribution>& gridItemSizeContributions,
+      AffectedTracks affectedTracks);
 
   void maximizeTrackSizes(Dimension dimension);
 
@@ -206,6 +210,12 @@ class TrackSizing {
       const GridItem& item,
       Dimension dimension,
       const ItemConstraint& constraints);
+
+  // The width the item states, or else the min-content width of its content,
+  // without its margins
+  float itemMinContentWidth(
+      const GridItem& item,
+      const ItemConstraint& itemConstraints);
 
   float minContentContribution(
       const GridItem& item,
@@ -254,8 +264,7 @@ class TrackSizing {
       float referenceLength);
 
   // Whether a max track sizing function takes max-content contributions.
-  // `auto` and `fit-content()` are treated as `max-content` there, which with
-  // no `min-content` is every intrinsic one.
+  // `auto` and `fit-content()` are treated as `max-content` there.
   static bool isMaxContentMaximum(
       const StyleSizeLength& sizingFunction,
       float referenceLength);

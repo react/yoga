@@ -79,7 +79,10 @@ YGSize IntrinsicSizeMeasure(
   if (widthMode == YGMeasureModeExactly) {
     measuredWidth = width;
   } else if (widthMode == YGMeasureModeAtMost) {
-    measuredWidth = std::min((float)innerText.size() * widthPerChar, width);
+    // A width of at most zero asks for the min-content width
+    measuredWidth = width <= 0
+        ? longestWordWidth(innerText, widthPerChar)
+        : std::min((float)innerText.size() * widthPerChar, width);
   } else {
     measuredWidth = (float)innerText.size() * widthPerChar;
   }
