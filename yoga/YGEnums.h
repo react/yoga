@@ -32,6 +32,15 @@ YG_ENUM_DECL(
     YGBoxSizingContentBox)
 
 YG_ENUM_DECL(
+    YGClear,
+    YGClearNone,
+    YGClearLeft,
+    YGClearRight,
+    YGClearBoth,
+    YGClearInlineStart,
+    YGClearInlineEnd)
+
+YG_ENUM_DECL(
     YGDimension,
     YGDimensionWidth,
     YGDimensionHeight)
@@ -48,7 +57,9 @@ YG_ENUM_DECL(
     YGDisplayNone,
     YGDisplayContents,
     YGDisplayGrid,
-    YGDisplayGridLanes)
+    YGDisplayGridLanes,
+    YGDisplayBlock,
+    YGDisplayFlowRoot)
 
 YG_ENUM_DECL(
     YGEdge,
@@ -94,6 +105,14 @@ YG_ENUM_DECL(
     YGFlexDirectionColumnReverse,
     YGFlexDirectionRow,
     YGFlexDirectionRowReverse)
+
+YG_ENUM_DECL(
+    YGFloatSide,
+    YGFloatSideNone,
+    YGFloatSideLeft,
+    YGFloatSideRight,
+    YGFloatSideInlineStart,
+    YGFloatSideInlineEnd)
 
 YG_ENUM_DECL(
     YGGridAutoFlow,
