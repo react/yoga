@@ -38,6 +38,15 @@ YGNodeStyleSetGridTemplateColumn(node, 0, YGGridTrackTypeMaxContent, 0);
 YGNodeStyleSetGridTemplateColumn(node, 1, YGGridTrackTypeFitContent, 200);
 ```
 
+An `auto` or `fr` column is at least as wide as the min-content width of its
+items and grows from there as far as the container has room, so text in it wraps
+when the grid is narrow. An item's min-content width is the width it sets, or
+else that of its content. For a node with a measure function, Yoga asks the
+function for its size at a width of at most 0, which a text answers with the
+width of its longest word, unless the node has a min-content measure function
+(`YGNodeSetMinContentMeasureFunc`) or a min-content width
+(`YGNodeSetMinContentWidth`).
+
 ## Repeating tracks
 
 `repeat(<integer>, ...)` has no API of its own: write the tracks out as many
@@ -143,10 +152,12 @@ their `grid-column` or `grid-row` lines, as in a grid.
 Yoga's grid leaves these parts of the specifications out, or differs from
 browsers in them:
 
-- **Content that can wrap does not shrink a track.** An item's min-content size
-  is measured as its max-content size, so a column of text is as wide as the
-  text on one line if the grid's tracks allow it, where a browser wraps the text
-  to fit the grid.
+- **A grid inside a grid item, or inside a flex item, counts at its max-content
+  size** when the item's min-content size is found, so text in the inner grid
+  does not let the outer track shrink.
+- **A grid in a row wraps its text at the row's width**, as a flex container
+  there does, where a browser keeps a flex item that does not shrink at its
+  max-content width.
 - **Absolutely positioned children** are positioned against the grid container,
   not against the grid area their lines name.
 - There are no named lines and no subgrid.
@@ -164,8 +175,22 @@ browsers in them:
 - In grid lanes there is no `fit-tolerance`: tracks tie only when their items
   end at exactly the same position, where browsers by default treat positions
   within `1em` of the shortest as equal.
-- In the stacking axis of grid lanes, items are placed at the start whatever
-  their alignment.
+- In the stacking axis of grid lanes, `center`, `end` and auto margins move an
+  item into the space after it. For the last item of a track that space ends
+  at the end of the container's content box when the container has a definite
+  size in that axis, as in Chrome, and otherwise at the end of the longest
+  track, whatever `min-height` and `max-height` then make the container's
+  height. Yoga takes the height a flex container gives a grid lanes container
+  as definite. So when `min-height` or `flex-grow` makes it taller than its
+  content inside a flex container of auto height, Yoga aligns its last items
+  to the end of its content box, and Chrome to the end of the longest track.
+- In the stacking axis of grid lanes, `stretch` leaves an item at the start.
+  It is Yoga's default and stands for CSS's `normal`, which does not stretch
+  there. Chrome stretches an auto-sized item that asks for `stretch`
+  explicitly, as the CSS Working Group resolved
+  ([csswg-drafts#10275](https://github.com/w3c/csswg-drafts/issues/10275),
+  [#13950](https://github.com/w3c/csswg-drafts/issues/13950)). `align-content`
+  has no effect in that axis.
 - In grid lanes an item's outer size in the stacking axis is not floored at
   zero: negative margins larger than the item move the end of its tracks back,
   where the draft leaves it in place.
