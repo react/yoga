@@ -422,6 +422,18 @@ static void jni_YGNodeCopyStyleJNI(
       JNIEnv* /*env*/, jobject /*obj*/, jlong nativePointer, jfloat value) { \
     YGNodeStyleSet##name##Percent(                                           \
         _jlong2YGNodeRef(nativePointer), static_cast<float>(value));         \
+  }                                                                          \
+                                                                             \
+  static void jni_YGNodeStyleSet##name##CalcJNI(                             \
+      JNIEnv* /*env*/,                                                       \
+      jobject /*obj*/,                                                       \
+      jlong nativePointer,                                                   \
+      jfloat points,                                                         \
+      jfloat percent) {                                                      \
+    YGNodeStyleSet##name##Calc(                                              \
+        _jlong2YGNodeRef(nativePointer),                                     \
+        static_cast<float>(points),                                          \
+        static_cast<float>(percent));                                        \
   }
 
 #define YG_NODE_JNI_STYLE_UNIT_PROP_AUTO(name)                   \
@@ -483,6 +495,20 @@ static void jni_YGNodeCopyStyleJNI(
         _jlong2YGNodeRef(nativePointer),                                  \
         static_cast<YGEdge>(edge),                                        \
         static_cast<float>(value));                                       \
+  }                                                                       \
+                                                                          \
+  static void jni_YGNodeStyleSet##name##CalcJNI(                          \
+      JNIEnv* /*env*/,                                                    \
+      jobject /*obj*/,                                                    \
+      jlong nativePointer,                                                \
+      jint edge,                                                          \
+      jfloat points,                                                      \
+      jfloat percent) {                                                   \
+    YGNodeStyleSet##name##Calc(                                           \
+        _jlong2YGNodeRef(nativePointer),                                  \
+        static_cast<YGEdge>(edge),                                        \
+        static_cast<float>(points),                                       \
+        static_cast<float>(percent));                                     \
   }
 
 #define YG_NODE_JNI_STYLE_EDGE_UNIT_PROP_AUTO(name)                       \
@@ -558,6 +584,22 @@ static void jni_YGNodeStyleSetMarginPercentJNI(
       yogaNodeRef, static_cast<YGEdge>(edge), static_cast<float>(percent));
 }
 
+static void jni_YGNodeStyleSetMarginCalcJNI(
+    JNIEnv* /*env*/,
+    jobject /*obj*/,
+    jlong nativePointer,
+    jint edge,
+    jfloat points,
+    jfloat percent) {
+  YGNodeRef yogaNodeRef = _jlong2YGNodeRef(nativePointer);
+  YGNodeEdges{yogaNodeRef}.add(YGNodeEdges::MARGIN).setOn(yogaNodeRef);
+  YGNodeStyleSetMarginCalc(
+      yogaNodeRef,
+      static_cast<YGEdge>(edge),
+      static_cast<float>(points),
+      static_cast<float>(percent));
+}
+
 static void jni_YGNodeStyleSetMarginAutoJNI(
     JNIEnv* /*env*/,
     jobject /*obj*/,
@@ -603,6 +645,22 @@ static void jni_YGNodeStyleSetPaddingPercentJNI(
   YGNodeEdges{yogaNodeRef}.add(YGNodeEdges::PADDING).setOn(yogaNodeRef);
   YGNodeStyleSetPaddingPercent(
       yogaNodeRef, static_cast<YGEdge>(edge), static_cast<float>(percent));
+}
+
+static void jni_YGNodeStyleSetPaddingCalcJNI(
+    JNIEnv* /*env*/,
+    jobject /*obj*/,
+    jlong nativePointer,
+    jint edge,
+    jfloat points,
+    jfloat percent) {
+  YGNodeRef yogaNodeRef = _jlong2YGNodeRef(nativePointer);
+  YGNodeEdges{yogaNodeRef}.add(YGNodeEdges::PADDING).setOn(yogaNodeRef);
+  YGNodeStyleSetPaddingCalc(
+      yogaNodeRef,
+      static_cast<YGEdge>(edge),
+      static_cast<float>(points),
+      static_cast<float>(percent));
 }
 
 static jfloat jni_YGNodeStyleGetBorderJNI(
@@ -848,6 +906,20 @@ static void jni_YGNodeStyleSetGapPercentJNI(
       _jlong2YGNodeRef(nativePointer),
       static_cast<YGGutter>(gutter),
       static_cast<float>(gapLength));
+}
+
+static void jni_YGNodeStyleSetGapCalcJNI(
+    JNIEnv* /*env*/,
+    jobject /*obj*/,
+    jlong nativePointer,
+    jint gutter,
+    jfloat points,
+    jfloat percent) {
+  YGNodeStyleSetGapCalc(
+      _jlong2YGNodeRef(nativePointer),
+      static_cast<YGGutter>(gutter),
+      static_cast<float>(points),
+      static_cast<float>(percent));
 }
 
 // Yoga specific properties, not compatible with flexbox specification
@@ -1212,6 +1284,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetFlexBasisPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetFlexBasisPercentJNI},
+    {"jni_YGNodeStyleSetFlexBasisCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetFlexBasisCalcJNI},
     {"jni_YGNodeStyleSetFlexBasisAutoJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetFlexBasisAutoJNI},
@@ -1233,6 +1308,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetMarginPercentJNI",
      "(JIF)V",
      (void*)jni_YGNodeStyleSetMarginPercentJNI},
+    {"jni_YGNodeStyleSetMarginCalcJNI",
+     "(JIFF)V",
+     (void*)jni_YGNodeStyleSetMarginCalcJNI},
     {"jni_YGNodeStyleSetMarginAutoJNI",
      "(JI)V",
      (void*)jni_YGNodeStyleSetMarginAutoJNI},
@@ -1245,6 +1323,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetPaddingPercentJNI",
      "(JIF)V",
      (void*)jni_YGNodeStyleSetPaddingPercentJNI},
+    {"jni_YGNodeStyleSetPaddingCalcJNI",
+     "(JIFF)V",
+     (void*)jni_YGNodeStyleSetPaddingCalcJNI},
     {"jni_YGNodeStyleGetBorderJNI",
      "(JI)F",
      (void*)jni_YGNodeStyleGetBorderJNI},
@@ -1260,6 +1341,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetPositionPercentJNI",
      "(JIF)V",
      (void*)jni_YGNodeStyleSetPositionPercentJNI},
+    {"jni_YGNodeStyleSetPositionCalcJNI",
+     "(JIFF)V",
+     (void*)jni_YGNodeStyleSetPositionCalcJNI},
     {"jni_YGNodeStyleSetPositionAutoJNI",
      "(JI)V",
      (void*)jni_YGNodeStyleSetPositionAutoJNI},
@@ -1268,6 +1352,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetWidthPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetWidthPercentJNI},
+    {"jni_YGNodeStyleSetWidthCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetWidthCalcJNI},
     {"jni_YGNodeStyleSetWidthAutoJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetWidthAutoJNI},
@@ -1287,6 +1374,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetHeightPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetHeightPercentJNI},
+    {"jni_YGNodeStyleSetHeightCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetHeightCalcJNI},
     {"jni_YGNodeStyleSetHeightAutoJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetHeightAutoJNI},
@@ -1308,6 +1398,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetMinWidthPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetMinWidthPercentJNI},
+    {"jni_YGNodeStyleSetMinWidthCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetMinWidthCalcJNI},
     {"jni_YGNodeStyleSetMinWidthMaxContentJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetMinWidthMaxContentJNI},
@@ -1326,6 +1419,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetMinHeightPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetMinHeightPercentJNI},
+    {"jni_YGNodeStyleSetMinHeightCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetMinHeightCalcJNI},
     {"jni_YGNodeStyleSetMinHeightMaxContentJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetMinHeightMaxContentJNI},
@@ -1344,6 +1440,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetMaxWidthPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetMaxWidthPercentJNI},
+    {"jni_YGNodeStyleSetMaxWidthCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetMaxWidthCalcJNI},
     {"jni_YGNodeStyleSetMaxWidthMaxContentJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetMaxWidthMaxContentJNI},
@@ -1362,6 +1461,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetMaxHeightPercentJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetMaxHeightPercentJNI},
+    {"jni_YGNodeStyleSetMaxHeightCalcJNI",
+     "(JFF)V",
+     (void*)jni_YGNodeStyleSetMaxHeightCalcJNI},
     {"jni_YGNodeStyleSetMaxHeightMaxContentJNI",
      "(J)V",
      (void*)jni_YGNodeStyleSetMaxHeightMaxContentJNI},
@@ -1403,6 +1505,9 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetGapPercentJNI",
      "(JIF)V",
      (void*)jni_YGNodeStyleSetGapPercentJNI},
+    {"jni_YGNodeStyleSetGapCalcJNI",
+     "(JIFF)V",
+     (void*)jni_YGNodeStyleSetGapCalcJNI},
     {"jni_YGNodeSetHasBaselineFuncJNI",
      "(JZ)V",
      (void*)jni_YGNodeSetHasBaselineFuncJNI},

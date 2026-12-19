@@ -10,6 +10,7 @@
 export type ValueWithUnit =
   | {type: 'points'; value: number}
   | {type: 'percent'; value: number}
+  | {type: 'calc'; points: number; percent: number}
   | {type: 'auto'}
   | {type: 'max-content'}
   | {type: 'fit-content'}
@@ -20,6 +21,7 @@ export type GridTrackValue =
   | {type: 'auto'}
   | {type: 'points'; value: number}
   | {type: 'percent'; value: number}
+  | {type: 'calc'; points: number; percent: number}
   | {type: 'fr'; value: number}
   | {type: 'max-content'}
   | {type: 'fit-content'; value: number};

@@ -8,8 +8,9 @@ import Playground from '@site/src/components/Playground';
 
 These properties set the maximum and minimum size constraints of a node.
 They have higher priority than all other properties and will always be respected.
-Constraints can be specified as either absolute pixel values or as percentages of their
-[containing block's](/docs/advanced/containing-block) size. By default all these constraints are `undefined`.
+Constraints can be specified as absolute pixel values, as percentages of their
+[containing block's](/docs/advanced/containing-block) size, or as a [calc length](/docs/styling/calc) that sums the two.
+By default all these constraints are `undefined`.
 
 <Playground code={`<Layout config={{useWebDefaults: false}}>
   <Node

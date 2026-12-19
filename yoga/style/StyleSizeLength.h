@@ -9,6 +9,7 @@
 
 #include <yoga/enums/Unit.h>
 #include <yoga/numeric/FloatOptional.h>
+#include <yoga/style/StyleLengthUnit.h>
 
 namespace facebook::yoga {
 
@@ -56,6 +57,17 @@ class StyleSizeLength {
         : StyleSizeLength{FloatOptional{limit}, Unit::FitContent};
   }
 
+  // calc(<points>px + <percent>%): what a math expression simplifies to when
+  // it only adds, subtracts, and multiplies or divides by numbers (css-values-4
+  // §10.10.1). It stays a percentage when `percent` is zero (css-sizing-3
+  // §5.2.1).
+  constexpr static StyleSizeLength calc(float points, float percent) {
+    return yoga::isUndefined(points) || yoga::isinf(points) ||
+            yoga::isUndefined(percent) || yoga::isinf(percent)
+        ? undefined()
+        : StyleSizeLength{points, percent};
+  }
+
   constexpr static StyleSizeLength ofAuto() {
     return StyleSizeLength{{}, Unit::Auto};
   }
@@ -77,23 +89,23 @@ class StyleSizeLength {
   }
 
   constexpr bool isAuto() const {
-    return unit_ == Unit::Auto;
+    return unit_.is(Unit::Auto);
   }
 
   constexpr bool isMaxContent() const {
-    return unit_ == Unit::MaxContent;
+    return unit_.is(Unit::MaxContent);
   }
 
   constexpr bool isFitContent() const {
-    return unit_ == Unit::FitContent;
+    return unit_.is(Unit::FitContent);
   }
 
   constexpr bool isStretch() const {
-    return unit_ == Unit::Stretch;
+    return unit_.is(Unit::Stretch);
   }
 
   constexpr bool isUndefined() const {
-    return unit_ == Unit::Undefined;
+    return unit_.is(Unit::Undefined);
   }
 
   constexpr bool isDefined() const {
@@ -101,45 +113,62 @@ class StyleSizeLength {
   }
 
   constexpr bool isPoints() const {
-    return unit_ == Unit::Point;
+    return unit_.is(Unit::Point);
   }
 
   constexpr bool isPercent() const {
-    return unit_ == Unit::Percent;
+    return unit_.is(Unit::Percent);
   }
 
+  constexpr bool isCalc() const {
+    return unit_.isCalc();
+  }
+
+  // Whether the length depends on the reference length it resolves against
+  constexpr bool hasPercentage() const {
+    return unit_.hasPercentage();
+  }
+
+  // The number of points or percent. A calc has two, so it has none here.
   constexpr FloatOptional value() const {
-    return value_;
+    return isCalc() ? FloatOptional{} : value_;
+  }
+
+  constexpr float calcPoints() const {
+    return value_.unwrap();
+  }
+
+  constexpr float calcPercent() const {
+    return unit_.calcPercent();
   }
 
   constexpr FloatOptional resolve(float referenceLength) const {
-#ifdef __clang__
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wswitch-enum"
-#endif
-    switch (unit_) {
-#ifdef __clang__
-#pragma clang diagnostic pop
-#endif
-      case Unit::Point:
-        return value_;
-      case Unit::Percent:
-        return FloatOptional{value_.unwrap() * referenceLength * 0.01f};
-      default:
-        return FloatOptional{};
+    if (!unit_.isResolvable()) {
+      return FloatOptional{};
     }
+    if (isPoints()) {
+      return value_;
+    }
+    if (isPercent()) {
+      return FloatOptional{value_.unwrap() * referenceLength * 0.01f};
+    }
+    // A size cannot be negative, and a math function's result is clamped
+    // to the range its property allows (css-values-4 §10.12)
+    const float value =
+        value_.unwrap() + calcPercent() * referenceLength * 0.01f;
+    return FloatOptional{value < 0.0f ? 0.0f : value};
   }
 
   explicit constexpr operator YGValue() const {
-    return YGValue{value_.unwrap(), unscopedEnum(unit_)};
+    return YGValue{value().unwrap(), unscopedEnum(unit_.unit())};
   }
 
   constexpr bool operator==(const StyleSizeLength& rhs) const {
-    return value_ == rhs.value_ && unit_ == rhs.unit_;
+    return unit_ == rhs.unit_ && value_ == rhs.value_;
   }
 
-  constexpr bool inexactEquals(const StyleSizeLength& other) const {
-    return unit_ == other.unit_ &&
+  bool inexactEquals(const StyleSizeLength& other) const {
+    return unit_.inexactEquals(other.unit_) &&
         facebook::yoga::inexactEquals(value_, other.value_);
   }
 
@@ -149,8 +178,11 @@ class StyleSizeLength {
   constexpr StyleSizeLength(FloatOptional value, Unit unit)
       : value_(value), unit_(unit) {}
 
+  constexpr StyleSizeLength(float points, float percent)
+      : value_(points), unit_(percent) {}
+
   FloatOptional value_{};
-  Unit unit_{Unit::Undefined};
+  StyleLengthUnit unit_{Unit::Undefined};
 };
 
 inline bool inexactEquals(const StyleSizeLength& a, const StyleSizeLength& b) {
