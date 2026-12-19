@@ -227,6 +227,56 @@ TEST_F(EventTest, layout_events_counts_cache_hits_multi_node_layout) {
   ASSERT_EQ(layoutData.cachedMeasures, 4);
 }
 
+// A block that handed floats up is laid out each time its owner is. Once it
+// cannot hand any up it is cached again.
+TEST_F(EventTest, block_that_handed_floats_up_is_cached_once_it_cannot) {
+  auto root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayBlock);
+  YGNodeStyleSetWidth(root, 100);
+  auto parent = YGNodeNew();
+  YGNodeStyleSetDisplay(parent, YGDisplayBlock);
+  YGNodeInsertChild(root, parent, 0);
+  auto floated = YGNodeNew();
+  YGNodeStyleSetFloatSide(floated, YGFloatSideLeft);
+  YGNodeStyleSetWidth(floated, 50);
+  YGNodeStyleSetHeight(floated, 40);
+  YGNodeInsertChild(parent, floated, 0);
+  auto sibling = YGNodeNew();
+  YGNodeStyleSetHeight(sibling, 10);
+  YGNodeInsertChild(root, sibling, 1);
+
+  const auto layoutsOfParent = [&]() {
+    events.clear();
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    return std::count_if(events.begin(), events.end(), [&](auto& event) {
+      return event.type == Event::NodeLayout && event.node == parent &&
+          event.template data<Event::NodeLayout>().layoutType ==
+          LayoutType::kLayout;
+    });
+  };
+
+  ASSERT_GT(layoutsOfParent(), 0);
+  YGNodeStyleSetHeight(sibling, 20);
+  ASSERT_GT(layoutsOfParent(), 0);
+
+  YGNodeStyleSetDisplay(parent, YGDisplayFlex);
+  ASSERT_GT(layoutsOfParent(), 0);
+  YGNodeStyleSetHeight(sibling, 30);
+  ASSERT_EQ(layoutsOfParent(), 0);
+
+  // The same holds for a block that stays in the flow but has no children
+  // left, which block layout never reaches.
+  YGNodeStyleSetDisplay(parent, YGDisplayBlock);
+  ASSERT_GT(layoutsOfParent(), 0);
+  YGNodeRemoveChild(parent, floated);
+  ASSERT_GT(layoutsOfParent(), 0);
+  YGNodeStyleSetHeight(sibling, 40);
+  ASSERT_EQ(layoutsOfParent(), 0);
+
+  YGNodeFree(floated);
+  YGNodeFreeRecursive(root);
+}
+
 TEST_F(EventTest, layout_events_has_max_measure_cache) {
   auto root = YGNodeNew();
   auto a = YGNodeNew();
