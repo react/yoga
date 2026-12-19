@@ -115,6 +115,20 @@ YG_EXPORT YGValue YGNodeStyleGetGap(YGNodeConstRef node, YGGutter gutter);
 YG_EXPORT void YGNodeStyleSetBoxSizing(YGNodeRef node, YGBoxSizing boxSizing);
 YG_EXPORT YGBoxSizing YGNodeStyleGetBoxSizing(YGNodeConstRef node);
 
+/**
+ * CSS `float`. Applies to the children of a block container
+ * (`YGDisplayBlock`, `YGDisplayFlowRoot`); it is ignored elsewhere, as CSS
+ * ignores it on flex items.
+ */
+YG_EXPORT void YGNodeStyleSetFloatSide(YGNodeRef node, YGFloatSide floatSide);
+YG_EXPORT YGFloatSide YGNodeStyleGetFloatSide(YGNodeConstRef node);
+
+/**
+ * CSS `clear`. Applies to the children of a block container.
+ */
+YG_EXPORT void YGNodeStyleSetClear(YGNodeRef node, YGClear clear);
+YG_EXPORT YGClear YGNodeStyleGetClear(YGNodeConstRef node);
+
 YG_EXPORT void YGNodeStyleSetWidth(YGNodeRef node, float width);
 YG_EXPORT void YGNodeStyleSetWidthPercent(YGNodeRef node, float width);
 YG_EXPORT void YGNodeStyleSetWidthAuto(YGNodeRef node);

@@ -179,6 +179,10 @@ public interface YogaProps {
 
   public var boxSizing: YogaBoxSizing
 
+  public var floatSide: YogaFloatSide
+
+  public var clear: YogaClear
+
   /* Read-only properties - getter only, or setter has different type/name */
 
   public val styleDirection: YogaDirection
