@@ -648,3 +648,188 @@ TEST(YogaTest, sole_fractional_item_refreshes_basis_after_earlier_measure) {
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
+
+TEST(YogaTest, wrapping_row_breaks_line_using_single_flex_child_basis) {
+  const auto config = YGConfigNew();
+
+  // Single flexible item before a fixed sibling overflows 300 (200 + 150).
+  {
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(row, 300);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(row, YGWrapWrap);
+
+    const auto first = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexGrow(first, 1);
+    YGNodeStyleSetFlexShrink(first, 1);
+    YGNodeStyleSetFlexBasis(first, 200);
+    YGNodeStyleSetHeight(first, 20);
+    YGNodeInsertChild(row, first, 0);
+
+    const auto second = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(second, 150);
+    YGNodeStyleSetHeight(second, 20);
+    YGNodeInsertChild(row, second, 1);
+
+    YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(first));
+    EXPECT_FLOAT_EQ(300, YGNodeLayoutGetWidth(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(second));
+    EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(second));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(second));
+
+    YGNodeFreeRecursive(row);
+  }
+
+  // Fixed sibling before the single flexible item overflows 300 (150 + 200).
+  {
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(row, 300);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(row, YGWrapWrap);
+
+    const auto first = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(first, 150);
+    YGNodeStyleSetHeight(first, 20);
+    YGNodeInsertChild(row, first, 0);
+
+    const auto second = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexGrow(second, 1);
+    YGNodeStyleSetFlexShrink(second, 1);
+    YGNodeStyleSetFlexBasis(second, 200);
+    YGNodeStyleSetHeight(second, 20);
+    YGNodeInsertChild(row, second, 1);
+
+    YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(first));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(second));
+    EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(second));
+    EXPECT_FLOAT_EQ(300, YGNodeLayoutGetWidth(second));
+
+    YGNodeFreeRecursive(row);
+  }
+
+  // Definite width with auto flexBasis still breaks the line.
+  {
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(row, 300);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(row, YGWrapWrap);
+
+    const auto first = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexGrow(first, 1);
+    YGNodeStyleSetFlexShrink(first, 1);
+    YGNodeStyleSetWidth(first, 200);
+    YGNodeStyleSetHeight(first, 20);
+    YGNodeInsertChild(row, first, 0);
+
+    const auto second = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(second, 150);
+    YGNodeStyleSetHeight(second, 20);
+    YGNodeInsertChild(row, second, 1);
+
+    YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(first));
+    EXPECT_FLOAT_EQ(300, YGNodeLayoutGetWidth(first));
+    EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(second));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(second));
+
+    YGNodeFreeRecursive(row);
+  }
+
+  // Items that fit on one line stay together and the flexible item grows.
+  {
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(row, 300);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(row, YGWrapWrap);
+
+    const auto first = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexGrow(first, 1);
+    YGNodeStyleSetFlexShrink(first, 1);
+    YGNodeStyleSetFlexBasis(first, 100);
+    YGNodeStyleSetHeight(first, 20);
+    YGNodeInsertChild(row, first, 0);
+
+    const auto second = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(second, 150);
+    YGNodeStyleSetHeight(second, 20);
+    YGNodeInsertChild(row, second, 1);
+
+    YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(first));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(second));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetLeft(second));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(second));
+
+    YGNodeFreeRecursive(row);
+  }
+
+  // wrap-reverse also breaks using the flexible item's real basis.
+  {
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(row, 300);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetFlexWrap(row, YGWrapWrapReverse);
+
+    const auto first = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexGrow(first, 1);
+    YGNodeStyleSetFlexShrink(first, 1);
+    YGNodeStyleSetFlexBasis(first, 200);
+    YGNodeStyleSetHeight(first, 20);
+    YGNodeInsertChild(row, first, 0);
+
+    const auto second = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(second, 150);
+    YGNodeStyleSetHeight(second, 20);
+    YGNodeInsertChild(row, second, 1);
+
+    YGNodeCalculateLayout(row, YGUndefined, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(first));
+    EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(first));
+    EXPECT_FLOAT_EQ(300, YGNodeLayoutGetWidth(first));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(second));
+    EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(second));
+    EXPECT_FLOAT_EQ(150, YGNodeLayoutGetWidth(second));
+
+    YGNodeFreeRecursive(row);
+  }
+
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, wrapping_column_breaks_line_using_single_flex_child_basis) {
+  const auto config = YGConfigNew();
+
+  const auto column = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(column, 300);
+  YGNodeStyleSetFlexDirection(column, YGFlexDirectionColumn);
+  YGNodeStyleSetFlexWrap(column, YGWrapWrap);
+
+  const auto first = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexGrow(first, 1);
+  YGNodeStyleSetFlexShrink(first, 1);
+  YGNodeStyleSetFlexBasis(first, 200);
+  YGNodeStyleSetWidth(first, 20);
+  YGNodeInsertChild(column, first, 0);
+
+  const auto second = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(second, 150);
+  YGNodeStyleSetWidth(second, 20);
+  YGNodeInsertChild(column, second, 1);
+
+  YGNodeCalculateLayout(column, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetLeft(first));
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(first));
+  EXPECT_FLOAT_EQ(300, YGNodeLayoutGetHeight(first));
+  EXPECT_FLOAT_EQ(20, YGNodeLayoutGetLeft(second));
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(second));
+  EXPECT_FLOAT_EQ(150, YGNodeLayoutGetHeight(second));
+
+  YGNodeFreeRecursive(column);
+  YGConfigFree(config);
+}
