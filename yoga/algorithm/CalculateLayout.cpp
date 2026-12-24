@@ -2939,8 +2939,8 @@ static CachedMeasurement* findContainerMeasurement(
     const bool hasDefiniteHeight,
     const uint32_t generationCount) {
   auto& layout = node->getLayout();
-  const auto begin = layout.cachedMeasurements.begin();
-  const auto end = begin + layout.nextCachedMeasurementsIndex;
+  CachedMeasurement* const begin = layout.cachedMeasurements.data();
+  CachedMeasurement* const end = begin + layout.nextCachedMeasurementsIndex;
   for (auto it = begin; it != end; ++it) {
     if (it->widthSizingMode == widthSizingMode &&
         it->heightSizingMode == heightSizingMode &&
