@@ -11,6 +11,7 @@
 #include <yoga/event/event.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -176,8 +177,8 @@ TEST_F(EventTest, layout_events_counts_multi_node_layout) {
       events[11].eventTestData<Event::LayoutPassEnd>().layoutData;
 
   ASSERT_EQ(layoutData.layouts, 3);
-  ASSERT_EQ(layoutData.measures, 4);
-  ASSERT_EQ(layoutData.maxMeasureCache, 3);
+  ASSERT_EQ(layoutData.measures, 2);
+  ASSERT_EQ(layoutData.maxMeasureCache, 2);
 }
 
 TEST_F(EventTest, layout_events_counts_cache_hits_single_node_layout) {
@@ -222,7 +223,7 @@ TEST_F(EventTest, layout_events_counts_cache_hits_multi_node_layout) {
 
   ASSERT_EQ(layoutData.layouts, 3);
   ASSERT_EQ(layoutData.measures, 0);
-  ASSERT_EQ(layoutData.maxMeasureCache, 5);
+  ASSERT_EQ(layoutData.maxMeasureCache, 3);
   ASSERT_EQ(layoutData.cachedLayouts, 0);
   ASSERT_EQ(layoutData.cachedMeasures, 4);
 }
@@ -246,8 +247,76 @@ TEST_F(EventTest, layout_events_has_max_measure_cache) {
       lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
 
   ASSERT_EQ(layoutData.layouts, 3);
-  ASSERT_EQ(layoutData.measures, 3);
-  ASSERT_EQ(layoutData.maxMeasureCache, 7);
+  ASSERT_EQ(layoutData.measures, 2);
+  ASSERT_EQ(layoutData.maxMeasureCache, 4);
+}
+
+TEST_F(EventTest, nested_containers_are_not_measured_again_at_each_level) {
+  const YGNodeRef root = YGNodeNew();
+  YGNodeRef owner = root;
+  for (size_t depth = 0; depth < 10; depth++) {
+    const YGNodeRef container = YGNodeNew();
+    YGNodeStyleSetFlexDirection(
+        container, depth % 2 == 0 ? YGFlexDirectionRow : YGFlexDirectionColumn);
+    YGNodeStyleSetAlignItems(container, YGAlignFlexStart);
+    YGNodeStyleSetFlexShrink(container, 1);
+    YGNodeInsertChild(owner, container, 0);
+    owner = container;
+  }
+  const YGNodeRef item = YGNodeNew();
+  YGNodeStyleSetWidth(item, 20);
+  YGNodeStyleSetHeight(item, 10);
+  YGNodeInsertChild(owner, item, 0);
+  YGNodeCalculateLayout(root, 400, 800, YGDirectionLTR);
+
+  const LayoutData layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+  EXPECT_LE(layoutData.measures, 30);
+  YGNodeFreeRecursive(root);
+}
+
+TEST_F(EventTest, cells_with_text_are_not_measured_again_in_a_growing_row) {
+  const YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetOverflow(root, YGOverflowScroll);
+  const YGNodeRef list = YGNodeNew();
+  YGNodeStyleSetFlexDirection(list, YGFlexDirectionRow);
+  YGNodeInsertChild(root, list, 0);
+  const auto addCell = [&]() {
+    const YGNodeRef cell = YGNodeNew();
+    const YGNodeRef text = YGNodeNew();
+    // 100 wide on one line, and one more line each time that it does not fit
+    YGNodeSetMeasureFunc(
+        text,
+        [](YGNodeConstRef /*node*/,
+           float width,
+           YGMeasureMode widthMode,
+           float /*height*/,
+           YGMeasureMode /*heightMode*/) {
+          if (widthMode == YGMeasureModeUndefined || width >= 100) {
+            return YGSize{
+                widthMode == YGMeasureModeExactly ? width : 100.0f, 10.0f};
+          }
+          return YGSize{width, 10.0f * std::ceil(100.0f / width)};
+        });
+    YGNodeInsertChild(cell, text, 0);
+    YGNodeInsertChild(list, cell, YGNodeGetChildCount(list));
+  };
+  for (size_t i = 0; i < 20; i++) {
+    addCell();
+  }
+  YGNodeCalculateLayout(root, 300, 200, YGDirectionLTR);
+  EXPECT_EQ(YGNodeLayoutGetWidth(list), 2000);
+
+  addCell();
+  YGNodeCalculateLayout(root, 300, 200, YGDirectionLTR);
+
+  const LayoutData layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+  EXPECT_EQ(YGNodeLayoutGetWidth(list), 2100);
+  // Only the list and the new cell, not the 20 cells that did not change
+  EXPECT_LE(layoutData.measures, 10);
+  YGNodeFreeRecursive(root);
 }
 
 TEST_F(EventTest, grid_does_not_remeasure_empty_item_width_after_sizing_rows) {
@@ -268,7 +337,7 @@ TEST_F(EventTest, grid_does_not_remeasure_empty_item_width_after_sizing_rows) {
       lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
 
   EXPECT_EQ(YGNodeLayoutGetWidth(item), 10);
-  EXPECT_EQ(layoutData.measures, 2);
+  EXPECT_EQ(layoutData.measures, 1);
   YGNodeFreeRecursive(root);
 }
 

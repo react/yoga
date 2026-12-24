@@ -406,12 +406,30 @@ class YG_EXPORT Style {
                                                : FloatOptional{0.0});
   }
 
+  bool hasPercentMarginOrPadding() const {
+    return (hasMargin_ && anyIsPercent(margin_)) ||
+        (hasPadding_ && anyIsPercent(padding_));
+  }
+
+  // Whether a size, size bound or flex basis is a keyword such as
+  // `fit-content`
+  bool hasSizeKeyword() const {
+    const auto isSizeKeyword = [](StyleValueHandle h) {
+      return h.isKeyword() && !h.isAuto();
+    };
+    return isSizeKeyword(flexBasis_) ||
+        std::any_of(dimensions_.begin(), dimensions_.end(), isSizeKeyword) ||
+        std::any_of(
+               minDimensions_.begin(), minDimensions_.end(), isSizeKeyword) ||
+        std::any_of(
+               maxDimensions_.begin(), maxDimensions_.end(), isSizeKeyword);
+  }
+
   // Percentage margins and paddings resolve against the owner's width on both
   // axes, and a percentage size or size bound against the owner's size on its
   // own axis.
   bool resolvesAgainstOwnerWidth() const {
-    return (hasMargin_ && anyIsPercent(margin_)) ||
-        (hasPadding_ && anyIsPercent(padding_)) ||
+    return hasPercentMarginOrPadding() ||
         dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
         minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
         maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();

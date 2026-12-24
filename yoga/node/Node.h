@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 #include <yoga/Yoga.h>
@@ -195,6 +196,23 @@ class YG_EXPORT Node : public ::YGNode {
     return isDirty_;
   }
 
+  // See MeasureTraits.h. Those of a clean node hold until it is dirty, or until
+  // its config changes.
+  std::optional<uint8_t> getMeasureTraits(uint32_t generationCount) const {
+    const uint32_t value = measureTraits_.load();
+    if (value == 0 ||
+        ((isDirty_ || layout_.configVersion != config_->getVersion()) &&
+         value >> kMeasureTraitBits !=
+             (generationCount & (UINT32_MAX >> kMeasureTraitBits)))) {
+      return std::nullopt;
+    }
+    return static_cast<uint8_t>(value & ((1 << kMeasureTraitBits) - 1));
+  }
+
+  void setMeasureTraits(uint8_t traits, uint32_t generationCount) const {
+    measureTraits_.store((generationCount << kMeasureTraitBits) | traits);
+  }
+
   Style::SizeLength getProcessedDimension(Dimension dimension) const {
     return processedDimensions_[static_cast<size_t>(dimension)];
   }
@@ -344,34 +362,34 @@ class YG_EXPORT Node : public ::YGNode {
       float axisSize) const;
 
  private:
+  static constexpr uint32_t kMeasureTraitBits = 8;
+
   /**
-   * A pointer with relaxed atomic loads and stores. A node shared between trees
-   * can have its owner read by a layout pass on one thread while a clone of its
-   * previous owner, on another thread, writes it. Copies read the pointer once,
-   * so Node keeps its defaulted copy operations.
+   * A value with relaxed atomic loads and stores. A node shared between trees
+   * can have its owner or measure traits read by a layout pass on one thread
+   * while another thread writes them. Copies read the value once, so Node keeps
+   * its defaulted copy operations.
    */
   template <typename T>
-  class RelaxedAtomicPointer {
+  class RelaxedAtomic {
    public:
-    RelaxedAtomicPointer() = default;
-    RelaxedAtomicPointer(const RelaxedAtomicPointer& other) noexcept
-        : value_(other.load()) {}
-    RelaxedAtomicPointer& operator=(
-        const RelaxedAtomicPointer& other) noexcept {
+    RelaxedAtomic() = default;
+    RelaxedAtomic(const RelaxedAtomic& other) noexcept : value_(other.load()) {}
+    RelaxedAtomic& operator=(const RelaxedAtomic& other) noexcept {
       store(other.load());
       return *this;
     }
 
-    T* load() const noexcept {
+    T load() const noexcept {
       return value_.load(std::memory_order_relaxed);
     }
 
-    void store(T* value) noexcept {
+    void store(T value) noexcept {
       value_.store(value, std::memory_order_relaxed);
     }
 
    private:
-    std::atomic<T*> value_{nullptr};
+    std::atomic<T> value_{};
   };
 
   // Used to allow resetting the node
@@ -387,6 +405,9 @@ class YG_EXPORT Node : public ::YGNode {
   bool isDirty_ : 1 = true;
   bool alwaysFormsContainingBlock_ : 1 = false;
   NodeType nodeType_ : bitCount<NodeType>() = NodeType::Default;
+  // The generation in which they were computed, and the traits in the low bits.
+  // One value, so that a reader on another thread sees both or none.
+  mutable RelaxedAtomic<uint32_t> measureTraits_;
   void* context_ = nullptr;
   YGMeasureFunc measureFunc_ = nullptr;
   YGMinContentMeasureFunc minContentMeasureFunc_ = nullptr;
@@ -398,7 +419,7 @@ class YG_EXPORT Node : public ::YGNode {
   LayoutResults layout_;
   size_t lineIndex_ = 0;
   size_t contentsChildrenCount_ = 0;
-  RelaxedAtomicPointer<Node> owner_;
+  RelaxedAtomic<Node*> owner_;
   std::vector<Node*> children_;
   const Config* config_;
   std::array<Style::SizeLength, 2> processedDimensions_{

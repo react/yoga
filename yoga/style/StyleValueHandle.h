@@ -45,6 +45,10 @@ class StyleValueHandle {
     return !isUndefined();
   }
 
+  constexpr bool isKeyword() const {
+    return type() == Type::Keyword;
+  }
+
   constexpr bool isAuto() const {
     return type() == Type::Auto;
   }
