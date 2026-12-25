@@ -57,7 +57,9 @@ struct LayoutResults {
   // information to break early when nothing changed
   uint32_t generationCount = 0;
   uint32_t configVersion = 0;
-  Direction lastOwnerDirection = Direction::Inherit;
+  // Inherited direction, provisional bases and the intrinsic root width
+  // constraint
+  uint8_t cacheContext = static_cast<uint8_t>(Direction::Inherit);
 
   uint32_t nextCachedMeasurementsIndex = 0;
   std::array<CachedMeasurement, MaxCachedMeasurements> cachedMeasurements = {};
