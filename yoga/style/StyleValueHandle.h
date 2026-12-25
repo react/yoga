@@ -57,6 +57,15 @@ class StyleValueHandle {
     return type() == Type::Point;
   }
 
+  constexpr bool isCalc() const {
+    return type() == Type::Calc;
+  }
+
+  // Whether the value depends on the reference length it resolves against
+  constexpr bool hasPercentage() const {
+    return (repr_ & kPercentTypeMask) == kPercentTypeMask;
+  }
+
   constexpr bool isResolvableLength() const {
     return (repr_ & kLengthTypeMask) != 0;
   }
@@ -68,7 +77,12 @@ class StyleValueHandle {
   static constexpr uint16_t kHandleIndexedMask = 0b0000'0000'0000'1000;
   static constexpr uint16_t kHandleValueMask = 0b1111'1111'1111'0000;
 
+  // Give resolvable lengths a common bit and both percentage types a second bit
   static constexpr uint16_t kLengthTypeMask = 0b100;
+  static constexpr uint16_t kPercentTypeBit = 0b010;
+  static constexpr uint16_t kCalcTypeBit = 0b001;
+  static constexpr uint16_t kPercentTypeMask =
+      kLengthTypeMask | kPercentTypeBit;
 
   // isResolvableLength() tests only kLengthTypeMask, so a type must set that
   // bit if and only if StyleValuePool::resolveLength() can resolve it
@@ -77,8 +91,9 @@ class StyleValueHandle {
     Auto = 0b001,
     Keyword = 0b010,
     Number = 0b011,
-    Point = 0b100,
-    Percent = 0b110
+    Point = kLengthTypeMask,
+    Percent = kPercentTypeMask,
+    Calc = kPercentTypeMask | kCalcTypeBit
   };
 
   static_assert(
@@ -87,8 +102,9 @@ class StyleValueHandle {
           (static_cast<uint16_t>(Type::Keyword) & kLengthTypeMask) == 0 &&
           (static_cast<uint16_t>(Type::Number) & kLengthTypeMask) == 0 &&
           (static_cast<uint16_t>(Type::Point) & kLengthTypeMask) != 0 &&
-          (static_cast<uint16_t>(Type::Percent) & kLengthTypeMask) != 0,
-      "Only Point and Percent may set kLengthTypeMask");
+          (static_cast<uint16_t>(Type::Percent) & kLengthTypeMask) != 0 &&
+          (static_cast<uint16_t>(Type::Calc) & kLengthTypeMask) != 0,
+      "Only Point, Percent and Calc may set kLengthTypeMask");
 
   // Intentionally leaving out auto as a fast path
   enum class Keyword : uint8_t { MaxContent, FitContent, Stretch };

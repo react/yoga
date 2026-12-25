@@ -158,6 +158,7 @@ export type Node = {
       | undefined,
   ): void;
   setFlexBasisPercent(flexBasis: number | undefined): void;
+  setFlexBasisCalc(points: number, percent: number): void;
   setFlexBasisAuto(): void;
   setFlexBasisFitContent(): void;
   setFlexBasisMaxContent(): void;
@@ -181,18 +182,21 @@ export type Node = {
   setHeightFitContent(): void;
   setHeightMaxContent(): void;
   setHeightPercent(height: number | undefined): void;
+  setHeightCalc(points: number, percent: number): void;
   setHeightStretch(): void;
   setJustifyContent(justifyContent: Justify): void;
   setJustifyItems(justifyItems: Justify): void;
   setJustifySelf(justifySelf: Justify): void;
   setGap(gutter: Gutter, gapLength: number | `${number}%` | undefined): Value;
   setGapPercent(gutter: Gutter, gapLength: number | undefined): Value;
+  setGapCalc(gutter: Gutter, points: number, percent: number): void;
   setMargin(
     edge: Edge,
     margin: number | 'auto' | `${number}%` | undefined,
   ): void;
   setMarginAuto(edge: Edge): void;
   setMarginPercent(edge: Edge, margin: number | undefined): void;
+  setMarginCalc(edge: Edge, points: number, percent: number): void;
   setMaxHeight(
     maxHeight:
       | number
@@ -205,6 +209,7 @@ export type Node = {
   setMaxHeightFitContent(): void;
   setMaxHeightMaxContent(): void;
   setMaxHeightPercent(maxHeight: number | undefined): void;
+  setMaxHeightCalc(points: number, percent: number): void;
   setMaxHeightStretch(): void;
   setMaxWidth(
     maxWidth:
@@ -218,6 +223,7 @@ export type Node = {
   setMaxWidthFitContent(): void;
   setMaxWidthMaxContent(): void;
   setMaxWidthPercent(maxWidth: number | undefined): void;
+  setMaxWidthCalc(points: number, percent: number): void;
   setMaxWidthStretch(): void;
   setDirtiedFunc(dirtiedFunc: DirtiedFunction | null): void;
   setMeasureFunc(measureFunc: MeasureFunction | null): void;
@@ -233,6 +239,7 @@ export type Node = {
   setMinHeightFitContent(): void;
   setMinHeightMaxContent(): void;
   setMinHeightPercent(minHeight: number | undefined): void;
+  setMinHeightCalc(points: number, percent: number): void;
   setMinHeightStretch(): void;
   setMinWidth(
     minWidth:
@@ -246,14 +253,17 @@ export type Node = {
   setMinWidthFitContent(): void;
   setMinWidthMaxContent(): void;
   setMinWidthPercent(minWidth: number | undefined): void;
+  setMinWidthCalc(points: number, percent: number): void;
   setMinWidthStretch(): void;
   /** `order` is an integer; a fraction is truncated. */
   setOrder(order: number): void;
   setOverflow(overflow: Overflow): void;
   setPadding(edge: Edge, padding: number | `${number}%` | undefined): void;
   setPaddingPercent(edge: Edge, padding: number | undefined): void;
+  setPaddingCalc(edge: Edge, points: number, percent: number): void;
   setPosition(edge: Edge, position: number | `${number}%` | undefined): void;
   setPositionPercent(edge: Edge, position: number | undefined): void;
+  setPositionCalc(edge: Edge, points: number, percent: number): void;
   setPositionType(positionType: PositionType): void;
   setPositionAuto(edge: Edge): void;
   setBoxSizing(boxSizing: BoxSizing): void;
@@ -271,6 +281,7 @@ export type Node = {
   setWidthFitContent(): void;
   setWidthMaxContent(): void;
   setWidthPercent(width: number | undefined): void;
+  setWidthCalc(points: number, percent: number): void;
   setWidthStretch(): void;
   unsetDirtiedFunc(): void;
   unsetMeasureFunc(): void;
@@ -570,6 +581,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetPositionPercent(this._ptr, edge, position);
     }
 
+    setPositionCalc(edge: Edge, points: number, percent: number): void {
+      lib._YGNodeStyleSetPositionCalc(this._ptr, edge, points, percent);
+    }
+
     setPositionAuto(edge: Edge): void {
       lib._YGNodeStyleSetPositionAuto(this._ptr, edge);
     }
@@ -621,6 +636,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetMarginPercent(this._ptr, edge, margin);
     }
 
+    setMarginCalc(edge: Edge, points: number, percent: number): void {
+      lib._YGNodeStyleSetMarginCalc(this._ptr, edge, points, percent);
+    }
+
     setMarginAuto(edge: Edge): void {
       lib._YGNodeStyleSetMarginAuto(this._ptr, edge);
     }
@@ -649,6 +668,10 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setFlexBasisPercent(flexBasis: number): void {
       lib._YGNodeStyleSetFlexBasisPercent(this._ptr, flexBasis);
+    }
+
+    setFlexBasisCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetFlexBasisCalc(this._ptr, points, percent);
     }
 
     setFlexBasisAuto(): void {
@@ -683,6 +706,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetWidthPercent(this._ptr, width);
     }
 
+    setWidthCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetWidthCalc(this._ptr, points, percent);
+    }
+
     setWidthAuto(): void {
       lib._YGNodeStyleSetWidthAuto(this._ptr);
     }
@@ -707,6 +734,10 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setHeightPercent(height: number): void {
       lib._YGNodeStyleSetHeightPercent(this._ptr, height);
+    }
+
+    setHeightCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetHeightCalc(this._ptr, points, percent);
     }
 
     setHeightAuto(): void {
@@ -735,6 +766,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetMinWidthPercent(this._ptr, minWidth);
     }
 
+    setMinWidthCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetMinWidthCalc(this._ptr, points, percent);
+    }
+
     setMinWidthMaxContent(): void {
       lib._YGNodeStyleSetMinWidthMaxContent(this._ptr);
     }
@@ -755,6 +790,10 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setMinHeightPercent(minHeight: number): void {
       lib._YGNodeStyleSetMinHeightPercent(this._ptr, minHeight);
+    }
+
+    setMinHeightCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetMinHeightCalc(this._ptr, points, percent);
     }
 
     setMinHeightMaxContent(): void {
@@ -779,6 +818,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetMaxWidthPercent(this._ptr, maxWidth);
     }
 
+    setMaxWidthCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetMaxWidthCalc(this._ptr, points, percent);
+    }
+
     setMaxWidthMaxContent(): void {
       lib._YGNodeStyleSetMaxWidthMaxContent(this._ptr);
     }
@@ -799,6 +842,10 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setMaxHeightPercent(maxHeight: number): void {
       lib._YGNodeStyleSetMaxHeightPercent(this._ptr, maxHeight);
+    }
+
+    setMaxHeightCalc(points: number, percent: number): void {
+      lib._YGNodeStyleSetMaxHeightCalc(this._ptr, points, percent);
     }
 
     setMaxHeightMaxContent(): void {
@@ -832,6 +879,10 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetPaddingPercent(this._ptr, edge, padding);
     }
 
+    setPaddingCalc(edge: Edge, points: number, percent: number): void {
+      lib._YGNodeStyleSetPaddingCalc(this._ptr, edge, points, percent);
+    }
+
     setGap(gutter: Gutter, gapLength): void {
       dispatchSetter.call(this, 'setGap', lib._YGNodeStyleSetGap, [
         gutter,
@@ -841,6 +892,10 @@ export default function wrapAssembly(lib: any): Yoga {
 
     setGapPercent(gutter: Gutter, gapLength: number): void {
       lib._YGNodeStyleSetGapPercent(this._ptr, gutter, gapLength);
+    }
+
+    setGapCalc(gutter: Gutter, points: number, percent: number): void {
+      lib._YGNodeStyleSetGapCalc(this._ptr, gutter, points, percent);
     }
 
     setBoxSizing(boxSizing: BoxSizing): void {

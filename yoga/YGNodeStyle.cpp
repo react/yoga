@@ -234,6 +234,11 @@ void YGNodeStyleSetFlexBasisPercent(
       node, StyleSizeLength::percent(flexBasisPercent));
 }
 
+void YGNodeStyleSetFlexBasisCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::flexBasis, &Style::setFlexBasis>(
+      node, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetFlexBasisAuto(const YGNodeRef node) {
   updateStyle<&Style::flexBasis, &Style::setFlexBasis>(
       node, StyleSizeLength::ofAuto());
@@ -268,6 +273,15 @@ void YGNodeStyleSetPositionPercent(YGNodeRef node, YGEdge edge, float percent) {
       node, scopedEnum(edge), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetPositionCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::position, &Style::setPosition>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
+}
+
 void YGNodeStyleSetPositionAuto(YGNodeRef node, YGEdge edge) {
   updateStyle<&Style::position, &Style::setPosition>(
       node, scopedEnum(edge), StyleLength::ofAuto());
@@ -287,6 +301,15 @@ void YGNodeStyleSetMarginPercent(YGNodeRef node, YGEdge edge, float percent) {
       node, scopedEnum(edge), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetMarginCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::margin, &Style::setMargin>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMarginAuto(YGNodeRef node, YGEdge edge) {
   updateStyle<&Style::margin, &Style::setMargin>(
       node, scopedEnum(edge), StyleLength::ofAuto());
@@ -304,6 +327,15 @@ void YGNodeStyleSetPadding(YGNodeRef node, YGEdge edge, float points) {
 void YGNodeStyleSetPaddingPercent(YGNodeRef node, YGEdge edge, float percent) {
   updateStyle<&Style::padding, &Style::setPadding>(
       node, scopedEnum(edge), StyleLength::percent(percent));
+}
+
+void YGNodeStyleSetPaddingCalc(
+    YGNodeRef node,
+    YGEdge edge,
+    float points,
+    float percent) {
+  updateStyle<&Style::padding, &Style::setPadding>(
+      node, scopedEnum(edge), StyleLength::calc(points, percent));
 }
 
 YGValue YGNodeStyleGetPadding(YGNodeConstRef node, YGEdge edge) {
@@ -340,6 +372,15 @@ void YGNodeStyleSetGapPercent(YGNodeRef node, YGGutter gutter, float percent) {
       node, scopedEnum(gutter), StyleLength::percent(percent));
 }
 
+void YGNodeStyleSetGapCalc(
+    YGNodeRef node,
+    YGGutter gutter,
+    float points,
+    float percent) {
+  updateStyle<&Style::gap, &Style::setGap>(
+      node, scopedEnum(gutter), StyleLength::calc(points, percent));
+}
+
 YGValue YGNodeStyleGetGap(const YGNodeConstRef node, const YGGutter gutter) {
   return (YGValue)resolveRef(node)->style().gap(scopedEnum(gutter));
 }
@@ -371,6 +412,11 @@ void YGNodeStyleSetWidth(YGNodeRef node, float points) {
 void YGNodeStyleSetWidthPercent(YGNodeRef node, float percent) {
   updateStyle<&Style::dimension, &Style::setDimension>(
       node, Dimension::Width, StyleSizeLength::percent(percent));
+}
+
+void YGNodeStyleSetWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::dimension, &Style::setDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetWidthAuto(YGNodeRef node) {
@@ -407,6 +453,11 @@ void YGNodeStyleSetHeightPercent(YGNodeRef node, float percent) {
       node, Dimension::Height, StyleSizeLength::percent(percent));
 }
 
+void YGNodeStyleSetHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::dimension, &Style::setDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetHeightAuto(YGNodeRef node) {
   updateStyle<&Style::dimension, &Style::setDimension>(
       node, Dimension::Height, StyleSizeLength::ofAuto());
@@ -441,6 +492,11 @@ void YGNodeStyleSetMinWidthPercent(const YGNodeRef node, const float minWidth) {
       node, Dimension::Width, StyleSizeLength::percent(minWidth));
 }
 
+void YGNodeStyleSetMinWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::minDimension, &Style::setMinDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMinWidthMaxContent(const YGNodeRef node) {
   updateStyle<&Style::minDimension, &Style::setMinDimension>(
       node, Dimension::Width, StyleSizeLength::ofMaxContent());
@@ -472,6 +528,11 @@ void YGNodeStyleSetMinHeightPercent(
       node, Dimension::Height, StyleSizeLength::percent(minHeight));
 }
 
+void YGNodeStyleSetMinHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::minDimension, &Style::setMinDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
+}
+
 void YGNodeStyleSetMinHeightMaxContent(const YGNodeRef node) {
   updateStyle<&Style::minDimension, &Style::setMinDimension>(
       node, Dimension::Height, StyleSizeLength::ofMaxContent());
@@ -499,6 +560,11 @@ void YGNodeStyleSetMaxWidth(const YGNodeRef node, const float maxWidth) {
 void YGNodeStyleSetMaxWidthPercent(const YGNodeRef node, const float maxWidth) {
   updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
       node, Dimension::Width, StyleSizeLength::percent(maxWidth));
+}
+
+void YGNodeStyleSetMaxWidthCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
+      node, Dimension::Width, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetMaxWidthMaxContent(const YGNodeRef node) {
@@ -530,6 +596,11 @@ void YGNodeStyleSetMaxHeightPercent(
     const float maxHeight) {
   updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
       node, Dimension::Height, StyleSizeLength::percent(maxHeight));
+}
+
+void YGNodeStyleSetMaxHeightCalc(YGNodeRef node, float points, float percent) {
+  updateStyle<&Style::maxDimension, &Style::setMaxDimension>(
+      node, Dimension::Height, StyleSizeLength::calc(points, percent));
 }
 
 void YGNodeStyleSetMaxHeightMaxContent(const YGNodeRef node) {
@@ -659,6 +730,8 @@ GridTrackSize gridTrackSizeFromTypeAndValue(YGGridTrackType type, float value) {
     case YGGridTrackTypeAuto:
       return GridTrackSize::auto_();
     case YGGridTrackTypeMinmax:
+    // A calc takes two values
+    case YGGridTrackTypeCalc:
       return GridTrackSize::auto_();
     case YGGridTrackTypeMaxContent:
       return GridTrackSize::maxContent();
@@ -671,9 +744,12 @@ GridTrackSize gridTrackSizeFromTypeAndValue(YGGridTrackType type, float value) {
   fatalWithMessage("Unknown YGGridTrackType");
 }
 
+// `percent` is the percentage of a YGGridTrackTypeCalc, which is
+// calc(<value>px + <percent>%)
 StyleSizeLength styleSizeLengthFromTypeAndValue(
     YGGridTrackType type,
-    float value) {
+    float value,
+    float percent = 0.0f) {
   switch (type) {
     case YGGridTrackTypePoints:
       return StyleSizeLength::points(value);
@@ -688,6 +764,8 @@ StyleSizeLength styleSizeLengthFromTypeAndValue(
       return StyleSizeLength::ofAuto();
     case YGGridTrackTypeMaxContent:
       return StyleSizeLength::ofMaxContent();
+    case YGGridTrackTypeCalc:
+      return StyleSizeLength::calc(value, percent);
   }
   fatalWithMessage("Unknown YGGridTrackType");
 }
@@ -723,6 +801,34 @@ void YGNodeStyleSetGridTemplateColumnMinMax(
       GridTrackSize::minmax(
           styleSizeLengthFromTypeAndValue(minType, minValue),
           styleSizeLengthFromTypeAndValue(maxType, maxValue)));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridTemplateColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent) {
+  const auto size = StyleSizeLength::calc(points, percent);
+  resolveRef(node)->style().setGridTemplateColumnAt(
+      index, GridTrackSize::minmax(size, size));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridTemplateColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent) {
+  resolveRef(node)->style().setGridTemplateColumnAt(
+      index,
+      GridTrackSize::minmax(
+          styleSizeLengthFromTypeAndValue(minType, minValue, minPercent),
+          styleSizeLengthFromTypeAndValue(maxType, maxValue, maxPercent)));
   resolveRef(node)->markDirtyAndPropagate();
 }
 
@@ -768,6 +874,34 @@ void YGNodeStyleSetGridTemplateRowMinMax(
   resolveRef(node)->markDirtyAndPropagate();
 }
 
+void YGNodeStyleSetGridTemplateRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent) {
+  const auto size = StyleSizeLength::calc(points, percent);
+  resolveRef(node)->style().setGridTemplateRowAt(
+      index, GridTrackSize::minmax(size, size));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridTemplateRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent) {
+  resolveRef(node)->style().setGridTemplateRowAt(
+      index,
+      GridTrackSize::minmax(
+          styleSizeLengthFromTypeAndValue(minType, minValue, minPercent),
+          styleSizeLengthFromTypeAndValue(maxType, maxValue, maxPercent)));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
 void YGNodeStyleSetGridTemplateRowsAutoRepeat(
     YGNodeRef node,
     YGGridAutoRepeat autoRepeat,
@@ -810,6 +944,34 @@ void YGNodeStyleSetGridAutoColumnMinMax(
   resolveRef(node)->markDirtyAndPropagate();
 }
 
+void YGNodeStyleSetGridAutoColumnCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent) {
+  const auto size = StyleSizeLength::calc(points, percent);
+  resolveRef(node)->style().setGridAutoColumnAt(
+      index, GridTrackSize::minmax(size, size));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridAutoColumnMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent) {
+  resolveRef(node)->style().setGridAutoColumnAt(
+      index,
+      GridTrackSize::minmax(
+          styleSizeLengthFromTypeAndValue(minType, minValue, minPercent),
+          styleSizeLengthFromTypeAndValue(maxType, maxValue, maxPercent)));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
 // GridAutoRows
 
 void YGNodeStyleSetGridAutoRowsCount(YGNodeRef node, size_t count) {
@@ -839,6 +1001,34 @@ void YGNodeStyleSetGridAutoRowMinMax(
       GridTrackSize::minmax(
           styleSizeLengthFromTypeAndValue(minType, minValue),
           styleSizeLengthFromTypeAndValue(maxType, maxValue)));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridAutoRowCalc(
+    YGNodeRef node,
+    size_t index,
+    float points,
+    float percent) {
+  const auto size = StyleSizeLength::calc(points, percent);
+  resolveRef(node)->style().setGridAutoRowAt(
+      index, GridTrackSize::minmax(size, size));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridAutoRowMinMaxCalc(
+    YGNodeRef node,
+    size_t index,
+    YGGridTrackType minType,
+    float minValue,
+    float minPercent,
+    YGGridTrackType maxType,
+    float maxValue,
+    float maxPercent) {
+  resolveRef(node)->style().setGridAutoRowAt(
+      index,
+      GridTrackSize::minmax(
+          styleSizeLengthFromTypeAndValue(minType, minValue, minPercent),
+          styleSizeLengthFromTypeAndValue(maxType, maxValue, maxPercent)));
   resolveRef(node)->markDirtyAndPropagate();
 }
 

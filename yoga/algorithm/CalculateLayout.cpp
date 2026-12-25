@@ -818,7 +818,7 @@ static bool resolveCrossSizeBeforeAspectRatio(
   }
   const auto crossDimension = dimension(crossAxis);
   if (!child->hasDefiniteLength(crossDimension, ownerCrossSize) ||
-      (child->getProcessedDimension(crossDimension).isPercent() &&
+      (child->getProcessedDimension(crossDimension).hasPercentage() &&
        sizingModeCrossDim != SizingMode::StretchFit)) {
     return false;
   }
@@ -1042,7 +1042,7 @@ static float distributeFreeSpaceSecondPass(
           marginCross;
       const bool isLoosePercentageMeasurement =
           currentLineChild->getProcessedDimension(dimension(crossAxis))
-              .isPercent() &&
+              .hasPercentage() &&
           sizingModeCrossDim != SizingMode::StretchFit;
       childCrossSizingMode =
           yoga::isUndefined(childCrossSize) || isLoosePercentageMeasurement
@@ -2046,8 +2046,13 @@ std::optional<float> calculateLayoutImpl(
   }
 
   const auto childCount = node->getLayoutChildCount();
-  // A grid container without children still has the size of its tracks
-  if (childCount == 0 && node->style().display() != Display::Grid) {
+  // A grid or grid lanes container without children still has the size of its
+  // tracks
+  if (const Display display = node->style().display(); childCount == 0 &&
+      ((display != Display::Grid && display != Display::GridLanes) ||
+       (display == Display::GridLanes &&
+        !node->getConfig()->isExperimentalFeatureEnabled(
+            ExperimentalFeature::GridLanes)))) {
     measureNodeWithoutChildren(
         node,
         direction,

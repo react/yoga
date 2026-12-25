@@ -168,6 +168,13 @@ public object YogaNative {
   @JvmStatic
   public external fun jni_YGNodeStyleSetFlexBasisPercentJNI(nativePointer: Long, percent: Float)
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetFlexBasisCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetFlexBasisAutoJNI(nativePointer: Long)
 
   @JvmStatic public external fun jni_YGNodeStyleSetFlexBasisMaxContentJNI(nativePointer: Long)
@@ -188,6 +195,14 @@ public object YogaNative {
       percent: Float,
   )
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetMarginCalcJNI(
+      nativePointer: Long,
+      edge: Int,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetMarginAutoJNI(nativePointer: Long, edge: Int)
 
   @JvmStatic public external fun jni_YGNodeStyleGetPaddingJNI(nativePointer: Long, edge: Int): Long
@@ -199,6 +214,14 @@ public object YogaNative {
   public external fun jni_YGNodeStyleSetPaddingPercentJNI(
       nativePointer: Long,
       edge: Int,
+      percent: Float,
+  )
+
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetPaddingCalcJNI(
+      nativePointer: Long,
+      edge: Int,
+      points: Float,
       percent: Float,
   )
 
@@ -219,6 +242,14 @@ public object YogaNative {
       percent: Float,
   )
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetPositionCalcJNI(
+      nativePointer: Long,
+      edge: Int,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetPositionAutoJNI(nativePointer: Long, edge: Int)
 
   @JvmStatic public external fun jni_YGNodeStyleGetWidthJNI(nativePointer: Long): Long
@@ -227,6 +258,13 @@ public object YogaNative {
 
   @JvmStatic
   public external fun jni_YGNodeStyleSetWidthPercentJNI(nativePointer: Long, percent: Float)
+
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetWidthCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
 
   @JvmStatic public external fun jni_YGNodeStyleSetWidthAutoJNI(nativePointer: Long)
 
@@ -243,6 +281,13 @@ public object YogaNative {
   @JvmStatic
   public external fun jni_YGNodeStyleSetHeightPercentJNI(nativePointer: Long, percent: Float)
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetHeightCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetHeightAutoJNI(nativePointer: Long)
 
   @JvmStatic public external fun jni_YGNodeStyleSetHeightMaxContentJNI(nativePointer: Long)
@@ -258,6 +303,13 @@ public object YogaNative {
   @JvmStatic
   public external fun jni_YGNodeStyleSetMinWidthPercentJNI(nativePointer: Long, percent: Float)
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetMinWidthCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetMinWidthMaxContentJNI(nativePointer: Long)
 
   @JvmStatic public external fun jni_YGNodeStyleSetMinWidthFitContentJNI(nativePointer: Long)
@@ -272,6 +324,13 @@ public object YogaNative {
   @JvmStatic
   public external fun jni_YGNodeStyleSetMinHeightPercentJNI(nativePointer: Long, percent: Float)
 
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetMinHeightCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
+
   @JvmStatic public external fun jni_YGNodeStyleSetMinHeightMaxContentJNI(nativePointer: Long)
 
   @JvmStatic public external fun jni_YGNodeStyleSetMinHeightFitContentJNI(nativePointer: Long)
@@ -284,6 +343,13 @@ public object YogaNative {
 
   @JvmStatic
   public external fun jni_YGNodeStyleSetMaxWidthPercentJNI(nativePointer: Long, percent: Float)
+
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetMaxWidthCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
 
   @JvmStatic public external fun jni_YGNodeStyleSetMaxWidthMaxContentJNI(nativePointer: Long)
 
@@ -298,6 +364,13 @@ public object YogaNative {
 
   @JvmStatic
   public external fun jni_YGNodeStyleSetMaxHeightPercentJNI(nativePointer: Long, percent: Float)
+
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetMaxHeightCalcJNI(
+      nativePointer: Long,
+      points: Float,
+      percent: Float,
+  )
 
   @JvmStatic public external fun jni_YGNodeStyleSetMaxHeightMaxContentJNI(nativePointer: Long)
 
@@ -320,6 +393,14 @@ public object YogaNative {
       nativePointer: Long,
       gutter: Int,
       gapLength: Float,
+  )
+
+  @JvmStatic
+  public external fun jni_YGNodeStyleSetGapCalcJNI(
+      nativePointer: Long,
+      gutter: Int,
+      points: Float,
+      percent: Float,
   )
 
   @JvmStatic

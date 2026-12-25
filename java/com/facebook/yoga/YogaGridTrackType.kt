@@ -16,7 +16,8 @@ public enum class YogaGridTrackType(public val intValue: Int) {
   FR(3),
   MINMAX(4),
   MAX_CONTENT(5),
-  FIT_CONTENT(6);
+  FIT_CONTENT(6),
+  CALC(7);
 
   public fun intValue(): Int = intValue
 
@@ -31,6 +32,7 @@ public enum class YogaGridTrackType(public val intValue: Int) {
           4 -> MINMAX
           5 -> MAX_CONTENT
           6 -> FIT_CONTENT
+          7 -> CALC
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }
