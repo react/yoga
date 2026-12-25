@@ -5,6 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <cmath>
+
 #include <yoga/Yoga.h>
 
 #include <yoga/algorithm/Align.h>
@@ -392,6 +395,40 @@ void alignFlexLines(
 
     currentLead = currentLead + leadPerLine + lineHeight;
   }
+}
+
+void setFlexLineOverflow(
+    yoga::Node* node,
+    const FlexLine& line,
+    FlexDirection mainAxis,
+    float innerMainSize,
+    float innerWidth) {
+  // Recheck only a deficit of about what rounding explains: one float step,
+  // at the larger of the line's size and its items' sum, per item plus one
+  const float size = std::max(innerMainSize, line.sizeConsumed);
+  const float step = size - std::nextafter(size, 0.0f);
+  if (std::isfinite(step) &&
+      -line.layout.remainingFreeSpace <=
+          step * static_cast<float>(line.itemsInFlow.size() + 1)) {
+    // Add the items' final sizes in double to avoid accumulating float error
+    double used = 0.0;
+    if (line.itemsInFlow.size() > 1) {
+      const float gap =
+          node->style().computeGapForAxis(mainAxis, innerMainSize);
+      used = static_cast<double>(gap) *
+          static_cast<double>(line.itemsInFlow.size() - 1);
+    }
+    for (const auto* child : line.itemsInFlow) {
+      used += child->getLayout().measuredDimension(dimension(mainAxis));
+      used += child->style().computeMarginForAxis(mainAxis, innerWidth);
+    }
+
+    // Allow one step for rounding in the inputs
+    if (used - innerMainSize <= step) {
+      return;
+    }
+  }
+  node->setLayoutHadOverflow(true);
 }
 
 } // namespace facebook::yoga
