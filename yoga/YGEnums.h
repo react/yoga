@@ -116,7 +116,8 @@ YG_ENUM_DECL(
     YGGridTrackTypeFr,
     YGGridTrackTypeMinmax,
     YGGridTrackTypeMaxContent,
-    YGGridTrackTypeFitContent)
+    YGGridTrackTypeFitContent,
+    YGGridTrackTypeMinContent)
 
 YG_ENUM_DECL(
     YGGutter,
@@ -178,7 +179,8 @@ YG_ENUM_DECL(
     YGUnitAuto,
     YGUnitMaxContent,
     YGUnitFitContent,
-    YGUnitStretch)
+    YGUnitStretch,
+    YGUnitMinContent)
 
 YG_ENUM_DECL(
     YGWrap,

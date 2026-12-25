@@ -1282,6 +1282,9 @@ function parseGridTrackValue(value: string): GridTrackValue {
   if (value === 'auto') {
     return {type: 'auto'};
   }
+  if (value === 'min-content') {
+    return {type: 'min-content'};
+  }
   if (value === 'max-content') {
     return {type: 'max-content'};
   }
@@ -1312,7 +1315,7 @@ function parseGridTrackValue(value: string): GridTrackValue {
     }
   }
   throw new Error(
-    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
+    `gentest cannot express the grid track size "${value}". It supports auto, px, %, fr, min-content, max-content, fit-content(<px>) and minmax() of those. Write the fixture with one of them, or teach parseGridTrackValue the new form.`,
   );
 }
 

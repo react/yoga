@@ -21,6 +21,7 @@ export type GridTrackValue =
   | {type: 'points'; value: number}
   | {type: 'percent'; value: number}
   | {type: 'fr'; value: number}
+  | {type: 'min-content'}
   | {type: 'max-content'}
   | {type: 'fit-content'; value: number};
 
