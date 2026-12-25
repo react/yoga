@@ -78,6 +78,10 @@ public abstract class YogaNode : YogaProps {
 
   abstract override var boxSizing: YogaBoxSizing
 
+  abstract override var floatSide: YogaFloatSide
+
+  abstract override var clear: YogaClear
+
   abstract override var wrap: YogaWrap
 
   public abstract var overflow: YogaOverflow?

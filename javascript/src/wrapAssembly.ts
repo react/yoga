@@ -15,11 +15,13 @@ import YGEnums from './generated/YGEnums.ts';
 import type {
   Align,
   BoxSizing,
+  Clear,
   Display,
   Edge,
   Errata,
   ExperimentalFeature,
   FlexDirection,
+  FloatSide,
   Gutter,
   Justify,
   MeasureMode,
@@ -130,6 +132,8 @@ export type Node = {
   getPosition(edge: Edge): Value;
   getPositionType(): PositionType;
   getBoxSizing(): BoxSizing;
+  getFloatSide(): FloatSide;
+  getClear(): Clear;
   getWidth(): Value;
   insertChild(child: Node, index: number): void;
   isDirty(): boolean;
@@ -257,6 +261,8 @@ export type Node = {
   setPositionType(positionType: PositionType): void;
   setPositionAuto(edge: Edge): void;
   setBoxSizing(boxSizing: BoxSizing): void;
+  setFloatSide(floatSide: FloatSide): void;
+  setClear(clear: Clear): void;
   setWidth(
     width:
       | number
@@ -847,6 +853,14 @@ export default function wrapAssembly(lib: any): Yoga {
       lib._YGNodeStyleSetBoxSizing(this._ptr, boxSizing);
     }
 
+    setFloatSide(floatSide: FloatSide): void {
+      lib._YGNodeStyleSetFloatSide(this._ptr, floatSide);
+    }
+
+    setClear(clear: Clear): void {
+      lib._YGNodeStyleSetClear(this._ptr, clear);
+    }
+
     setIsReferenceBaseline(isReferenceBaseline: boolean): void {
       lib._YGNodeSetIsReferenceBaseline(this._ptr, isReferenceBaseline ? 1 : 0);
     }
@@ -1072,6 +1086,14 @@ export default function wrapAssembly(lib: any): Yoga {
 
     getBoxSizing(): BoxSizing {
       return lib._YGNodeStyleGetBoxSizing(this._ptr);
+    }
+
+    getFloatSide(): FloatSide {
+      return lib._YGNodeStyleGetFloatSide(this._ptr);
+    }
+
+    getClear(): Clear {
+      return lib._YGNodeStyleGetClear(this._ptr);
     }
 
     isReferenceBaseline(): boolean {
