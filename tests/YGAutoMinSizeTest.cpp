@@ -1194,6 +1194,39 @@ void freeTreesSharingNodes(std::initializer_list<YGNodeRef> roots) {
 
 } // namespace
 
+TEST(YogaAutoMinSize, min_content_counts_items_inside_shared_display_contents) {
+  YGConfigRef config = autoMinSizeConfig();
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 40);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(item, 200);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeStyleSetGap(item, YGGutterColumn, 5);
+
+  YGNodeRef contents = YGNodeNewWithConfig(config);
+  YGNodeStyleSetDisplay(contents, YGDisplayContents);
+  YGNodeInsertChild(item, contents, 0);
+  MeasureCalls first;
+  MeasureCalls second;
+  YGNodeInsertChild(contents, measuredLeaf(config, &first), 0);
+  YGNodeInsertChild(contents, measuredLeaf(config, &second), 1);
+
+  YGNodeRef copy = YGNodeClone(item);
+  YGNodeInsertChild(root, copy, 0);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  // Both 30-point leaves participate in the copy's row, with one gap.
+  EXPECT_FLOAT_EQ(65, YGNodeLayoutGetWidth(copy));
+  EXPECT_EQ(0, first.ofOriginal);
+  EXPECT_EQ(0, second.ofOriginal);
+
+  freeTreesSharingNodes({root, item});
+  YGConfigFree(config);
+}
+
 TEST(YogaAutoMinSize, min_content_walk_clones_shared_children_before_writing) {
   YGConfigRef config = autoMinSizeConfig();
   MeasureCalls calls;

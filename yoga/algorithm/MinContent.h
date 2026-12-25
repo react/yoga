@@ -220,29 +220,39 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   size_t itemCount = 0;
   bool resolvesAgainstOwnerWidth = node->style().hasPercentPadding();
 
-  for (size_t i = 0; i < node->getChildCount(); i++) {
-    const Style& childStyle = node->getChild(i)->style();
-    if (childStyle.display() == Display::None ||
-        childStyle.positionType() == PositionType::Absolute) {
-      continue;
-    }
-    itemCount++;
+  // Flatten display: contents as getLayoutChildren() does, but keep the
+  // parent and index so we can clone a child before writing its memo.
+  const auto visitChildren = [&](const auto& self, yoga::Node* parent) -> void {
+    for (size_t i = 0; i < parent->getChildCount(); i++) {
+      const Style& childStyle = parent->getChild(i)->style();
+      if (childStyle.display() == Display::Contents) [[unlikely]] {
+        parent->cloneChildIfNeeded(i);
+        self(self, parent->getChild(i));
+        continue;
+      }
+      if (childStyle.display() == Display::None ||
+          childStyle.positionType() == PositionType::Absolute) {
+        continue;
+      }
+      itemCount++;
 
-    const MinContentSize child = computeChildMinContentContribution<true>(
-        node,
-        i,
-        requestedAxis,
-        direction,
-        childOwnerWidth,
-        ownerHeight,
-        generationCount);
-    const float childSize = child.size +
-        childStyle.computeMarginForAxis(requestedAxis, childOwnerWidth);
-    minContent = childrenAddUp ? minContent + childSize
-                               : std::max(minContent, childSize);
-    resolvesAgainstOwnerWidth = resolvesAgainstOwnerWidth ||
-        child.resolvesAgainstOwnerWidth || childStyle.hasPercentMargin();
-  }
+      const MinContentSize child = computeChildMinContentContribution<true>(
+          parent,
+          i,
+          requestedAxis,
+          direction,
+          childOwnerWidth,
+          ownerHeight,
+          generationCount);
+      const float childSize = child.size +
+          childStyle.computeMarginForAxis(requestedAxis, childOwnerWidth);
+      minContent = childrenAddUp ? minContent + childSize
+                                 : std::max(minContent, childSize);
+      resolvesAgainstOwnerWidth = resolvesAgainstOwnerWidth ||
+          child.resolvesAgainstOwnerWidth || childStyle.hasPercentMargin();
+    }
+  };
+  visitChildren(visitChildren, node);
 
   // A percentage gap resolves against the size being found, so it counts as
   // zero (css-sizing-3 §5.2.1).
