@@ -103,7 +103,7 @@ inline bool canStretchIndefiniteCrossSize(
     const FlexDirection crossAxis) {
   return isRow(crossAxis) ||
       node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
-      !child->style().dimension(Dimension::Height).isPercent();
+      !child->style().dimension(Dimension::Height).hasPercentage();
 }
 
 inline bool hasStretchableCrossSize(
@@ -162,8 +162,10 @@ inline bool hasPercentageLength(const Style& style) {
       Edge::Vertical,
       Edge::All};
   for (const auto edge : edges) {
-    if (style.margin(edge).isPercent() || style.position(edge).isPercent() ||
-        style.padding(edge).isPercent() || style.border(edge).isPercent()) {
+    if (style.margin(edge).hasPercentage() ||
+        style.position(edge).hasPercentage() ||
+        style.padding(edge).hasPercentage() ||
+        style.border(edge).hasPercentage()) {
       return true;
     }
   }
@@ -171,16 +173,17 @@ inline bool hasPercentageLength(const Style& style) {
   constexpr std::array<Dimension, 2> dimensions = {
       Dimension::Width, Dimension::Height};
   for (const auto dimension : dimensions) {
-    if (style.dimension(dimension).isPercent() ||
-        style.minDimension(dimension).isPercent() ||
-        style.maxDimension(dimension).isPercent()) {
+    if (style.dimension(dimension).hasPercentage() ||
+        style.minDimension(dimension).hasPercentage() ||
+        style.maxDimension(dimension).hasPercentage()) {
       return true;
     }
   }
 
-  return style.flexBasis().isPercent() ||
-      style.gap(Gutter::Column).isPercent() ||
-      style.gap(Gutter::Row).isPercent() || style.gap(Gutter::All).isPercent();
+  return style.flexBasis().hasPercentage() ||
+      style.gap(Gutter::Column).hasPercentage() ||
+      style.gap(Gutter::Row).hasPercentage() ||
+      style.gap(Gutter::All).hasPercentage();
 }
 
 inline bool hasNonZeroFlex(const yoga::Node& node) {
@@ -208,10 +211,10 @@ inline bool isHeightFitContentIndependent(const yoga::Node& node) {
   const auto height = style.dimension(Dimension::Height);
   const auto flexBasis = style.flexBasis();
   const bool hasRelativePercentPosition =
-      style.position(Edge::Top).isPercent() ||
-      style.position(Edge::Bottom).isPercent() ||
-      style.position(Edge::Vertical).isPercent() ||
-      style.position(Edge::All).isPercent();
+      style.position(Edge::Top).hasPercentage() ||
+      style.position(Edge::Bottom).hasPercentage() ||
+      style.position(Edge::Vertical).hasPercentage() ||
+      style.position(Edge::All).hasPercentage();
   return !node.hasMeasureFunc() && !node.hasMinContentMeasureFunc() &&
       !node.hasBaselineFunc() && !node.isReferenceBaseline() &&
       (height.isAuto() || height.isUndefined()) &&
@@ -398,7 +401,7 @@ inline bool computeFlexBasisForChild(
   SizingMode childHeightSizingMode;
 
   const bool hasLengthBasis =
-      (styleFlexBasis.isPoints() || styleFlexBasis.isPercent());
+      (styleFlexBasis.isPoints() || styleFlexBasis.hasPercentage());
   const FloatOptional resolvedFlexBasis = hasLengthBasis
       ? child->resolveProcessedFlexBasis(
             styleFlexBasis, direction, mainAxis, mainAxisOwnerSize, ownerWidth)
@@ -423,7 +426,7 @@ inline bool computeFlexBasisForChild(
     // an item's `width` in a row's size, as its max-content contribution does
     // in a browser.
     const bool isPercentageOfIndefiniteMainSize =
-        !hasExactMainSize && styleFlexBasis.isPercent();
+        !hasExactMainSize && styleFlexBasis.hasPercentage();
 
     // A row sized by its content counts the max-content contribution of an item
     // that can grow or shrink, which comes from the item's content, not its
@@ -482,7 +485,7 @@ inline bool computeFlexBasisForChild(
     const bool isRowStyleDimDefined =
         child->hasDefiniteLength(Dimension::Width, ownerWidth) &&
         !(isFlexibleLengthInContentSizedRow &&
-          child->getProcessedDimension(Dimension::Width).isPercent());
+          child->getProcessedDimension(Dimension::Width).hasPercentage());
     const bool isColumnStyleDimDefined =
         child->hasDefiniteLength(Dimension::Height, ownerHeight);
     if (isMainAxisRow && isRowStyleDimDefined) {

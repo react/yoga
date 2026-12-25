@@ -9,6 +9,7 @@
 
 #include <yoga/enums/Unit.h>
 #include <yoga/numeric/FloatOptional.h>
+#include <yoga/style/StyleLengthUnit.h>
 
 namespace facebook::yoga {
 
@@ -41,6 +42,17 @@ class StyleLength {
         : StyleLength{FloatOptional{value}, Unit::Percent};
   }
 
+  // calc(<points>px + <percent>%): what a math expression simplifies to when
+  // it only adds, subtracts, and multiplies or divides by numbers (css-values-4
+  // §10.10.1). It stays a percentage when `percent` is zero (css-sizing-3
+  // §5.2.1).
+  constexpr static StyleLength calc(float points, float percent) {
+    return yoga::isUndefined(points) || yoga::isinf(points) ||
+            yoga::isUndefined(percent) || yoga::isinf(percent)
+        ? undefined()
+        : StyleLength{points, percent};
+  }
+
   constexpr static StyleLength ofAuto() {
     return StyleLength{{}, Unit::Auto};
   }
@@ -50,57 +62,71 @@ class StyleLength {
   }
 
   constexpr bool isAuto() const {
-    return unit_ == Unit::Auto;
+    return unit_.is(Unit::Auto);
   }
 
   constexpr bool isUndefined() const {
-    return unit_ == Unit::Undefined;
+    return unit_.is(Unit::Undefined);
   }
 
   constexpr bool isPoints() const {
-    return unit_ == Unit::Point;
+    return unit_.is(Unit::Point);
   }
 
   constexpr bool isPercent() const {
-    return unit_ == Unit::Percent;
+    return unit_.is(Unit::Percent);
   }
 
   constexpr bool isDefined() const {
     return !isUndefined();
   }
 
+  constexpr bool isCalc() const {
+    return unit_.isCalc();
+  }
+
+  // Whether the length depends on the reference length it resolves against
+  constexpr bool hasPercentage() const {
+    return unit_.hasPercentage();
+  }
+
+  // The number of points or percent. A calc has two, so it has none here.
   constexpr FloatOptional value() const {
-    return value_;
+    return isCalc() ? FloatOptional{} : value_;
+  }
+
+  constexpr float calcPoints() const {
+    return value_.unwrap();
+  }
+
+  constexpr float calcPercent() const {
+    return unit_.calcPercent();
   }
 
   constexpr FloatOptional resolve(float referenceLength) {
-#ifdef __clang__
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wswitch-enum"
-#endif
-    switch (unit_) {
-#ifdef __clang__
-#pragma clang diagnostic pop
-#endif
-      case Unit::Point:
-        return value_;
-      case Unit::Percent:
-        return FloatOptional{value_.unwrap() * referenceLength * 0.01f};
-      default:
-        return FloatOptional{};
+    if (!unit_.isResolvable()) {
+      return FloatOptional{};
     }
+    if (isPoints()) {
+      return value_;
+    }
+    if (isPercent()) {
+      return FloatOptional{value_.unwrap() * referenceLength * 0.01f};
+    }
+    return FloatOptional{
+        value_.unwrap() + calcPercent() * referenceLength * 0.01f};
   }
 
   explicit constexpr operator YGValue() const {
-    return YGValue{value_.unwrap(), unscopedEnum(unit_)};
+    return YGValue{value().unwrap(), unscopedEnum(unit_.unit())};
   }
 
   constexpr bool operator==(const StyleLength& rhs) const {
-    return value_ == rhs.value_ && unit_ == rhs.unit_;
+    return unit_ == rhs.unit_ && value_ == rhs.value_;
   }
 
-  constexpr bool inexactEquals(const StyleLength& other) const {
-    return unit_ == other.unit_ &&
+  bool inexactEquals(const StyleLength& other) const {
+    return unit_.inexactEquals(other.unit_) &&
         facebook::yoga::inexactEquals(value_, other.value_);
   }
 
@@ -110,8 +136,11 @@ class StyleLength {
   constexpr StyleLength(FloatOptional value, Unit unit)
       : value_(value), unit_(unit) {}
 
+  constexpr StyleLength(float points, float percent)
+      : value_(points), unit_(percent) {}
+
   FloatOptional value_{};
-  Unit unit_{Unit::Undefined};
+  StyleLengthUnit unit_{Unit::Undefined};
 };
 
 inline bool inexactEquals(const StyleLength& a, const StyleLength& b) {
