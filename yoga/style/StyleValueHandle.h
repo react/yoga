@@ -61,6 +61,12 @@ class StyleValueHandle {
     return (repr_ & kLengthTypeMask) != 0;
   }
 
+  // Lists the types that are allowed, so that a type added later is not one of
+  // them
+  constexpr bool isUndefinedAutoPointOrPercent() const {
+    return isUndefined() || isAuto() || isPoint() || isPercent();
+  }
+
  private:
   friend class StyleValuePool;
 

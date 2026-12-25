@@ -208,6 +208,8 @@ void Node::setDirty(bool isDirty) {
     return;
   }
   isDirty_ = isDirty;
+  // The traits can be from before the change that made the node dirty
+  measureTraits_.store(0);
   if (isDirty && (dirtiedFunc_ != nullptr)) {
     dirtiedFunc_(this);
   }
