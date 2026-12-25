@@ -2865,7 +2865,8 @@ static bool isCachedForOwnerSize(
 }
 
 // Whether a container that was measured under one constraint on an axis gives
-// the same answer under another one
+// the same answer under another one. `canGrow` tells that a larger limit does
+// not change an answer that stayed below the earlier limit.
 static bool answersConstraint(
     const yoga::Node* const node,
     const Dimension dimension,
@@ -2876,7 +2877,8 @@ static bool answersConstraint(
     const float lastComputedSize,
     const float margin,
     const bool dependsOnSize,
-    const bool flexes) {
+    const bool flexes,
+    const bool canGrow) {
   if (sizingMode == lastSizingMode &&
       yoga::inexactEquals(availableSize, lastAvailableSize)) {
     return true;
@@ -2894,10 +2896,18 @@ static bool answersConstraint(
       return false;
     }
   } else if (
-      availableSize > lastAvailableSize || lastAvailableSize - margin <= 0.0f ||
+      lastAvailableSize - margin <= 0.0f ||
       lastComputedSize > lastAvailableSize - margin) {
-    // The content can use the additional space, had none, or did not fit
+    // The content had no space, or did not fit
     return false;
+  } else if (availableSize > lastAvailableSize) {
+    // The content can use the additional space, unless it left space before.
+    // Half a point keeps rounded answers on the safe side.
+    constexpr float kMinFreeSpace = 0.5f;
+    if (!canGrow || flexes || hasMaxSize ||
+        lastComputedSize >= lastAvailableSize - margin - kMinFreeSpace) {
+      return false;
+    }
   }
 
   const float size = availableSize - margin;
@@ -2915,7 +2925,11 @@ static bool answersConstraint(
 // last measurement left in the descendants.
 static bool isBaselineUsed(const yoga::Node* node) {
   for (auto owner = node->getOwner(); owner != nullptr;
-       owner = node->getOwner()) {
+       owner = owner->getOwner()) {
+    if (owner->style().display() == Display::Contents) {
+      // The node is an item of the next owner
+      continue;
+    }
     if (resolveChildAlignment(owner, node) == Align::Baseline) {
       return true;
     }
@@ -2968,8 +2982,20 @@ static CachedMeasurement* findContainerMeasurement(
     return nullptr;
   }
 
-  const uint8_t traits = measureTraits(node, generationCount);
-  if ((traits & kDependsOnWidth) != 0 && (traits & kDependsOnHeight) != 0) {
+  const uint16_t traits = measureTraits(node, generationCount);
+  // A cell of a vertical list has an exact width, and only the limit of its
+  // height changes when the list gets higher or lower
+  const bool changesOnlyHeightLimit =
+      (traits & kDependsOnHeightLimit) == 0 &&
+      widthSizingMode == SizingMode::StretchFit &&
+      heightSizingMode == SizingMode::FitContent &&
+      std::all_of(begin, end, [](const CachedMeasurement& measurement) {
+        return measurement.widthSizingMode == SizingMode::StretchFit;
+      });
+  const bool dependsOnWidth = (traits & kDependsOnWidth) != 0;
+  const bool dependsOnHeight =
+      (traits & kDependsOnHeight) != 0 && !changesOnlyHeightLimit;
+  if (dependsOnWidth && dependsOnHeight) {
     return nullptr;
   }
   for (auto it = begin; it != end; ++it) {
@@ -2998,8 +3024,9 @@ static CachedMeasurement* findContainerMeasurement(
             it->availableWidth,
             it->computedWidth,
             marginRow,
-            (traits & kDependsOnWidth) != 0,
-            (traits & kFlexesWidth) != 0) &&
+            dependsOnWidth,
+            (traits & kFlexesWidth) != 0,
+            /* canGrow */ false) &&
         answersConstraint(
             node,
             Dimension::Height,
@@ -3009,8 +3036,9 @@ static CachedMeasurement* findContainerMeasurement(
             it->availableHeight,
             it->computedHeight,
             marginColumn,
-            (traits & kDependsOnHeight) != 0,
-            (traits & kFlexesHeight) != 0) &&
+            dependsOnHeight,
+            (traits & kFlexesHeight) != 0,
+            /* canGrow */ changesOnlyHeightLimit) &&
         isCachedForOwnerSize(
             node, *it, ownerWidth, ownerHeight, hasDefiniteHeight)) {
       return isBaselineUsed(node) ? nullptr : it;

@@ -352,3 +352,130 @@ TEST(MeasureReuseTest, text_that_flexes_from_a_basis_in_nested_containers) {
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
+
+TEST(MeasureReuseTest, flex_basis_in_a_row_that_is_sized_by_its_content) {
+  Text content{200, 10};
+  auto root = addNode(nullptr);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  auto outer = addNode(root);
+  YGNodeStyleSetPositionType(outer, YGPositionTypeAbsolute);
+  auto row = addNode(outer);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  auto inner = addNode(row);
+  YGNodeStyleSetFlexDirection(inner, YGFlexDirectionRow);
+  auto text = addText(inner, content);
+  YGNodeStyleSetFlex(text, 1);
+  YGNodeStyleSetFlexShrink(text, 0.5f);
+
+  YGNodeCalculateLayout(root, 425, 675, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetWidth(outer), 200);
+  EXPECT_EQ(YGNodeLayoutGetWidth(inner), 0);
+  EXPECT_EQ(YGNodeLayoutGetWidth(text), 0);
+  YGNodeFreeRecursive(root);
+}
+
+TEST(MeasureReuseTest, aspect_ratio_in_a_box_that_is_sized_by_its_content) {
+  Text content{258, 11};
+  Text sibling{33, 5};
+  auto root = addNode(nullptr);
+  auto list = addNode(root);
+  auto row = addNode(list);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(row, 33);
+  auto box = addNode(row);
+  auto item = addText(box, content);
+  YGNodeStyleSetAlignSelf(item, YGAlignFlexStart);
+  YGNodeStyleSetAspectRatio(item, 1.5f);
+  auto second = addText(list, sibling);
+
+  YGNodeCalculateLayout(root, 259, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetHeight(item), 27);
+  EXPECT_EQ(YGNodeLayoutGetTop(second), 27);
+  YGNodeFreeRecursive(root);
+}
+
+TEST(MeasureReuseTest, percent_offset_in_the_baseline_of_a_row) {
+  Text first{10, 16};
+  Text second{168, 10};
+  auto root = addNode(nullptr);
+  auto list = addNode(root);
+  auto row = addNode(list);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(row, YGAlignBaseline);
+  addText(row, first);
+  auto box = addNode(row);
+  auto moved = addText(box, second);
+  YGNodeStyleSetPositionPercent(moved, YGEdgeBottom, 50);
+
+  YGNodeCalculateLayout(root, 498, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetHeight(row), 24);
+  YGNodeFreeRecursive(root);
+}
+
+TEST(MeasureReuseTest, baseline_of_an_item_in_display_contents) {
+  Text first{76, 24};
+  Text second{114, 21};
+  auto root = addNode(nullptr);
+  auto list = addNode(root);
+  auto row = addNode(list);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(row, YGAlignBaseline);
+  auto contents = addNode(row);
+  YGNodeStyleSetDisplay(contents, YGDisplayContents);
+  YGNodeStyleSetAlignSelf(contents, YGAlignFlexStart);
+  auto box = addNode(contents);
+  auto inner = addNode(box);
+  YGNodeStyleSetFlexDirection(inner, YGFlexDirectionRow);
+  addNode(inner);
+  addText(inner, first);
+  auto sibling = addText(row, second);
+
+  YGNodeCalculateLayout(root, 483, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetTop(box), 21);
+  EXPECT_EQ(YGNodeLayoutGetTop(sibling), 0);
+  YGNodeFreeRecursive(root);
+}
+
+TEST(MeasureReuseTest, baseline_of_an_item_that_wraps) {
+  Text first{100, 20};
+  Text second{100, 17};
+  auto root = addNode(nullptr);
+  auto list = addNode(root);
+  auto row = addNode(list);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(row, YGAlignBaseline);
+  auto item = addNode(row);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeStyleSetFlex(item, 1);
+  YGNodeStyleSetFlexWrap(item, YGWrapWrap);
+  auto wide = addText(item, first);
+  YGNodeStyleSetMinWidth(wide, 165);
+  addText(row, second);
+
+  YGNodeCalculateLayout(root, 150, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetHeight(row), 20);
+  YGNodeFreeRecursive(root);
+}
+
+TEST(MeasureReuseTest, content_that_filled_its_space_gets_more_space) {
+  Text content{300, 20};
+  auto root = addNode(nullptr);
+  auto body = addNode(root);
+  auto row = addNode(body);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  auto item = addNode(row);
+  YGNodeStyleSetFlex(item, 1);
+  addText(item, content);
+
+  YGNodeCalculateLayout(root, 100, 40, YGDirectionLTR);
+  EXPECT_EQ(YGNodeLayoutGetHeight(body), 40);
+
+  YGNodeCalculateLayout(root, 100, 200, YGDirectionLTR);
+  EXPECT_EQ(YGNodeLayoutGetHeight(body), 60);
+  YGNodeFreeRecursive(root);
+}

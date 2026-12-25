@@ -198,7 +198,7 @@ class YG_EXPORT Node : public ::YGNode {
 
   // See MeasureTraits.h. Those of a clean node hold until it is dirty, or until
   // its config changes.
-  std::optional<uint8_t> getMeasureTraits(uint32_t generationCount) const {
+  std::optional<uint16_t> getMeasureTraits(uint32_t generationCount) const {
     const uint32_t value = measureTraits_.load();
     if (value == 0 ||
         ((isDirty_ || layout_.configVersion != config_->getVersion()) &&
@@ -206,10 +206,10 @@ class YG_EXPORT Node : public ::YGNode {
              (generationCount & (UINT32_MAX >> kMeasureTraitBits)))) {
       return std::nullopt;
     }
-    return static_cast<uint8_t>(value & ((1 << kMeasureTraitBits) - 1));
+    return static_cast<uint16_t>(value & ((1 << kMeasureTraitBits) - 1));
   }
 
-  void setMeasureTraits(uint8_t traits, uint32_t generationCount) const {
+  void setMeasureTraits(uint16_t traits, uint32_t generationCount) const {
     measureTraits_.store((generationCount << kMeasureTraitBits) | traits);
   }
 
@@ -362,7 +362,7 @@ class YG_EXPORT Node : public ::YGNode {
       float axisSize) const;
 
  private:
-  static constexpr uint32_t kMeasureTraitBits = 8;
+  static constexpr uint32_t kMeasureTraitBits = 10;
 
   /**
    * A value with relaxed atomic loads and stores. A node shared between trees

@@ -411,6 +411,10 @@ class YG_EXPORT Style {
         (hasPadding_ && anyIsPercent(padding_));
   }
 
+  bool hasPercentPosition() const {
+    return hasPosition_ && anyIsPercent(position_);
+  }
+
   // Whether a size, size bound or flex basis is a keyword such as
   // `fit-content`
   bool hasSizeKeyword() const {

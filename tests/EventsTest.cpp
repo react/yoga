@@ -319,6 +319,112 @@ TEST_F(EventTest, cells_with_text_are_not_measured_again_in_a_growing_row) {
   YGNodeFreeRecursive(root);
 }
 
+TEST_F(EventTest, cells_are_not_measured_again_when_a_list_gets_higher) {
+  struct CellStyle {
+    const char* name;
+    void (*apply)(YGNodeRef row, YGNodeRef item);
+  };
+  const CellStyle styles[] = {
+      {"flex",
+       [](YGNodeRef /*row*/, YGNodeRef item) { YGNodeStyleSetFlex(item, 1); }},
+      {"percent width",
+       [](YGNodeRef /*row*/, YGNodeRef item) {
+         YGNodeStyleSetWidthPercent(item, 50);
+       }},
+      {"aspect ratio",
+       [](YGNodeRef /*row*/, YGNodeRef item) {
+         YGNodeStyleSetWidthPercent(item, 50);
+         YGNodeStyleSetAspectRatio(item, 2);
+       }},
+      {"wrap",
+       [](YGNodeRef row, YGNodeRef /*item*/) {
+         YGNodeStyleSetFlexWrap(row, YGWrapWrap);
+       }},
+      {"maximum height",
+       [](YGNodeRef /*row*/, YGNodeRef item) {
+         YGNodeStyleSetMaxHeight(item, 200);
+       }},
+      {"baseline",
+       [](YGNodeRef row, YGNodeRef /*item*/) {
+         YGNodeStyleSetAlignItems(row, YGAlignBaseline);
+       }},
+      {"content that fills a box with a fixed size",
+       [](YGNodeRef /*row*/, YGNodeRef item) {
+         YGNodeStyleSetWidth(item, 40);
+         YGNodeStyleSetHeight(item, 40);
+         const YGNodeRef image = YGNodeNew();
+         YGNodeStyleSetWidthPercent(image, 100);
+         YGNodeStyleSetHeightPercent(image, 100);
+         YGNodeInsertChild(item, image, 1);
+       }},
+      {"percent padding",
+       [](YGNodeRef /*row*/, YGNodeRef item) {
+         YGNodeStyleSetPaddingPercent(item, YGEdgeAll, 5);
+       }},
+  };
+  for (const auto& style : styles) {
+    SCOPED_TRACE(style.name);
+    const YGNodeRef root = YGNodeNew();
+    YGNodeStyleSetOverflow(root, YGOverflowScroll);
+    const YGNodeRef list = YGNodeNew();
+    YGNodeInsertChild(root, list, 0);
+    const auto addCell = [&]() {
+      const YGNodeRef cell = YGNodeNew();
+      const YGNodeRef row = YGNodeNew();
+      YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+      const YGNodeRef item = YGNodeNew();
+      const YGNodeRef content = YGNodeNew();
+      YGNodeStyleSetHeight(content, 10);
+      YGNodeInsertChild(item, content, 0);
+      YGNodeInsertChild(row, item, 0);
+      YGNodeInsertChild(cell, row, 0);
+      style.apply(row, item);
+      YGNodeInsertChild(list, cell, YGNodeGetChildCount(list));
+    };
+    for (size_t i = 0; i < 20; i++) {
+      addCell();
+    }
+    YGNodeCalculateLayout(root, 300, 200, YGDirectionLTR);
+    const float height = YGNodeLayoutGetHeight(list);
+
+    addCell();
+    YGNodeCalculateLayout(root, 300, 200, YGDirectionLTR);
+
+    const LayoutData layoutData =
+        lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+    EXPECT_FLOAT_EQ(YGNodeLayoutGetHeight(list), height / 20 * 21);
+    // Only the list and the new cell, not the 20 cells that did not change
+    EXPECT_LE(layoutData.measures, 15);
+    YGNodeFreeRecursive(root);
+  }
+}
+
+TEST_F(EventTest, content_is_not_measured_again_when_the_screen_gets_higher) {
+  const YGNodeRef root = YGNodeNew();
+  const YGNodeRef body = YGNodeNew();
+  YGNodeInsertChild(root, body, 0);
+  for (size_t i = 0; i < 10; i++) {
+    const YGNodeRef row = YGNodeNew();
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    const YGNodeRef item = YGNodeNew();
+    YGNodeStyleSetFlex(item, 1);
+    const YGNodeRef content = YGNodeNew();
+    YGNodeStyleSetHeight(content, 10);
+    YGNodeInsertChild(item, content, 0);
+    YGNodeInsertChild(row, item, 0);
+    YGNodeInsertChild(body, row, i);
+  }
+  YGNodeCalculateLayout(root, 300, 500, YGDirectionLTR);
+
+  YGNodeCalculateLayout(root, 300, 800, YGDirectionLTR);
+
+  const LayoutData layoutData =
+      lastEvent().eventTestData<Event::LayoutPassEnd>().layoutData;
+  EXPECT_EQ(YGNodeLayoutGetHeight(body), 100);
+  EXPECT_EQ(layoutData.measures, 0);
+  YGNodeFreeRecursive(root);
+}
+
 TEST_F(EventTest, grid_does_not_remeasure_empty_item_width_after_sizing_rows) {
   auto root = YGNodeNew();
   YGNodeStyleSetDisplay(root, YGDisplayGrid);
