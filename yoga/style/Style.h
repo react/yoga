@@ -158,6 +158,7 @@ class YG_EXPORT Style {
   }
   void setFlexBasis(Style::SizeLength value) {
     pool_.store(flexBasis_, value);
+    updateHasMaxContentSize();
   }
 
   Style::Length margin(Edge edge) const {
@@ -212,6 +213,7 @@ class YG_EXPORT Style {
   }
   void setDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(dimensions_[yoga::to_underlying(axis)], value);
+    updateHasMaxContentSize();
   }
 
   Style::SizeLength minDimension(Dimension axis) const {
@@ -219,6 +221,7 @@ class YG_EXPORT Style {
   }
   void setMinDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(minDimensions_[yoga::to_underlying(axis)], value);
+    updateHasMaxContentSize();
   }
 
   /**
@@ -376,6 +379,13 @@ class YG_EXPORT Style {
   }
   void setMaxDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(maxDimensions_[yoga::to_underlying(axis)], value);
+    updateHasMaxContentSize();
+  }
+
+  // Whether the flex basis, or a width or height or a minimum or maximum of
+  // one, is `max-content`, so that layout tests one bit for the keyword
+  bool hasMaxContentSize() const {
+    return hasMaxContentSize_;
   }
 
   bool hasMinOrMaxDimension(Dimension axis) const {
@@ -1093,6 +1103,18 @@ class YG_EXPORT Style {
     return pool_.resolveLength(handle, referenceLength);
   }
 
+  void updateHasMaxContentSize() {
+    const auto isMaxContent = [this](StyleValueHandle handle) {
+      return pool_.getSize(handle).isMaxContent();
+    };
+    hasMaxContentSize_ =
+        isMaxContent(flexBasis_) ||
+        std::any_of(dimensions_.begin(), dimensions_.end(), isMaxContent) ||
+        std::any_of(
+            minDimensions_.begin(), minDimensions_.end(), isMaxContent) ||
+        std::any_of(maxDimensions_.begin(), maxDimensions_.end(), isMaxContent);
+  }
+
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
   // Whether any margin, position, padding or border edge is set, so unset
   // edges resolve to 0 at once
@@ -1114,6 +1136,8 @@ class YG_EXPORT Style {
   Overflow overflow_ : bitCount<Overflow>() = Overflow::Visible;
   Display display_ : bitCount<Display>() = Display::Flex;
   BoxSizing boxSizing_ : bitCount<BoxSizing>() = BoxSizing::BorderBox;
+  // Placed after the other bitfields so that they keep their bit offsets
+  bool hasMaxContentSize_ : 1 = false;
 
   StyleValueHandle flex_{};
   StyleValueHandle flexGrow_{};
