@@ -45,10 +45,6 @@ class StyleValueHandle {
     return !isUndefined();
   }
 
-  constexpr bool isKeyword() const {
-    return type() == Type::Keyword;
-  }
-
   constexpr bool isAuto() const {
     return type() == Type::Auto;
   }
@@ -63,6 +59,12 @@ class StyleValueHandle {
 
   constexpr bool isResolvableLength() const {
     return (repr_ & kLengthTypeMask) != 0;
+  }
+
+  // Lists the types that are allowed, so that a type added later is not one of
+  // them
+  constexpr bool isUndefinedAutoPointOrPercent() const {
+    return isUndefined() || isAuto() || isPoint() || isPercent();
   }
 
  private:

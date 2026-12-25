@@ -2966,7 +2966,8 @@ static CachedMeasurement* findContainerMeasurement(
     }
   }
   if (begin == end || node->style().display() != Display::Flex ||
-      node->style().hasPercentMarginOrPadding()) {
+      node->style().hasPercentMarginOrPadding() ||
+      node->style().hasOtherSpacingType()) {
     return nullptr;
   }
 

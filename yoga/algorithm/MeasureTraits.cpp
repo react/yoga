@@ -51,8 +51,12 @@ static uint16_t computeMeasureTraits(
     const auto flexBasis = child->processFlexBasis();
     const float flexGrow = child->resolveFlexGrow();
     const bool hasLengthBasis = flexBasis.isPoints() || flexBasis.isPercent();
-    if (childStyle.hasSizeKeyword() ||
-        childStyle.resolvesAgainstOwnerHeight() ||
+    // Keywords read the available size, and a type of value that is not known
+    // here can do the same
+    if (childStyle.hasOtherSizeType() || childStyle.hasOtherSpacingType()) {
+      traits |= kDependsOnAll;
+    }
+    if (childStyle.resolvesAgainstOwnerHeight() ||
         // The offset of the item can be a part of the baseline of the node
         childStyle.hasPercentPosition() ||
         // Each measurement of the node can leave another flex base size in the
@@ -61,7 +65,7 @@ static uint16_t computeMeasureTraits(
          (!isMainAxisRow || child->getConfig()->useWebFlexBasis()))) {
       traits |= kDependsOnHeightLimit;
     }
-    if (childStyle.aspectRatio().isDefined() || childStyle.hasSizeKeyword() ||
+    if (childStyle.aspectRatio().isDefined() ||
         childStyle.alignSelf() == Align::Baseline ||
         child->isReferenceBaseline() ||
         // Each measurement leaves the resolved values in the item

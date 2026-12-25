@@ -415,18 +415,20 @@ class YG_EXPORT Style {
     return hasPosition_ && anyIsPercent(position_);
   }
 
-  // Whether a size, size bound or flex basis is a keyword such as
-  // `fit-content`
-  bool hasSizeKeyword() const {
-    const auto isSizeKeyword = [](StyleValueHandle h) {
-      return h.isKeyword() && !h.isAuto();
-    };
-    return isSizeKeyword(flexBasis_) ||
-        std::any_of(dimensions_.begin(), dimensions_.end(), isSizeKeyword) ||
-        std::any_of(
-               minDimensions_.begin(), minDimensions_.end(), isSizeKeyword) ||
-        std::any_of(
-               maxDimensions_.begin(), maxDimensions_.end(), isSizeKeyword);
+  // Whether a size, size bound or flex basis is something other than undefined,
+  // auto, points or a percentage: a keyword such as `fit-content`, or a type of
+  // value added later.
+  bool hasOtherSizeType() const {
+    return !flexBasis_.isUndefinedAutoPointOrPercent() ||
+        anyIsOtherType(dimensions_) || anyIsOtherType(minDimensions_) ||
+        anyIsOtherType(maxDimensions_);
+  }
+
+  // The same for margin, padding, position and gap
+  bool hasOtherSpacingType() const {
+    return (hasMargin_ && anyIsOtherType(margin_)) ||
+        (hasPadding_ && anyIsOtherType(padding_)) ||
+        (hasPosition_ && anyIsOtherType(position_)) || anyIsOtherType(gap_);
   }
 
   // Percentage margins and paddings resolve against the owner's width on both
@@ -901,6 +903,15 @@ class YG_EXPORT Style {
     return std::any_of(
         handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
           return handle.isPercent();
+        });
+  }
+
+  template <size_t N>
+  static inline bool anyIsOtherType(
+      const std::array<StyleValueHandle, N>& handles) {
+    return !std::all_of(
+        handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
+          return handle.isUndefinedAutoPointOrPercent();
         });
   }
 
