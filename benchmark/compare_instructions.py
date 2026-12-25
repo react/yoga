@@ -228,6 +228,11 @@ def main() -> int:
     parser.add_argument("--head", required=True, help="benchmark built from PR")
     parser.add_argument("--captures", required=True, help="directory of captures")
     parser.add_argument(
+        "--base-captures",
+        help="directory of the base's captures; a capture that is not in it "
+        "runs on the PR's program only",
+    )
+    parser.add_argument(
         "--compiler",
         help="compiler of both builds, shown in the report heading",
     )
@@ -251,10 +256,21 @@ def main() -> int:
     captures = sorted(Path(args.captures).glob("*.json"))
     if not captures:
         sys.exit(f"No captures (*.json) in {args.captures}")
+    # A capture that the PR adds can use styles that the base cannot read
+    base_captures = (
+        {path.name for path in Path(args.base_captures).glob("*.json")}
+        if args.base_captures
+        else None
+    )
+
+    def is_on_base(capture: Path) -> bool:
+        return base_captures is None or capture.name in base_captures
+
     # Both programs must use the same options, so a program that is older than
     # the options turns them off for both.
-    new_options = supports_new_options(args.base, captures[0]) and supports_new_options(
-        args.head, captures[0]
+    probe = next((capture for capture in captures if is_on_base(capture)), captures[0])
+    new_options = supports_new_options(args.base, probe) and supports_new_options(
+        args.head, probe
     )
 
     rows: List[str] = []
@@ -269,6 +285,17 @@ def main() -> int:
         for errata in ERRATA_MODES:
             label = errata or "as captured"
             name = f"{capture.stem} ({label})"
+            if not is_on_base(capture):
+                head = run_benchmark(args.head, capture, errata, False, new_options)
+                rows.append(
+                    f"| {capture.stem} | {label} | n/a | n/a | n/a | n/a | new | n/a |"
+                )
+                detail_rows.append(
+                    f"| {capture.stem} | {label} "
+                    f"| {estimated_cycles(head):,} (new) "
+                    f"| {head.instructions:,} (new) | n/a | n/a | n/a | n/a |"
+                )
+                continue
             base = run_benchmark(args.base, capture, errata, False, new_options)
             head = run_benchmark(args.head, capture, errata, False, new_options)
             base_sizes = base.struct_sizes
