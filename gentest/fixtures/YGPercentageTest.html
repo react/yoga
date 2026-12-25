@@ -491,3 +491,38 @@
   <div style="width: 100px; max-width: 20%; height: 10px; flex-grow: 1;"></div>
   <div style="width: 100px; height: 20px; flex-grow: 1;"></div>
 </div>
+
+<div id="percent_flex_basis_in_content_sized_row_with_offset" data-errata="None" style="flex-direction: row;">
+  <div style="flex-basis: 50%; left: 10%;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="percent_flex_basis_in_capped_content_sized_row" data-errata="None" style="flex-direction: row; max-width: 90px;">
+  <div style="min-width: 0; flex-basis: 50%; padding-left: 10%;">
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="length_flex_basis_with_percent_padding_in_content_sized_column" data-errata="None" style="height: 100px; align-items: flex-start;">
+  <div style="flex-basis: 20px; box-sizing: content-box; padding-top: 40%;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="length_flex_basis_with_percent_padding_in_capped_content_sized_column" data-errata="None" style="max-height: 100px; align-items: flex-start;">
+  <div style="flex-basis: 20px; box-sizing: content-box; padding-top: 40%;">
+    <div style="width: 10px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="length_flex_basis_with_percent_padding_in_content_sized_row" data-errata="None" style="flex-direction: row;">
+  <div style="flex-basis: 20px; box-sizing: content-box; min-width: 0; padding-left: 50%;">
+    <div style="width: 20px; height: 10px;"></div>
+  </div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
