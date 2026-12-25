@@ -26,7 +26,7 @@ bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
-    Direction ownerDirection,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
@@ -37,11 +37,41 @@ bool calculateLayoutInternal(
     uint32_t depth,
     uint32_t generationCount);
 
-std::optional<float> calculateLayoutImpl(
+inline bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,
     float availableHeight,
     Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool performLayout,
+    LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  return calculateLayoutInternal(
+      node,
+      availableWidth,
+      availableHeight,
+      layoutOwnerContext(ownerDirection),
+      widthSizingMode,
+      heightSizingMode,
+      ownerWidth,
+      ownerHeight,
+      performLayout,
+      reason,
+      layoutMarkerData,
+      depth,
+      generationCount);
+}
+
+std::optional<float> calculateLayoutImpl(
+    yoga::Node* node,
+    float availableWidth,
+    float availableHeight,
+    LayoutOwnerContext ownerContext,
     SizingMode widthSizingMode,
     SizingMode heightSizingMode,
     float ownerWidth,
@@ -52,6 +82,30 @@ std::optional<float> calculateLayoutImpl(
     LayoutData& layoutMarkerData,
     uint32_t depth,
     uint32_t generationCount);
+
+// Whether the exact height `node` is laid out at is the main size of an item
+// that is not definite: the container is a column whose own height is
+// indefinite, and the item has no definite height, no definite flex basis
+// (css-flexbox-1 §9.8) and no aspect ratio to take a height from its width.
+// Yoga's `flex: <number>` is not a definite flex basis here: it stands for the
+// web's, whose basis is `0%`, which an indefinite container cannot resolve.
+static inline bool isIndefiniteMainSizeOfColumnItem(
+    const yoga::Node* const node,
+    const float ownerHeight) {
+  if (yoga::isDefined(ownerHeight)) {
+    return false;
+  }
+  auto owner = node->getOwner();
+  while (owner != nullptr && owner->style().display() == Display::Contents) {
+    owner = owner->getOwner();
+  }
+  return owner != nullptr && isColumn(owner->style().flexDirection()) &&
+      node->getProcessedDimension(Dimension::Height)
+          .resolve(ownerHeight)
+          .isUndefined() &&
+      node->style().flexBasis().resolve(ownerHeight).isUndefined() &&
+      node->style().aspectRatio().isUndefined();
+}
 
 void constrainMaxSizeForMode(
     const yoga::Node* node,
