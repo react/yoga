@@ -15,28 +15,6 @@ static constexpr uint16_t kDependsOnBoth = kDependsOnWidth | kDependsOnHeight;
 static constexpr uint16_t kDependsOnAll =
     kDependsOnBoth | kDependsOnHeightLimit;
 
-// The traits that `node` has through a child that gets the size of the node on
-// the given axis.
-static uint16_t contentTraits(
-    const yoga::Node* const node,
-    const Dimension dimension,
-    const uint16_t childTraits,
-    const bool isOnlyChild) {
-  const uint16_t hasContent =
-      dimension == Dimension::Width ? kHasContentOfWidth : kHasContentOfHeight;
-  const uint16_t stretchesContent = dimension == Dimension::Width
-      ? kStretchesContentWidth
-      : kStretchesContentHeight;
-  if ((childTraits & hasContent) == 0) {
-    return 0;
-  }
-  const bool canBeLargerThanChild =
-      !isOnlyChild || node->style().minDimension(dimension).isDefined();
-  return hasContent |
-      (canBeLargerThanChild ? stretchesContent
-                            : (childTraits & stretchesContent));
-}
-
 static uint16_t computeMeasureTraits(
     const yoga::Node* const node,
     const uint32_t generationCount) {
@@ -62,19 +40,13 @@ static uint16_t computeMeasureTraits(
     traits |= kDependsOnBoth;
   }
 
-  const auto isInFlow = [](const yoga::Node* const child) {
-    return child->style().display() != Display::None &&
-        child->style().positionType() != PositionType::Absolute;
-  };
   size_t inFlowCount = 0;
   for (const auto child : node->getLayoutChildren()) {
-    inFlowCount += isInFlow(child) ? 1 : 0;
-  }
-
-  for (const auto child : node->getLayoutChildren()) {
-    if (!isInFlow(child)) {
+    if (child->style().display() == Display::None ||
+        child->style().positionType() == PositionType::Absolute) {
       continue;
     }
+    inFlowCount++;
     const Style& childStyle = child->style();
     const auto flexBasis = child->processFlexBasis();
     const float flexGrow = child->resolveFlexGrow();
@@ -144,16 +116,26 @@ static uint16_t computeMeasureTraits(
       traits |= kNeedsExactWidth;
     }
     // The node gives its size to a child that it stretches or flexes
-    for (const auto dimension : {Dimension::Width, Dimension::Height}) {
-      const bool isMainAxis = (dimension == Dimension::Width) == isMainAxisRow;
-      if (isMainAxis ? flexes
-                     : resolveChildAlignment(node, child) == Align::Stretch) {
-        traits |= contentTraits(node, dimension, childTraits, inFlowCount == 1);
-      }
+    const bool stretches = resolveChildAlignment(node, child) == Align::Stretch;
+    if (isMainAxisRow ? flexes : stretches) {
+      traits |= childTraits & (kHasContentOfWidth | kStretchesContentWidth);
+    }
+    if (isMainAxisRow ? stretches : flexes) {
+      traits |= childTraits & (kHasContentOfHeight | kStretchesContentHeight);
     }
     if ((traits & kDependsOnAll) == kDependsOnAll) {
-      break;
+      return traits;
     }
+  }
+
+  // The node can be larger than such a child
+  if ((traits & kHasContentOfWidth) != 0 &&
+      (inFlowCount > 1 || style.minDimension(Dimension::Width).isDefined())) {
+    traits |= kStretchesContentWidth;
+  }
+  if ((traits & kHasContentOfHeight) != 0 &&
+      (inFlowCount > 1 || style.minDimension(Dimension::Height).isDefined())) {
+    traits |= kStretchesContentHeight;
   }
   return traits;
 }
