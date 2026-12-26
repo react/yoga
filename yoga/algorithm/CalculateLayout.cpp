@@ -866,6 +866,16 @@ static float distributeFreeSpaceSecondPass(
   const float ownerCrossDimForChildren =
       isMainAxisRow ? ownerHeightForChildren : availableInnerCrossDim;
 
+  // The only line of a container that wraps fills it when `align-content`
+  // stretches the line. Otherwise the line is as large as its items, and
+  // `align-content` places it in the space left, so measure a stretched item at
+  // its own size (css-flexbox-1 §9.4). `flex-start` needs no measurement, since
+  // it places the line at the start whatever its size.
+  const Align alignContent = node->style().alignContent();
+  const bool lineFillsCrossAxis = !isNodeFlexWrap ||
+      (!mainAxisOverflows &&
+       (alignContent == Align::Stretch || alignContent == Align::FlexStart));
+
   for (auto currentLineChild : flexLine.itemsInFlow) {
     childFlexBasis = flexStartSize(
         node,
@@ -1019,8 +1029,8 @@ static float distributeFreeSpaceSecondPass(
       }
     } else if (
         !std::isnan(availableInnerCrossDim) && !hasDefiniteCrossSize &&
-        sizingModeCrossDim == SizingMode::StretchFit &&
-        !(isNodeFlexWrap && mainAxisOverflows) && alignItem == Align::Stretch &&
+        sizingModeCrossDim == SizingMode::StretchFit && lineFillsCrossAxis &&
+        alignItem == Align::Stretch &&
         !currentLineChild->style().flexStartMarginIsAuto(
             crossAxis, direction) &&
         !currentLineChild->style().flexEndMarginIsAuto(crossAxis, direction)) {

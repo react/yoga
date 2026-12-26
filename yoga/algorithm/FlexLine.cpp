@@ -333,20 +333,17 @@ void alignFlexLines(
             if (hasStretchableCrossSize(
                     node, child, crossAxis, availableInnerCrossDim) &&
                 (!respectCrossSize || isAutomaticCrossSize(child, crossAxis))) {
-              const float stretchedCrossSize =
-                  respectCrossSize ? lineHeight : leadPerLine + lineHeight;
               const float childWidth = isMainAxisRow
                   ? (child->getLayout().measuredDimension(Dimension::Width) +
                      child->style().computeMarginForAxis(
                          mainAxis, availableInnerWidth))
-                  : stretchedCrossSize;
+                  : lineHeight;
 
               const float childHeight = !isMainAxisRow
                   ? (child->getLayout().measuredDimension(Dimension::Height) +
                      child->style().computeMarginForAxis(
-                         respectCrossSize ? mainAxis : crossAxis,
-                         availableInnerWidth))
-                  : stretchedCrossSize;
+                         mainAxis, availableInnerWidth))
+                  : lineHeight;
 
               if (!(yoga::inexactEquals(
                         childWidth,
