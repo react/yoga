@@ -2573,10 +2573,12 @@ std::optional<float> calculateLayoutImpl(
             auto alignContent = node->style().alignContent();
             auto crossAxisDoesNotGrow = alignContent != Align::Stretch &&
                 isNodeFlexWrap && !respectCrossSize;
+            // An automatic width fits the line, where an automatic height is
+            // as large as the content
             const SizingMode childWidthSizingMode =
-                yoga::isUndefined(childWidth) ||
-                    (!isMainAxisRow && crossAxisDoesNotGrow)
-                ? SizingMode::MaxContent
+                yoga::isUndefined(childWidth) ? SizingMode::MaxContent
+                : !isMainAxisRow && crossAxisDoesNotGrow
+                ? SizingMode::FitContent
                 : SizingMode::StretchFit;
             const SizingMode childHeightSizingMode =
                 yoga::isUndefined(childHeight) ||
