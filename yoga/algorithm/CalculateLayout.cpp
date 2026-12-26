@@ -856,7 +856,8 @@ static float distributeFreeSpaceSecondPass(
     LayoutData& layoutMarkerData,
     const uint32_t depth,
     const uint32_t generationCount,
-    const bool factorsSumBelowOne) {
+    const bool factorsSumBelowOne,
+    const bool keepsFrozenItems) {
   float childFlexBasis = 0;
   float flexShrinkScaledFactor = 0;
   float flexGrowFactor = 0;
@@ -887,7 +888,7 @@ static float distributeFreeSpaceSecondPass(
         flexLine.layout.flexFactorInUse,
         itemOwnerMainSize,
         itemOwnerWidth);
-    if (factorsSumBelowOne &&
+    if (keepsFrozenItems &&
         currentLineChild->getLayout().flexFreeze() != FlexFreeze::None) {
       // Keep an item at the bound the first pass froze it at, which an
       // infinite size bounds to
@@ -1357,6 +1358,26 @@ static bool limitFreeSpaceToFlexFactorSum(
   return true;
 }
 
+// Whether the first pass froze items that took all of the free space, up to
+// rounding. The second pass then neither shrinks nor grows them, so it cannot
+// take them to their bounds again (https://github.com/react/yoga/issues/2076).
+// With running totals, only the first freeze is certain to be one that the
+// original totals give, so layouts with several keep the sizes they had.
+static bool frozenItemsTookFreeSpace(
+    const FlexLine& flexLine,
+    const bool useRunningTotals) {
+  if (!yoga::inexactEquals(flexLine.layout.remainingFreeSpace, 0.0f)) {
+    return false;
+  }
+  const auto frozenItems = std::count_if(
+      flexLine.itemsInFlow.begin(),
+      flexLine.itemsInFlow.end(),
+      [](const yoga::Node* const child) {
+        return child->getLayout().flexFreeze() != FlexFreeze::None;
+      });
+  return useRunningTotals ? frozenItems == 1 : frozenItems > 0;
+}
+
 // Do two passes over the flex items to figure out how to distribute the
 // remaining space.
 //
@@ -1366,9 +1387,9 @@ static bool limitFreeSpaceToFlexFactorSum(
 // The second pass sets the size of each flexible item. It distributes the
 // remaining space amongst the items whose min/max constraints didn't trigger in
 // the first pass. For the other items, it sets their sizes by forcing their
-// min/max constraints to trigger again, or, after the free space was limited
-// for flex factors that sum below one, keeps them at the bounds the first pass
-// recorded.
+// min/max constraints to trigger again, or keeps them at the bounds the first
+// pass recorded: after the free space was limited for flex factors that sum
+// below one, or when these items took all of it.
 //
 // This two pass approach for resolving min/max constraints deviates from the
 // spec. The spec
@@ -1497,7 +1518,9 @@ static void resolveFlexibleLength(
       layoutMarkerData,
       depth,
       generationCount,
-      factorsSumBelowOne);
+      factorsSumBelowOne,
+      factorsSumBelowOne ||
+          frozenItemsTookFreeSpace(flexLine, useRunningTotals));
 
   flexLine.layout.remainingFreeSpace = originalFreeSpace - distributedFreeSpace;
 }
