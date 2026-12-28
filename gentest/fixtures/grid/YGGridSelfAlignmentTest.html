@@ -1,0 +1,234 @@
+<div id="grid_justify_self_align_self_flex_end" style="display: grid; width: 200px; height: 200px; grid-template-columns: 200px; grid-template-rows: 200px;">
+  <div style="width: 50px; height: 50px; justify-self: flex-end; align-self: flex-end;"></div>
+</div>
+
+<div id="grid_justify_items_align_items_flex_end" style="display: grid; width: 200px; height: 200px; grid-template-columns: 200px; grid-template-rows: 200px; justify-items: flex-end; align-items: flex-end;">
+  <div style="width: 50px; height: 50px;"></div>
+</div>
+
+<div id="grid_baseline_item_with_auto_margin" style="display: grid; width: 200px; grid-template-columns: 100px 100px; grid-template-rows: 100px; align-items: baseline;">
+  <div style="height: 50px;"></div>
+  <div style="height: 20px; margin-top: auto;"></div>
+</div>
+
+<div id="grid_end_auto_margin_overrides_end" style="display: grid; width: 200px; height: 200px; grid-template-columns: 200px; grid-template-rows: 200px; justify-items: end; align-items: end;">
+  <div style="width: 50px; height: 50px; margin-right: auto; margin-bottom: auto;"></div>
+</div>
+
+<div id="grid_inline_auto_margin_overrides_stretch" style="display: grid; width: 200px; height: 100px; grid-template-columns: 200px; grid-template-rows: 100px;">
+  <div style="margin-left: auto;">
+    <div style="width: 20px; height: 20px;"></div>
+  </div>
+</div>
+
+<div id="grid_start_auto_margin_overrides_center" style="display: grid; width: 200px; height: 200px; grid-template-columns: 200px; grid-template-rows: 200px; justify-items: center; align-items: center;">
+  <div style="width: 50px; height: 50px; margin-left: auto; margin-top: auto;"></div>
+</div>
+
+<!-- Flow 8.5: justify-self with auto margin left -->
+<div
+  id="justify_self_auto_margin_left"
+  style="
+    display: grid;
+    grid-template-columns: 200px 200px;
+    grid-template-rows: 100px;
+    width: 400px;
+    height: 100px;
+  ">
+  <div style="width: 100px; height: 100%; margin-left: auto"></div>
+  <div style="width: 100px; height: 100%; margin-left: auto"></div>
+</div>
+
+<!-- Flow 8.6: justify-self with auto margin right -->
+<div
+  id="justify_self_auto_margin_right"
+  style="
+    display: grid;
+    grid-template-columns: 200px 200px;
+    grid-template-rows: 100px;
+    width: 400px;
+    height: 100px;
+  ">
+  <div style="width: 100px; height: 100%; margin-right: auto"></div>
+  <div style="width: 100px; height: 100%; margin-right: auto"></div>
+</div>
+
+<!-- Flow 8.7: justify-self with auto margin both -->
+<div
+  id="justify_self_auto_margin_both"
+  style="
+    display: grid;
+    grid-template-columns: 200px 200px;
+    grid-template-rows: 100px;
+    width: 400px;
+    height: 100px;
+  ">
+  <div
+    style="
+      width: 100px;
+      height: 100%;
+      margin-left: auto;
+      margin-right: auto;
+    "></div>
+  <div
+    style="
+      width: 100px;
+      height: 100%;
+      margin-left: auto;
+      margin-right: auto;
+    "></div>
+</div>
+
+<!-- Flow 9.5: align-self with auto margin top -->
+<div
+  id="align_self_auto_margin_top"
+  style="
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 200px 200px;
+    width: 100px;
+    height: 400px;
+  ">
+  <div style="width: 100%; height: 100px; margin-top: auto"></div>
+  <div style="width: 100%; height: 100px; margin-top: auto"></div>
+</div>
+
+<!-- Flow 9.7: align-self with auto margin both -->
+<div
+  id="align_self_auto_margin_both"
+  style="
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 200px 200px;
+    width: 100px;
+    height: 400px;
+  ">
+  <div
+    style="
+      width: 100%;
+      height: 100px;
+      margin-top: auto;
+      margin-bottom: auto;
+    "></div>
+  <div
+    style="
+      width: 100%;
+      height: 100px;
+      margin-top: auto;
+      margin-bottom: auto;
+    "></div>
+</div>
+
+<!-- Flow 17.1: Auto Margins - Inline Axis Left -->
+<div
+  id="auto_margins_inline_left"
+  style="
+    display: grid;
+    grid-template-columns: 300px;
+    grid-template-rows: 100px;
+  ">
+  <div style="width: 150px; height: 100%; margin-left: auto"></div>
+</div>
+
+<!-- Flow 17.2: Auto Margins - Inline Axis Right -->
+<div
+  id="auto_margins_inline_right"
+  style="
+    display: grid;
+    grid-template-columns: 300px;
+    grid-template-rows: 100px;
+  ">
+  <div style="width: 150px; height: 100%; margin-right: auto"></div>
+</div>
+
+<!-- Flow 17.4: Auto Margins - Block Axis Top -->
+<div
+  id="auto_margins_block_top"
+  style="
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 300px;
+  ">
+  <div style="width: 100%; height: 150px; margin-top: auto"></div>
+</div>
+
+<!-- Flow 17.7: Auto Margins - Overrides justify-self -->
+<div
+  id="auto_margins_overrides_justify_self"
+  style="
+    display: grid;
+    grid-template-columns: 300px;
+    grid-template-rows: 100px;
+  ">
+  <div
+    style="
+      width: 150px;
+      height: 100%;
+      margin-left: auto;
+      justify-self: start;
+    "></div>
+</div>
+
+<!-- Flow 17.8: Auto Margins - Overrides align-self -->
+<div
+  id="auto_margins_overrides_align_self"
+  style="
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 300px;
+  ">
+  <div
+    style="
+      width: 100%;
+      height: 150px;
+      margin-top: auto;
+      align-self: start;
+    "></div>
+</div>
+
+<!-- Complex 4: All Features Combined -->
+<div
+  id="complex_all_features_combined"
+  style="
+    display: grid;
+    grid-template-columns: 100px auto 1fr 2fr 30%;
+    grid-template-rows: 80px auto 1fr 40%;
+    width: 800px;
+    height: 600px;
+    gap: 10px;
+    justify-content: space-evenly;
+    align-content: space-between;
+    justify-items: center;
+    align-items: center;
+  ">
+  <div
+    style="
+      width: 350px;
+      height: 180px;
+      grid-column-start: 1;
+      grid-column-end: 4;
+      grid-row-start: 1;
+      grid-row-end: 3;
+      justify-self: start;
+      align-self: end;
+      margin-left: 20px;
+    "></div>
+  <div style="width: 150px; aspect-ratio: 2 / 1; max-height: 100px"></div>
+  <div
+    style="
+      width: 100%;
+      height: 100%;
+      grid-column-start: 2;
+      grid-column-end: 4;
+      min-width: 200px;
+      max-width: 300px;
+    "></div>
+  <div style="aspect-ratio: 1 / 1; margin: auto"></div>
+  <div
+    style="
+      width: 100%;
+      height: 100%;
+      justify-self: stretch;
+      align-self: stretch;
+    "></div>
+</div>

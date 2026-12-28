@@ -35,3 +35,53 @@ the Yoga node this may or may not be the final dimension of the node.
     />
   </Node>
 </Layout>`} />
+
+## Percentage heights
+
+In CSS, a percentage height resolves against the parent's height only when that
+height is definite. Otherwise the percentage behaves as `auto`, and the node is
+as tall as its content
+([CSS 2.1 §10.5](https://www.w3.org/TR/CSS21/visudet.html#the-height-property)).
+The same applies to a percentage `min-height`, `max-height`, and a percentage
+flex basis in a column.
+
+By default Yoga resolves these percentages against the height available to the
+parent instead, even when the parent's own height is `auto`. A `height: 100%`
+node in an auto-height parent can then take the free space of its grandparent.
+This behavior is the errata `PercentHeightAgainstIndefiniteOwner`, which new
+configs set. Clear it, or use `YGErrataNone`, to get the CSS behavior (see
+[Layout Conformance and Yoga Errata](/docs/getting-started/configuring-yoga#layout-conformance-and-yoga-errata)).
+The config of the parent decides.
+
+With the errata cleared, a node's height is definite, and its children's
+percentages resolve against it, when the node has:
+
+1. A height in points, or a percentage height that itself resolves.
+2. A height set by stretching it across a row (`align-items: stretch`).
+3. A height set by a column whose own height is definite, including one the
+   column grew or shrank.
+4. A flex basis in points, in any column.
+5. An [aspect ratio](/docs/styling/aspect-ratio), in any column.
+
+A node with none of these, such as an auto-height child of an auto-height
+column, has an indefinite height. A child with a percentage height is then as
+tall as its content. If the node is a row, the child is not stretched to the
+row's height.
+
+Yoga's `flex: 1` does not count as a flex basis for the fourth case. Yoga
+stores it as a flex basis of 0 points, but it stands for the web's `flex: 1`,
+whose flex basis is `0%`. Setting `flexGrow: 1` and `flexBasis: 0` separately
+does count.
+
+### Differences from web browsers
+
+With the errata cleared, Yoga still differs from a browser in these cases:
+
+1. Percentage `top` and `bottom` [insets](/docs/styling/insets) resolve against
+   the height available to the parent, whether or not its height is definite.
+2. The children of an absolutely positioned node with an `auto` height resolve
+   their percentage heights against the node's content height. A browser treats
+   them as `auto`.
+3. A percentage `min-height` or `max-height` on a child of a column is also
+   bounded against the height of the column's own parent, unless the errata
+   `FlexItemPercentMinMaxAgainstContainerOwner` is cleared too.

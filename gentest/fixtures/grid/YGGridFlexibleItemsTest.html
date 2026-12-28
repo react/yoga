@@ -1,0 +1,76 @@
+<div id="grid_fr_spanning_item_with_gap" style="width: max-content;">
+  <div style="display: grid; grid-template-columns: 20px 1fr; grid-template-rows: 20px; column-gap: 10px;">
+    <div style="grid-column-start: span 2;"><div style="width: 130px; height: 10px;"></div></div>
+  </div>
+</div>
+
+<!-- Flow 4.6: Expand Flexible Tracks - Items Spanning Flexible -->
+<div
+  id="expand_flexible_spanning_items"
+  style="
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    width: 600px;
+    height: 400px;
+  ">
+  <div
+    style="
+      width: 450px;
+      height: 100%;
+      grid-column-start: 1;
+      grid-column-end: 3;
+    "></div>
+  <div style="width: 100%; height: 100%"></div>
+  <div style="width: 100%; height: 100%"></div>
+</div>
+
+<!-- COMPLEX INTEGRATION TESTS -->
+
+
+<!-- Complex 3: Flexible Tracks with Min/Max and Content Distribution -->
+<div
+  id="complex_flexible_min_max_distribution"
+  style="
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    width: 600px;
+    height: 400px;
+    min-width: 400px;
+    max-width: 800px;
+    gap: 15px;
+    justify-content: space-around;
+  ">
+  <div style="width: 100%; height: 100%; min-width: 150px"></div>
+  <div style="width: 100%; height: 100%; max-width: 250px"></div>
+  <div style="width: 100%; height: 100%"></div>
+</div>
+
+<!-- With flex factors that sum to zero the space is shared equally among the
+  flexible tracks the item crosses, not among all the tracks it spans -->
+<div
+  id="grid_fr_zero_factor_span_with_fixed_track"
+  style="
+    display: grid;
+    width: 300px;
+    grid-template-columns: 20px 0fr;
+    grid-template-rows: 20px 20px;
+  ">
+  <div style="grid-column-start: span 2; min-width: 100px"></div>
+  <div></div>
+  <div></div>
+</div>
+
+<!-- The item's width follows from the fixed row through its aspect ratio, and
+  gives the flexible column its size -->
+<div
+  id="grid_max_content_flexible_column_with_fixed_row"
+  style="
+    display: grid;
+    width: max-content;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 100px;
+  ">
+  <div style="aspect-ratio: 2"></div>
+</div>

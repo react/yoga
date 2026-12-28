@@ -6,24 +6,42 @@
  */
 
 #include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <thread>
 
 #include <benchmark/Benchmark.h>
 #include <benchmark/TreeDeserialization.h>
 #include <capture/CaptureTree.h>
 #include <nlohmann/json.hpp>
+#include <yoga/node/Node.h>
 
 namespace facebook::yoga {
 
 using namespace nlohmann;
 using namespace std::chrono;
 
-constexpr uint32_t kNumRepetitions = 100;
-using SteadyClockDurations =
-    std::array<steady_clock::duration, kNumRepetitions>;
+using SteadyClockDurations = std::vector<steady_clock::duration>;
+
+struct BenchmarkOptions {
+  uint32_t repetitions = 100;
+  // Replaces the errata each capture was recorded with.
+  std::optional<YGErrata> errata;
+  // Lays each tree out again after the first layout, as an app would after a
+  // change. See relayout().
+  bool relayout = false;
+  // Waits in each measure call for as long as the call took when the capture
+  // was recorded. Turn it off to time only Yoga: the wait is not Yoga's work,
+  // and its length varies with the operating system's timer.
+  bool measureDelay = true;
+};
+
+static BenchmarkOptions gOptions;
 
 static bool inputsMatch(
     float actualWidth,
@@ -46,8 +64,22 @@ static bool inputsMatch(
       actualHeightMode == expectedHeightMode;
 }
 
+// All measure calls in the first layout and in the relayouts, and those that
+// the capture did not record. They are counted rather than
+// printed, so that printing does not add to the measured layout time. In an
+// app, a measure call can cost more than the layout itself, for example to lay
+// out text, so the count matters on its own.
+static uint32_t gMeasureCalls = 0;
+static uint32_t gRelayoutMeasureCalls = 0;
+static uint32_t gUnrecordedMeasureCalls = 0;
+static uint32_t gRelayoutUnrecordedMeasureCalls = 0;
+static bool gInRelayout = false;
+
+// The size of a measure call that the capture did not record. A relayout at
+// another width asks for such sizes, and so can a change that measures with
+// other constraints. Layouts that use this size are not those of the app.
 YGSize defaultMeasureFunctionResult() {
-  std::cout << "Trying to measure a node that wasn't serialized" << std::endl;
+  (gInRelayout ? gRelayoutUnrecordedMeasureCalls : gUnrecordedMeasureCalls)++;
   return {10.0, 10.0};
 }
 
@@ -57,7 +89,7 @@ YGSize mockMeasureFunc(
     YGMeasureMode widthMode,
     float availableHeight,
     YGMeasureMode heightMode) {
-  (void)node;
+  (gInRelayout ? gRelayoutMeasureCalls : gMeasureCalls)++;
   auto fnsPtr = static_cast<SerializedMeasureFuncMap*>(YGNodeGetContext(node));
 
   if (fnsPtr == nullptr) {
@@ -79,8 +111,10 @@ YGSize mockMeasureFunc(
             measureFunc.widthMode,
             heightMode,
             measureFunc.heightMode)) {
-      std::this_thread::sleep_for(
-          std::chrono::nanoseconds(measureFunc.durationNs));
+      if (gOptions.measureDelay) {
+        std::this_thread::sleep_for(
+            std::chrono::nanoseconds(measureFunc.durationNs));
+      }
       return {measureFunc.outputWidth, measureFunc.outputHeight};
     }
   }
@@ -107,6 +141,10 @@ std::shared_ptr<const YGConfig> buildConfigFromJson(const json& j) {
             config.get(), experimentalFeatureFromString(efIt.value()), true);
       }
     }
+  }
+
+  if (gOptions.errata.has_value()) {
+    YGConfigSetErrata(config.get(), *gOptions.errata);
   }
 
   return config;
@@ -145,6 +183,8 @@ void setStylesFromJson(const json& j, YGNodeRef node) {
       YGNodeStyleSetFlexShrink(node, value);
     } else if (key == "flex") {
       YGNodeStyleSetFlex(node, value);
+    } else if (key == "order") {
+      YGNodeStyleSetOrder(node, value);
     } else if (key == "flex-basis") {
       YGUnit unit = unitFromJson(value);
       if (unit == YGUnitAuto) {
@@ -247,6 +287,8 @@ void setStylesFromJson(const json& j, YGNodeRef node) {
       } else if (unit == YGUnitPercent) {
         YGNodeStyleSetMaxWidthPercent(node, value["value"]);
       }
+    } else {
+      setGridStyleFromJson(node, key, value);
     }
   }
 }
@@ -308,6 +350,92 @@ std::shared_ptr<YogaNodeAndConfig> buildTreeFromJson(
   return wrapper;
 }
 
+// FNV-1a hash of the position and size of `node` and all its descendants
+static uint64_t hashLayout(
+    YGNodeRef node,
+    uint64_t hash = 14695981039346656037ull) {
+  for (float value :
+       {YGNodeLayoutGetLeft(node),
+        YGNodeLayoutGetTop(node),
+        YGNodeLayoutGetWidth(node),
+        YGNodeLayoutGetHeight(node)}) {
+    // All NaNs hash the same, and so do 0 and -0
+    uint32_t bits = 0;
+    if (std::isnan(value)) {
+      bits = 0x7fc00000;
+    } else if (value != 0.0f) {
+      std::memcpy(&bits, &value, sizeof(bits));
+    }
+    for (int i = 0; i < 4; i++) {
+      hash ^= (bits >> (8 * i)) & 0xff;
+      hash *= 1099511628211ull;
+    }
+  }
+  for (size_t i = 0; i < YGNodeGetChildCount(node); i++) {
+    hash = hashLayout(YGNodeGetChild(node, i), hash);
+  }
+  return hash;
+}
+
+static void collectMeasuredNodes(YGNodeRef node, std::vector<YGNodeRef>& out) {
+  if (YGNodeHasMeasureFunc(node)) {
+    out.push_back(node);
+  }
+  for (size_t i = 0; i < YGNodeGetChildCount(node); i++) {
+    collectMeasuredNodes(YGNodeGetChild(node, i), out);
+  }
+}
+
+// Lays the tree out again after changes that are common in an app, so that
+// the benchmark covers Yoga's caches:
+// 1. nothing changed;
+// 2. one measured node, such as a text, was marked dirty;
+// 3. the root became narrower, as on a rotation or a window resize;
+// 4. the root became as wide as before again.
+// Measure calls at a width that the capture did not record return 10x10.
+// React Native sizes its root with a minimum and maximum width equal to the
+// screen width, so a resize changes those too, and so does a fixed width.
+static void relayout(
+    YGNodeRef root,
+    float availableWidth,
+    float availableHeight,
+    YGDirection direction,
+    BenchmarkResult& result) {
+  std::vector<YGNodeRef> measuredNodes;
+  collectMeasuredNodes(root, measuredNodes);
+
+  const YGValue width = YGNodeStyleGetWidth(root);
+  const YGValue minWidth = YGNodeStyleGetMinWidth(root);
+  const YGValue maxWidth = YGNodeStyleGetMaxWidth(root);
+  const auto layoutAgain = [&](float widthFactor) {
+    if (width.unit == YGUnitPoint) {
+      YGNodeStyleSetWidth(root, width.value * widthFactor);
+    }
+    if (minWidth.unit == YGUnitPoint) {
+      YGNodeStyleSetMinWidth(root, minWidth.value * widthFactor);
+    }
+    if (maxWidth.unit == YGUnitPoint) {
+      YGNodeStyleSetMaxWidth(root, maxWidth.value * widthFactor);
+    }
+    gInRelayout = true;
+    auto begin = steady_clock::now();
+    YGNodeCalculateLayout(
+        root, availableWidth * widthFactor, availableHeight, direction);
+    result.relayoutDuration += steady_clock::now() - begin;
+    gInRelayout = false;
+    result.relayoutHash = hashLayout(root, result.relayoutHash);
+  };
+
+  result.relayoutHash = 14695981039346656037ull;
+  layoutAgain(1.0f);
+  if (!measuredNodes.empty()) {
+    YGNodeMarkDirty(measuredNodes[measuredNodes.size() / 2]);
+    layoutAgain(1.0f);
+  }
+  layoutAgain(0.8f);
+  layoutAgain(1.0f);
+}
+
 BenchmarkResult generateBenchmark(json& capture) {
   auto fns = std::make_shared<SerializedMeasureFuncMap>();
 
@@ -326,74 +454,151 @@ BenchmarkResult generateBenchmark(json& capture) {
       root->node_.get(), availableWidth, availableHeight, direction);
   auto layoutEnd = steady_clock::now();
 
-  return BenchmarkResult{
+  BenchmarkResult result{
       treeCreationEnd - treeCreationBegin, layoutEnd - layoutBegin};
+  result.layoutHash = hashLayout(root->node_.get());
+  if (gOptions.relayout) {
+    relayout(
+        root->node_.get(), availableWidth, availableHeight, direction, result);
+  }
+  return result;
 }
 
 static void printBenchmarkResult(
     const std::string& name,
     SteadyClockDurations& durations) {
-  std::array<double, kNumRepetitions> timesInMs{};
+  const size_t count = durations.size();
+  std::vector<double> timesInMs(count);
   double mean = 0;
-  for (uint32_t i = 0; i < kNumRepetitions; i++) {
+  for (size_t i = 0; i < count; i++) {
     auto ms = duration<double, std::milli>(durations[i]).count();
     timesInMs[i] = ms;
     mean += ms;
   }
-  mean /= kNumRepetitions;
+  mean /= count;
 
   std::sort(timesInMs.begin(), timesInMs.end());
-  double median = timesInMs[kNumRepetitions / 2];
+  double median = timesInMs[count / 2];
 
   double variance = 0;
-  for (uint32_t i = 0; i < kNumRepetitions; i++) {
+  for (size_t i = 0; i < count; i++) {
     variance += std::pow(timesInMs[i] - mean, 2);
   }
-  variance /= kNumRepetitions;
+  variance /= count;
   double stddev = std::sqrt(variance);
 
   printf("%s: median: %lf ms, stddev: %lf ms\n", name.c_str(), median, stddev);
 }
 
-void benchmark(std::filesystem::path& capturesDir) {
-  for (auto& capture : std::filesystem::directory_iterator(capturesDir)) {
+static void benchmarkCapture(const std::filesystem::path& capturePath) {
+  const uint32_t repetitions = gOptions.repetitions;
+  SteadyClockDurations treeCreationDurations(repetitions);
+  SteadyClockDurations layoutDurations(repetitions);
+  SteadyClockDurations relayoutDurations(repetitions);
+  SteadyClockDurations totalDurations(repetitions);
+  BenchmarkResult result{};
+
+  std::ifstream captureFile(capturePath);
+  json j = json::parse(captureFile);
+  std::string captureName = capturePath.stem().string();
+
+  std::cout << "Starting benchmark for " << captureName << std::endl;
+  for (uint32_t i = 0; i < repetitions; i++) {
+    result = generateBenchmark(j);
+    treeCreationDurations[i] = result.treeCreationDuration;
+    layoutDurations[i] = result.layoutDuration;
+    relayoutDurations[i] = result.relayoutDuration;
+    totalDurations[i] = result.treeCreationDuration + result.layoutDuration +
+        result.relayoutDuration;
+  }
+
+  printBenchmarkResult(captureName + " tree creation", treeCreationDurations);
+  printBenchmarkResult(captureName + " layout", layoutDurations);
+  if (gOptions.relayout) {
+    printBenchmarkResult(captureName + " relayout", relayoutDurations);
+  }
+  printBenchmarkResult(captureName + " total", totalDurations);
+
+  // Each repetition builds a new tree, so all repetitions give the same layouts
+  printf(
+      "Layout hash: %016llx\n",
+      static_cast<unsigned long long>(result.layoutHash));
+  std::cout << "Measure calls: " << gMeasureCalls / repetitions << " per run"
+            << std::endl;
+  std::cout << "Measure calls not in the capture: "
+            << gUnrecordedMeasureCalls / repetitions
+            << " per run (they return 10x10)" << std::endl;
+  gMeasureCalls = 0;
+  gUnrecordedMeasureCalls = 0;
+  if (gOptions.relayout) {
+    printf(
+        "Relayout hash: %016llx\n",
+        static_cast<unsigned long long>(result.relayoutHash));
+    std::cout << "Relayout measure calls: "
+              << gRelayoutMeasureCalls / repetitions << " per run" << std::endl;
+    std::cout << "Relayout measure calls not in the capture: "
+              << gRelayoutUnrecordedMeasureCalls / repetitions
+              << " per run (they return 10x10)" << std::endl;
+    gRelayoutMeasureCalls = 0;
+  }
+  gRelayoutUnrecordedMeasureCalls = 0;
+
+  std::cout << std::endl;
+}
+
+// Benchmarks a single capture, or every capture in a directory.
+void benchmark(const std::filesystem::path& path) {
+  // Larger nodes take more memory and cause more cache misses
+  std::cout << "Node size: " << sizeof(Node) << " bytes" << std::endl;
+  std::cout << "Style size: " << sizeof(Style) << " bytes" << std::endl;
+  std::cout << "Layout results size: " << sizeof(LayoutResults) << " bytes"
+            << std::endl
+            << std::endl;
+  if (!std::filesystem::is_directory(path)) {
+    benchmarkCapture(path);
+    return;
+  }
+  for (auto& capture : std::filesystem::directory_iterator(path)) {
     if (capture.is_directory() || capture.path().extension() != ".json") {
       continue;
     }
-
-    SteadyClockDurations treeCreationDurations;
-    SteadyClockDurations layoutDurations;
-    SteadyClockDurations totalDurations;
-
-    std::ifstream captureFile(capture.path());
-    json j = json::parse(captureFile);
-    std::string captureName = capture.path().stem().string();
-
-    std::cout << "Starting benchmark for " << captureName << std::endl;
-    for (uint32_t i = 0; i < kNumRepetitions; i++) {
-      BenchmarkResult result = generateBenchmark(j);
-      treeCreationDurations[i] = result.treeCreationDuration;
-      layoutDurations[i] = result.layoutDuration;
-      totalDurations[i] = result.treeCreationDuration + result.layoutDuration;
-    }
-
-    printBenchmarkResult(captureName + " tree creation", treeCreationDurations);
-    printBenchmarkResult(captureName + " layout", layoutDurations);
-    printBenchmarkResult(captureName + " total", totalDurations);
-
-    std::cout << std::endl;
+    benchmarkCapture(capture.path());
   }
 }
 
 } // namespace facebook::yoga
 
+// Usage: benchmark [--errata none|all|classic] [--repetitions N] [--relayout]
+//   [--no-measure-delay] <path>
+//
+// <path> is a capture, or a directory of captures.
 int main(int argc, char* argv[]) {
-  if (argc == 2) {
-    std::filesystem::path capturesDir = argv[argc - 1];
-    facebook::yoga::benchmark(capturesDir);
-  } else {
-    throw std::invalid_argument("Expecting a path as an argument");
+  using namespace facebook::yoga;
+
+  std::optional<std::filesystem::path> path;
+  for (int i = 1; i < argc; i++) {
+    const std::string arg = argv[i];
+    if (arg == "--errata" && i + 1 < argc) {
+      gOptions.errata = errataFromString(argv[++i]);
+    } else if (arg == "--relayout") {
+      gOptions.relayout = true;
+    } else if (arg == "--no-measure-delay") {
+      gOptions.measureDelay = false;
+    } else if (arg == "--repetitions" && i + 1 < argc) {
+      gOptions.repetitions = static_cast<uint32_t>(std::stoul(argv[++i]));
+    } else if (!path.has_value()) {
+      path = arg;
+    } else {
+      throw std::invalid_argument("Unexpected argument: " + arg);
+    }
   }
 
+  if (!path.has_value() || gOptions.repetitions == 0) {
+    throw std::invalid_argument(
+        "Usage: benchmark [--errata none|all|classic] [--repetitions N] "
+        "[--relayout] [--no-measure-delay] <path>");
+  }
+
+  benchmark(*path);
   return 0;
 }

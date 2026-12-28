@@ -156,25 +156,43 @@ TEST_F(CacheTest, maxContentResultStillFitsFitContentRequest) {
 }
 
 TEST_F(CacheTest, tighterFitContentReusesCacheWhenPreviousResultStillFits) {
-  // Both runs use FitContent. The new available width (100) is stricter than
-  // the previous one (150), but the previously computed width (80) still
-  // fits inside the new constraint, so the cached measurement is reusable.
+  // The 110-point limit excludes the negative margin, so the 80-point
+  // measurement from the previous 115-point limit still fits
   const bool canUse = canUseCachedMeasurement(
       SizingMode::FitContent,
       /*availableWidth=*/100.0f,
       SizingMode::StretchFit,
       /*availableHeight=*/50.0f,
       SizingMode::FitContent,
-      /*lastAvailableWidth=*/150.0f,
+      /*lastAvailableWidth=*/105.0f,
       SizingMode::StretchFit,
       /*lastAvailableHeight=*/50.0f,
       /*lastComputedWidth=*/80.0f,
       /*lastComputedHeight=*/50.0f,
-      0.0f,
+      /*marginRow=*/-10.0f,
       0.0f,
       config_);
 
   EXPECT_TRUE(canUse);
+}
+
+TEST_F(CacheTest, tighterFitContentUsesOuterConstraintsForOrdering) {
+  config_->setPointScaleFactor(0.0f);
+
+  EXPECT_TRUE(canUseCachedMeasurement(
+      SizingMode::FitContent,
+      /*availableWidth=*/100.0f,
+      SizingMode::StretchFit,
+      /*availableHeight=*/50.0f,
+      SizingMode::FitContent,
+      /*lastAvailableWidth=*/101.0f,
+      SizingMode::StretchFit,
+      /*lastAvailableHeight=*/50.0f,
+      /*lastComputedWidth=*/10.0f,
+      /*lastComputedHeight=*/50.0f,
+      /*marginRow=*/-1000000000.0f,
+      /*marginColumn=*/0.0f,
+      config_));
 }
 
 TEST_F(

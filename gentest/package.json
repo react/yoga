@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --loader=babel-register-esm --test src/CssToYoga.test.ts",
     "gentest": "node --disable-warning=ExperimentalWarning --loader=babel-register-esm ./src/cli.ts",
     "gentest-validate": "node --disable-warning=ExperimentalWarning --loader=babel-register-esm ./scripts/gentest-validate.ts"
   },

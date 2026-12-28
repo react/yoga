@@ -1,0 +1,62 @@
+<div
+  id="grid_baseline_shim_in_automatic_minimum_contribution"
+  style="
+    display: grid;
+    width: 200px;
+    height: 150px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: minmax(auto, 0px) 20px;
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="margin-bottom: 80px"><div style="height: 20px"></div></div>
+  <div style="grid-row: 2; height: 20px"></div>
+</div>
+
+<!-- A scroll container has no content-based automatic minimum -->
+<div
+  id="grid_baseline_shim_skips_scroll_container_minimum"
+  style="
+    display: grid;
+    width: 200px;
+    height: 150px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: minmax(auto, 0px) 20px;
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="margin-bottom: 80px; overflow: hidden"><div style="height: 20px"></div></div>
+  <div style="grid-row: 2; height: 20px"></div>
+</div>
+
+<!-- The shim reduces the space left for the item inside the fixed limit -->
+<div
+  id="grid_baseline_shim_counts_against_fixed_row_limit"
+  style="
+    display: grid;
+    width: 200px;
+    height: 150px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: minmax(auto, 100px) 20px;
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="margin-bottom: 80px"><div style="height: 20px"></div></div>
+  <div style="grid-row: 2; height: 20px"></div>
+</div>
+
+<!-- The shim and padding both count when the limit leaves no room for content -->
+<div
+  id="grid_baseline_shim_preserves_padding_at_fixed_row_limit"
+  style="
+    display: grid;
+    width: 200px;
+    height: 150px;
+    grid-template-columns: 100px 100px;
+    grid-template-rows: minmax(auto, 0px) 20px;
+    align-items: baseline;
+  ">
+  <div style="height: 50px"></div>
+  <div style="margin-bottom: 80px; padding: 8px; border: 2px solid"><div style="height: 20px"></div></div>
+  <div style="grid-row: 2; height: 20px"></div>
+</div>

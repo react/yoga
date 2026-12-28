@@ -11,11 +11,13 @@ Each Yoga node has an associated style. Nodes may be styled using similar proper
 The default Yoga node style is similar to a box on web set to `display: flex`, with a few notable exceptions:
 
 1. `flex-direction` defaults to `column` instead of `row`
-2. `align-content` defaults to `flex-start` instead of `stretch`
+2. Unset `align-content` behaves like `flex-start` in flex layout
 3. `flex-shrink` defaults to `0` instead of `1`
 4. `position` defaults to `relative` instead of `static`
 
 Yoga may be [configured](../getting-started/configuring-yoga.mdx) to align to the defaults on web for `flex-direction`, `align-content`, and `flex-shrink` by setting the `UseWebDefaults` flag.
+
+The default values of `justify-content` and `align-content` are `Auto` (CSS `normal`). In a grid, `Auto` stretches auto tracks to fill the available space. `UseWebDefaults` sets `align-content` to `Stretch`.
 
 :::warning
 

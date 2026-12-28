@@ -72,6 +72,8 @@ function createDriver(): Promise<WebDriver> {
     '--window-position=0,0',
     '--hide-scrollbars',
     '--headless',
+    // For `display: grid-lanes`
+    '--enable-blink-features=CSSGridLanesLayout',
   );
 
   return new Builder().forBrowser('chrome').setChromeOptions(options).build();

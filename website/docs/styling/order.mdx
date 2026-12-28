@@ -1,0 +1,70 @@
+---
+sidebar_position: 12.5
+---
+
+import Playground from '@site/src/components/Playground';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Order
+
+Order changes where a node is laid out among its siblings without moving it in
+the tree. A container lays out its children by ascending order, and children
+with the same order in the order they have in the tree. The default is 0, so a
+negative order puts a node before the siblings that keep the default, and a
+positive order after them. This is the order-modified document order of CSS
+([CSS Flexible Box Layout §5.4](https://www.w3.org/TR/css-flexbox-1/#order-property)).
+
+<Tabs groupId="language">
+<TabItem value="cpp" label="C/C++">
+```cpp
+YGNodeStyleSetOrder(node, -1);
+```
+</TabItem>
+<TabItem value="java" label="Java">
+```java
+node.setOrder(-1);
+```
+</TabItem>
+<TabItem value="js" label="JavaScript">
+```typescript
+node.setOrder(-1);
+```
+</TabItem>
+</Tabs>
+
+Order decides which line a node [wraps](/docs/styling/flex-wrap) to and where it
+sits on that line. A reversed [flex direction](/docs/styling/flex-direction)
+places the ordered nodes from the end of the line, and a reversed flex wrap
+stacks the lines they form from the end of the cross axis. A container's
+[baseline](/docs/styling/align-items-self) is likewise found from its children
+in order.
+
+<Playground code={`<Layout config={{useWebDefaults: false}}>
+  <Node
+    style={{
+      width: 200,
+      height: 250,
+      padding: 10,
+    }}>
+    <Node style={{margin: 5, height: 25}} />
+    <Node style={{margin: 5, height: 50}} />
+    <Node style={{margin: 5, height: 100, order: -1}} />
+  </Node>
+</Layout>`} />
+
+## Limitations
+
+- **Only positions change.** Yoga does not draw, so where nodes overlap, a
+  framework that draws in tree order still draws the one later in the tree on
+  top. A web browser draws in order-modified document order. A framework that
+  wants the same has to apply order to its drawing itself.
+- **The tree keeps its order.** `YGNodeGetChild` and the child accessors in Java
+  and JavaScript return children in tree order. Accessibility and focus follow
+  tree order too, as they do in a web browser.
+- **Order applies to nodes that a flex container lays out.** It does nothing on
+  an [absolutely positioned](/docs/styling/position) node or a node with a
+  [display](/docs/styling/display) of none.
+- **A node with a display of contents has no order of its own.** Its children
+  are ordered among the other children of its container, each by its own order.
+- **Order is a 32-bit integer.** The JavaScript setter truncates a fraction.

@@ -133,3 +133,123 @@ TEST_F(YogaTest_HadOverflowTests, spacing_overflow_in_nested_nodes) {
 
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
 }
+
+TEST_F(YogaTest_HadOverflowTests, grid_tracks_larger_than_container) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 1);
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 150);
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 150);
+  YGNodeInsertChild(root, YGNodeNewWithConfig(config), 0);
+
+  // The row is taller than the container
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 100);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  // The column is wider than the container
+  YGNodeStyleSetGridTemplateColumn(root, 0, YGGridTrackTypePoints, 250);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+// A grid container reports the overflow of an item, as a flex container does
+TEST_F(YogaTest_HadOverflowTests, grid_item_overflow_reaches_container) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(item, 100);
+  YGNodeStyleSetHeight(item, 50);
+  YGNodeInsertChild(root, item, 0);
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(content, 100);
+  YGNodeStyleSetHeight(content, 80);
+  YGNodeInsertChild(item, content, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(item));
+  ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST(YogaTest, grid_sized_by_its_tracks_with_padding_has_no_overflow) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetPadding(root, YGEdgeAll, 40);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 3);
+  for (size_t i = 0; i < 3; i++) {
+    YGNodeStyleSetGridTemplateColumn(root, i, YGGridTrackTypePoints, 11.1111f);
+  }
+  YGNodeStyleSetGridTemplateRowsCount(root, 1);
+  YGNodeStyleSetGridTemplateRow(root, 0, YGGridTrackTypePoints, 33.3333f);
+  for (size_t i = 0; i < 3; i++) {
+    YGNodeInsertChild(root, YGNodeNew(), i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  ASSERT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeFreeRecursive(root);
+}
+
+// A grid of `columnCount` `minmax(1px, <width>)` columns, which share its
+// width.
+static bool gridOfSharedColumnsHadOverflow(float width, size_t columnCount) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, width);
+  YGNodeStyleSetGridTemplateColumnsCount(root, columnCount);
+  for (size_t i = 0; i < columnCount; i++) {
+    YGNodeStyleSetGridTemplateColumnMinMax(
+        root, i, YGGridTrackTypePoints, 1, YGGridTrackTypePoints, width);
+    YGNodeInsertChild(root, YGNodeNew(), i);
+  }
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  const bool hadOverflow = YGNodeLayoutGetHadOverflow(root);
+  YGNodeFreeRecursive(root);
+  return hadOverflow;
+}
+
+TEST(YogaTest, grid_filled_by_its_tracks_has_no_overflow) {
+  for (float width :
+       {33.3f, 100.0f, 101.0f, 1000.0f, 1234.5f, 4096.0f, 10000.0f, 30000.0f}) {
+    for (size_t columnCount = 2; columnCount <= 12; columnCount++) {
+      ASSERT_FALSE(gridOfSharedColumnsHadOverflow(width, columnCount))
+          << columnCount << " columns in " << width;
+    }
+  }
+
+  // Six columns of at least 1px do not fit
+  ASSERT_TRUE(gridOfSharedColumnsHadOverflow(5.0f, 6));
+}
+
+TEST_F(YogaTest_HadOverflowTests, grid_stretched_auto_tracks_have_no_overflow) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 110.0f);
+  YGNodeStyleSetGridTemplateColumnsCount(root, 6);
+  for (size_t i = 0; i < 6; ++i) {
+    YGNodeStyleSetGridTemplateColumn(root, i, YGGridTrackTypeAuto, 0);
+    YGNodeInsertChild(root, YGNodeNewWithConfig(config), i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, grid_bounded_aspect_ratio_has_no_overflow) {
+  YGNodeStyleSetDisplay(root, YGDisplayGrid);
+  YGNodeStyleSetWidth(root, 100.0f);
+
+  YGNodeRef child = YGNodeNewWithConfig(config);
+  YGNodeStyleSetMaxHeight(child, 20.0f);
+  YGNodeStyleSetAspectRatio(child, 2.0f);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}

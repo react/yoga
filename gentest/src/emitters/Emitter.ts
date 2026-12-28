@@ -7,7 +7,13 @@
  * @format
  */
 
-import type {ValueWithUnit, LayoutNode} from '../types.ts';
+import type {
+  ValueWithUnit,
+  GridAutoRepeat,
+  GridTemplateAreas,
+  GridTrack,
+  LayoutNode,
+} from '../types.ts';
 import {
   parseStyleAttribute,
   applyStyles,
@@ -19,8 +25,15 @@ interface TestCase {
   ltrLayout: LayoutNode;
   rtlLayout: LayoutNode;
   experiments: string[];
+  errata: string | null;
   disabled: boolean;
 }
+
+/**
+ * Thrown when a fixture uses a style that an emitter's binding does not
+ * expose, so that no test is generated in that language.
+ */
+export class UnsupportedStyleError extends Error {}
 
 /**
  * Abstract base class for language-specific test code emitters.
@@ -69,6 +82,7 @@ export default abstract class Emitter {
   abstract emitTestPrologue(
     name: string,
     experiments: string[],
+    errata: string | null,
     disabled: boolean,
   ): void;
   abstract emitTestEpilogue(experiments: string[]): void;
@@ -98,6 +112,8 @@ export default abstract class Emitter {
   abstract setDirection(node: string, value: string): void;
   abstract setFlexDirection(node: string, value: string): void;
   abstract setJustifyContent(node: string, value: string): void;
+  abstract setJustifyItems(node: string, value: string): void;
+  abstract setJustifySelf(node: string, value: string): void;
   abstract setAlignContent(node: string, value: string): void;
   abstract setAlignItems(node: string, value: string): void;
   abstract setAlignSelf(node: string, value: string): void;
@@ -108,6 +124,7 @@ export default abstract class Emitter {
   abstract setBoxSizing(node: string, value: string): void;
   abstract setFlexGrow(node: string, value: string): void;
   abstract setFlexShrink(node: string, value: string): void;
+  abstract setOrder(node: string, value: string): void;
   abstract setFlexBasis(node: string, value: ValueWithUnit): void;
   abstract setWidth(node: string, value: ValueWithUnit): void;
   abstract setHeight(node: string, value: ValueWithUnit): void;
@@ -121,6 +138,40 @@ export default abstract class Emitter {
   abstract setBorder(node: string, edge: string, value: ValueWithUnit): void;
   abstract setGap(node: string, gutter: string, value: ValueWithUnit): void;
   abstract setAspectRatio(node: string, value: ValueWithUnit): void;
+
+  abstract setGridTemplateColumns(node: string, tracks: GridTrack[]): void;
+  abstract setGridTemplateRows(node: string, tracks: GridTrack[]): void;
+  abstract setGridAutoColumns(node: string, tracks: GridTrack[]): void;
+  abstract setGridAutoRows(node: string, tracks: GridTrack[]): void;
+  abstract setGridColumnStart(node: string, value: number): void;
+  abstract setGridColumnStartSpan(node: string, value: number): void;
+  abstract setGridColumnEnd(node: string, value: number): void;
+  abstract setGridColumnEndSpan(node: string, value: number): void;
+  abstract setGridRowStart(node: string, value: number): void;
+  abstract setGridRowStartSpan(node: string, value: number): void;
+  abstract setGridRowEnd(node: string, value: number): void;
+  abstract setGridRowEndSpan(node: string, value: number): void;
+
+  // Styles that only some bindings expose. An emitter overrides these once
+  // its binding does.
+  setGridAutoFlow(_node: string, _value: string): void {
+    throw new UnsupportedStyleError('grid-auto-flow');
+  }
+  setGridTemplateAreas(_node: string, _areas: GridTemplateAreas): void {
+    throw new UnsupportedStyleError('grid-template-areas');
+  }
+  setGridArea(_node: string, _name: string): void {
+    throw new UnsupportedStyleError('grid-area');
+  }
+  setGridTemplateColumnsAutoRepeat(
+    _node: string,
+    _repeat: GridAutoRepeat,
+  ): void {
+    throw new UnsupportedStyleError('an auto-repeat in grid-template-columns');
+  }
+  setGridTemplateRowsAutoRepeat(_node: string, _repeat: GridAutoRepeat): void {
+    throw new UnsupportedStyleError('an auto-repeat in grid-template-rows');
+  }
 
   /**
    * Generate test code for a complete fixture.
@@ -137,6 +188,7 @@ export default abstract class Emitter {
       this.emitTestPrologue(
         testCase.name,
         testCase.experiments,
+        testCase.errata,
         testCase.disabled,
       );
 

@@ -1,0 +1,118 @@
+---
+sidebar_position: 12.7
+---
+
+import Playground from '@site/src/components/Playground';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Overflow
+
+Overflow says what happens to content that does not fit in its node. Yoga does
+not draw, so it clips and scrolls nothing: the framework does. Yoga reads the
+property only for the two ways it changes layout, which are described below.
+
+<Tabs groupId="language">
+<TabItem value="cpp" label="C/C++">
+```cpp
+YGNodeStyleSetOverflow(node, YGOverflowClip);
+```
+</TabItem>
+<TabItem value="java" label="Java">
+```java
+node.setOverflow(YogaOverflow.CLIP);
+```
+</TabItem>
+<TabItem value="js" label="JavaScript">
+```typescript
+node.setOverflow(Overflow.Clip);
+```
+</TabItem>
+</Tabs>
+
+**Visible (default)**: Content may extend past the node.
+
+**Hidden**: The framework clips the content. The node is a scroll container, as
+it is in CSS.
+
+**Scroll**: The framework lets the user scroll the content. The node is a scroll
+container, and Yoga lays its content out for scrolling.
+
+**Clip**: The framework clips the content as it does for hidden, but the node is
+not a scroll container.
+
+A node's automatic minimum size comes from its content only with the
+`MinSizeUndefinedInsteadOfAuto` erratum off, which is not the default.
+
+| Overflow | Scroll container | Automatic minimum size | Content laid out for scrolling |
+| - | - | - | - |
+| Visible | No | From its content | No |
+| Hidden | Yes | Zero | No |
+| Scroll | Yes | Zero | Yes |
+| Clip | No | From its content | No |
+
+## Automatic minimum size
+
+:::warning
+
+With the `MinSizeUndefinedInsteadOfAuto` [erratum](/docs/getting-started/configuring-yoga#layout-conformance-and-yoga-errata)
+on, as it is in a new config, no node has an automatic minimum, and visible,
+hidden and clip all lay out alike. Setting the errata to `None` turns it off
+along with every other erratum. To turn off only this one, set the errata to
+the config's current errata without it.
+
+:::
+
+A node with no minimum [width or height](/docs/styling/min-max-width-height)
+along its container's main axis has an automatic one: it does not
+[shrink](/docs/styling/flex-basis-grow-shrink) below the size of its content, or
+below its own width or height if that is smaller
+([CSS Flexible Box Layout §4.5](https://www.w3.org/TR/css-flexbox-1/#min-size-auto)).
+A [scroll container](https://www.w3.org/TR/css-overflow-3/#scroll-container) is
+the exception. Its content can scroll, so its automatic minimum is zero and it
+shrinks as far as its container needs.
+
+Take a row 100 points wide that holds a node with a flex shrink of 1 and content
+120 points wide, then a node 40 points wide with a flex shrink of 0. The first
+node is 120 points wide if its overflow is visible or clip, and 60 points wide
+if it is hidden or scroll.
+
+Use clip, not hidden, for a node that clips its content (to round its corners,
+for instance) and should keep its automatic minimum size.
+
+## Content laid out for scrolling
+
+Yoga treats a scroll node differently from other nodes in two ways. This is
+Yoga's own behavior: CSS does not make layout depend on overflow in these ways.
+
+- Yoga assumes that the node scrolls along its main axis, and measures its
+  children without limiting them to its size along that axis. In any other
+  node, a child with no size of its own is measured to fit. Below, the wrapping
+  child of a scroll node 200 points wide stays on one line 240 points wide.
+- A scroll node that takes its width or height from its content is at most as
+  large as the space available to it on that axis. Any other node is as large as
+  its content there.
+
+<Playground code={`<Layout config={{useWebDefaults: false}}>
+  <Node
+    style={{
+      width: 200,
+      height: 100,
+      flexDirection: 'row',
+      overflow: 'scroll',
+    }}>
+    <Node style={{flexDirection: 'row', flexWrap: 'wrap'}}>
+      <Node style={{width: 80, height: 50}} />
+      <Node style={{width: 80, height: 50}} />
+      <Node style={{width: 80, height: 50}} />
+    </Node>
+  </Node>
+</Layout>`} />
+
+## Limitations
+
+- A node has one overflow value. Yoga has no separate values for the horizontal
+  and vertical axes.
+- Hidden does not lay content out for scrolling. A node that the framework
+  scrolls needs scroll.
+- Yoga lays out a scroll node's content for scrolling along its main axis only.

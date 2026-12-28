@@ -3,6 +3,10 @@
 Yoga is the cross-platform layout engine used by React Native. Follow
 [`CONTRIBUTING.md`](CONTRIBUTING.md) when preparing a pull request.
 
+## Commits
+
+When creating a commit, use `git commit -s` to add your own `Signed-off-by` trailer and comply with the Developer Certificate of Origin (DCO).
+
 ## Changelog entries
 
 React Native includes Yoga changes in its releases. In your pull request

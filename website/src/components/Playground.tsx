@@ -24,7 +24,7 @@ import {LiveProvider, LiveEditor, LivePreview, LiveError} from 'react-live';
 import EditorToolbar from './EditorToolbar';
 
 import type {FlexStyle} from './FlexStyle';
-import type {StyleNode} from './YogaViewer';
+import type {LayoutConfig, StyleNode} from './YogaViewer';
 
 import styles from './Playground.module.css';
 import useIsBrowser from '@docusaurus/useIsBrowser';
@@ -131,7 +131,7 @@ function LiveEditorFallback({code}: Readonly<{code: string}>) {
 
 type RootLiveNodeProps = Readonly<{
   children: React.ReactNode;
-  config?: {useWebDefaults?: boolean};
+  config?: LayoutConfig | null;
 }>;
 
 function RootLiveNode({children, config}: RootLiveNodeProps) {
@@ -148,10 +148,7 @@ function RootLiveNode({children, config}: RootLiveNodeProps) {
 
   return (
     <Suspense fallback={null}>
-      <LazyYogaViewer
-        rootNode={styleNode}
-        useWebDefaults={config?.useWebDefaults}
-      />
+      <LazyYogaViewer rootNode={styleNode} config={config} />
     </Suspense>
   );
 }

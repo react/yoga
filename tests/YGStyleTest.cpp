@@ -85,3 +85,55 @@ TEST(YogaTest, initialise_flexShrink_flexGrow) {
   ASSERT_EQ(3, YGNodeStyleGetFlexShrink(node0));
   YGNodeFree(node0);
 }
+
+static YGNodeRef buildTreeWithChildToSwitch(YGNodeRef* child) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+
+  *child = YGNodeNew();
+  YGNodeStyleSetPadding(*child, YGEdgeLeft, 10);
+  YGNodeInsertChild(root, *child, 0);
+
+  YGNodeRef grandchild = YGNodeNew();
+  YGNodeStyleSetWidth(grandchild, 30);
+  YGNodeStyleSetHeight(grandchild, 30);
+  YGNodeInsertChild(*child, grandchild, 0);
+
+  YGNodeRef sibling = YGNodeNew();
+  YGNodeStyleSetWidth(sibling, 20);
+  YGNodeStyleSetHeight(sibling, 20);
+  YGNodeInsertChild(root, sibling, 1);
+  return root;
+}
+
+TEST(YogaTest, copy_style_to_display_contents_matches_setting_display) {
+  YGNodeRef setChild = nullptr;
+  YGNodeRef setRoot = buildTreeWithChildToSwitch(&setChild);
+  YGNodeStyleSetDisplay(setChild, YGDisplayContents);
+  YGNodeCalculateLayout(setRoot, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeRef copyChild = nullptr;
+  YGNodeRef copyRoot = buildTreeWithChildToSwitch(&copyChild);
+  YGNodeRef source = YGNodeNew();
+  YGNodeCopyStyle(source, copyChild);
+  YGNodeStyleSetDisplay(source, YGDisplayContents);
+  YGNodeCopyStyle(copyChild, source);
+  YGNodeCalculateLayout(copyRoot, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  // The grandchild lays out as the root's first item, and the sibling after it
+  YGNodeRef setGrandchild = YGNodeGetChild(setChild, 0);
+  YGNodeRef copyGrandchild = YGNodeGetChild(copyChild, 0);
+  ASSERT_FLOAT_EQ(0, YGNodeLayoutGetLeft(setGrandchild));
+  ASSERT_FLOAT_EQ(
+      YGNodeLayoutGetLeft(setGrandchild), YGNodeLayoutGetLeft(copyGrandchild));
+  ASSERT_FLOAT_EQ(
+      YGNodeLayoutGetLeft(YGNodeGetChild(setRoot, 1)),
+      YGNodeLayoutGetLeft(YGNodeGetChild(copyRoot, 1)));
+  ASSERT_FLOAT_EQ(30, YGNodeLayoutGetLeft(YGNodeGetChild(copyRoot, 1)));
+
+  YGNodeFreeRecursive(setRoot);
+  YGNodeFreeRecursive(copyRoot);
+  YGNodeFree(source);
+}

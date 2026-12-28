@@ -1,0 +1,72 @@
+<!-- A row that is not stretched is sized to fit its content. Each fixture
+     clears FitContentRowKeepsMaxContentWidth: data-errata="None" clears every
+     erratum, and data-errata="MinSizeUndefinedInsteadOfAuto" leaves only the
+     one that turns automatic minimum sizes off. -->
+
+<div id="fit_content_row_shrinks_wrapping_text" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-shrink: 1;">aaaa bbbb cccc</div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_row_shrinks_without_automatic_minimum_sizes" data-errata="MinSizeUndefinedInsteadOfAuto"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-grow: 1; flex-shrink: 1;">aaaa bbbb cccc</div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_row_shrinks_inside_padding_and_gap" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row; padding: 5px; gap: 10px;">
+    <div style="flex-shrink: 1;">aaaa bbbb cccc</div>
+    <div style="width: 30px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_row_stops_at_min_content_width" data-errata="MinSizeUndefinedInsteadOfAuto"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row; padding: 5px;">
+    <div style="flex-shrink: 1;">
+      <div>aaaa bbbb cccc</div>
+      <div style="width: 70px; height: 10px;"></div>
+    </div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_row_keeps_stated_widths" data-errata="MinSizeUndefinedInsteadOfAuto"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-shrink: 1; width: 80px; min-width: 0; height: 10px;"></div>
+    <div style="flex-shrink: 1; width: 80px; min-width: 0; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_scroll_row_shrinks_wrapping_text" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row; overflow: scroll;">
+    <div style="flex-shrink: 1;">aaaa bbbb cccc</div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="fit_content_column_keeps_content_height" data-errata="None"
+  style="width: 100px; height: 20px; flex-direction: row; align-items: flex-start;">
+  <div>
+    <div style="flex-shrink: 1;">aaaa</div>
+    <div style="flex-shrink: 1;">bbbb</div>
+    <div style="flex-shrink: 1;">cccc</div>
+  </div>
+</div>
+
+<div id="fit_content_row_in_row_has_max_content_flex_basis" data-errata="None"
+  style="width: 100px; height: 100px; flex-direction: row; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-shrink: 1;">aaaa bbbb cccc</div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>

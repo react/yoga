@@ -26,6 +26,63 @@
   </div>
 </div>
 
+<div id="align_baseline_child_display_none_first"
+  style="width: 100px; height: 100px; flex-direction:row; align-items: baseline;">
+  <div style="width: 100px; height: 60px;">
+    <div style="width: 50px; height: 30px; display: none;"></div>
+    <div style="width: 50px; height: 50px;"></div>
+  </div>
+  <div style="width: 50px; height: 20px;"></div>
+</div>
+
+<div id="align_self_baseline_display_none_is_not_baseline_layout"
+  style="width: 100px; flex-direction:row; align-items: flex-start;">
+  <div style="width: 50px; height: 50px;"></div>
+  <div style="width: 50px; height: 20px; margin-bottom: 40px;"></div>
+  <div style="width: 50px; height: 20px; align-self: baseline; display: none;"></div>
+</div>
+
+<div id="align_baseline_row_of_fixed_size_items_in_column" style="width: 400px;">
+  <div style="flex-direction: row; align-items: baseline;">
+    <div style="width: 50px; height: 50px;">
+      <div style="height: 10px;"></div>
+    </div>
+    <div style="width: 50px; height: 50px;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="align_baseline_row_of_content_sized_items_in_column" style="width: 400px;">
+  <div style="flex-direction: row; align-items: baseline;">
+    <div style="width: 50px;">
+      <div style="height: 30px;"></div>
+      <div style="height: 10px;"></div>
+    </div>
+    <div style="width: 50px; height: 50px;"></div>
+  </div>
+  <div style="height: 10px;"></div>
+</div>
+
+<div id="align_self_baseline_line_stretches_items_to_its_size" style="width: 300px; flex-direction: row;">
+  <div style="width: 50px; height: 50px;"></div>
+  <div style="width: 50px; height: 20px; margin-bottom: 40px;"></div>
+  <div style="width: 50px; height: 10px; align-self: baseline;"></div>
+  <div style="width: 50px;"></div>
+</div>
+
+<div id="align_self_baseline_multiline_fits_lines" style="width: 120px; flex-direction: row; flex-wrap: wrap; align-items: flex-start;">
+  <div style="width: 50px; height: 50px;"></div>
+  <div style="width: 50px; height: 20px; margin-bottom: 40px;"></div>
+  <div style="width: 50px; height: 10px; align-self: baseline;"></div>
+  <div style="width: 50px; height: 10px;"></div>
+</div>
+
+<div id="align_baseline_line_fits_taller_flex_end_item" style="width: 300px; flex-direction: row; align-items: baseline;">
+  <div style="width: 50px; height: 50px;"></div>
+  <div style="width: 50px; height: 20px; margin-top: 20px;"></div>
+  <div style="width: 50px; height: 70px; align-self: flex-end;"></div>
+</div>
+
 <div id="align_baseline_child_multiline"
   style="width: 100px; height: 100px; flex-direction:row; align-items: baseline;">
   <div style="width: 50px; height: 60px;"></div>

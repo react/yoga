@@ -63,3 +63,55 @@ A container will shrink its children weighted by the child’s flex shrink value
     <Node style={{margin: 5, flexShrink: 10, height: 150}} />
   </Node>
 </Layout>`} />
+
+## Flex basis in a container sized by its content
+
+A container with no size of its own in the main axis, such as the row inside a
+horizontal scroll view, is as large as its items. By default Yoga gives each
+item of such a container its width or height in that axis, or the size of its
+content if it has none, and ignores the item's flex basis.
+
+With the experimental feature `WebFlexBasis`, a flex basis in points applies
+there as it does in a browser
+([CSS Flexbox §9.9.3](https://drafts.csswg.org/css-flexbox-1/#intrinsic-item-contributions)).
+The item's size is that default size, with the flex basis as:
+
+1. An upper limit, if the item cannot grow (`flexGrow` is 0).
+2. A lower limit, if the item cannot shrink (`flexShrink` is 0).
+
+For an item with no width whose content is 100 wide:
+
+| Style                           | Width |
+| ------------------------------- | ----- |
+| `flexBasis: 300`                | 300   |
+| `flexBasis: 300, flexShrink: 1` | 100   |
+| `flexBasis: 300, flexGrow: 1`   | 300   |
+| `flexBasis: 20, flexGrow: 1`    | 100   |
+| `flexBasis: 0, flexShrink: 1`   | 0     |
+
+A percentage flex basis has nothing to resolve against in such a container, so
+the item keeps that default size, with or without the feature.
+
+```cpp
+YGConfigSetExperimentalFeatureEnabled(
+    config, YGExperimentalFeatureWebFlexBasis, true);
+```
+
+### Differences from web browsers
+
+With `WebFlexBasis`, Yoga still differs from a browser in these cases:
+
+1. Yoga does not grow or shrink the items of a container sized by its content.
+   When more than one item on a line can grow or shrink, each keeps the size
+   above, where a browser distributes the container's size among them from
+   their flex bases.
+2. The rule applies only when no size is available to the container in its main
+   axis. A container that is sized by its content within an available size,
+   such as an `align-items: flex-start` child of a column with a width, uses
+   each item's flex basis as it is: an item that can grow and has a flex basis
+   of 0 adds nothing to the container's size, and an item with
+   `flexBasis: 300, flexShrink: 1` adds 300 whatever its content.
+3. An item's automatic minimum size
+   ([CSS Flexbox §4.5](https://drafts.csswg.org/css-flexbox-1/#min-size-auto))
+   is not applied to it, so an item with `flexBasis: 300` and wider content is
+   300 wide where a browser makes it as wide as its content.

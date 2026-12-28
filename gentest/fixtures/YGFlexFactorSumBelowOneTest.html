@@ -1,0 +1,130 @@
+<div id="two_fractional_flex_shrink_items_take_sum_of_deficit" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 60px; flex-grow: 0; flex-shrink: 0.25; min-width: 0; height: 10px;"></div>
+  <div style="flex-basis: 60px; flex-grow: 0; flex-shrink: 0.25; min-width: 0; height: 10px;"></div>
+  <div style="width: 20px; height: 20px; flex-shrink: 0;"></div>
+</div>
+
+<div id="two_fractional_flex_grow_items_take_sum_of_free_space" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 20px; flex-grow: 0.25; height: 10px;"></div>
+  <div style="flex-basis: 20px; flex-grow: 0.25; height: 10px;"></div>
+  <div style="width: 20px; height: 20px;"></div>
+</div>
+
+<div id="mixed_fractional_flex_shrink_items_take_sum_of_deficit" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 100px; flex-shrink: 0.2; min-width: 0; height: 10px;"></div>
+  <div style="flex-basis: 50px; flex-shrink: 0.4; min-width: 0; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_grow_items_beside_an_item_that_starts_frozen" data-errata="None" style="width: 110px; flex-direction: row;">
+  <div style="flex-basis: 50px; flex-grow: 0.5; max-width: 30px; height: 10px;"></div>
+  <div style="flex-basis: 0px; flex-grow: 0.25; height: 10px;"></div>
+  <div style="flex-basis: 0px; flex-grow: 0.25; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_grow_sum_drops_after_an_item_freezes_at_its_maximum" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 0px; flex-grow: 0.5; max-width: 10px; height: 10px;"></div>
+  <div style="flex-basis: 0px; flex-grow: 0.25; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_grow_takes_only_remaining_space_after_an_item_freezes_at_its_minimum" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 0px; flex-grow: 0.5; min-width: 80px; height: 10px;"></div>
+  <div style="flex-basis: 0px; flex-grow: 0.25; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_shrink_keeps_an_item_frozen_at_its_minimum" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 50px; flex-shrink: 0.4; min-width: 38px; height: 10px;"></div>
+  <div style="flex-basis: 100px; flex-shrink: 0.4; min-width: 0; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_shrink_keeps_an_item_frozen_at_its_maximum" data-errata="None" style="width: 60px; flex-direction: row;">
+  <div style="flex-basis: 100px; flex-shrink: 0.5; min-width: 0; max-width: 60px; height: 10px;"></div>
+  <div style="flex-basis: 10px; flex-shrink: 0.25; min-width: 0; height: 10px;"></div>
+</div>
+
+<div id="fractional_flex_shrink_with_running_totals" data-errata="FlexFirstPassUsesRunningTotals" style="width: 100px;">
+  <div style="flex-direction: row; height: 10px;">
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 90px;"></div>
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 60px;"></div>
+  </div>
+  <div style="flex-direction: row; height: 10px;">
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 60px;"></div>
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 90px;"></div>
+  </div>
+  <div style="width: 220px; flex-direction: row; height: 10px;">
+    <div style="flex-basis: 100px; flex-shrink: 0.5; min-width: 90px;"></div>
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 70px;"></div>
+    <div style="flex-basis: 100px; flex-shrink: 0.25; min-width: 0;"></div>
+  </div>
+  <div style="width: 300px; flex-direction: row; height: 10px;">
+    <div style="flex-basis: 100px; flex-shrink: 0.75; min-width: 60px;"></div>
+    <div style="flex-basis: 300px; flex-shrink: 0.25; min-width: 0;"></div>
+  </div>
+  <div style="width: 300px; flex-direction: row; height: 10px;">
+    <div style="flex-basis: 300px; flex-shrink: 0.25; min-width: 0;"></div>
+    <div style="flex-basis: 100px; flex-shrink: 0.75; min-width: 60px;"></div>
+  </div>
+</div>
+
+<div id="flex_factors_summing_to_one_or_more_take_whole_free_space" data-errata="None" style="width: 100px;">
+  <div style="flex-direction: row; height: 10px;">
+    <div style="flex-basis: 60px; flex-shrink: 0.5; min-width: 0;"></div>
+    <div style="flex-basis: 60px; flex-shrink: 0.5; min-width: 0;"></div>
+    <div style="width: 20px;"></div>
+  </div>
+  <div style="flex-direction: row; height: 10px;">
+    <div style="flex-basis: 20px; flex-grow: 0.75;"></div>
+    <div style="flex-basis: 20px; flex-grow: 0.5;"></div>
+  </div>
+</div>
+
+<div id="sole_flexible_item_takes_fraction_of_positive_free_space" data-errata="None" style="width: 100px; flex-direction: row;">
+  <div style="flex-basis: 20px; flex-grow: 0.5; flex-shrink: 1; height: 10px;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_takes_fraction_of_deficit" data-errata="None" style="width: 110px; flex-direction: row;">
+  <div style="flex-basis: 40px; flex-grow: 1; flex-shrink: 0.5; min-width: 0; padding-left: 10px; height: 10px;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_clamps_fractional_shrink_to_padding" data-errata="None" style="width: 60px; flex-direction: row;">
+  <div style="flex-basis: 20px; flex-shrink: 0.25; min-width: 0; padding-left: 10px; height: 10px;"></div>
+  <div style="width: 100px; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_resolves_fractional_growth_in_nested_column" data-errata="None" style="width: 180px; align-items: flex-start;">
+  <div style="width: 180px; height: 200px; align-items: flex-start;">
+    <div style="flex-basis: 45%; flex-grow: 0.5; flex-shrink: 1; min-height: 0; box-sizing: content-box; padding-top: 50%; width: 20px;"></div>
+    <div style="height: 20px; width: 180px;"></div>
+  </div>
+</div>
+
+<div id="sole_flexible_item_wraps_from_real_basis" data-errata="None" style="width: 100px; flex-direction: row; flex-wrap: wrap; align-content: flex-start;">
+  <div style="flex-basis: 60px; flex-grow: 0.5; flex-shrink: 1; height: 10px;"></div>
+  <div style="width: 60px; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_accounts_for_gaps_margins_and_auto_margin" data-errata="None" style="width: 150px; flex-direction: row; column-gap: 10px;">
+  <div style="flex-basis: 20px; flex-grow: 0.5; flex-shrink: 1; margin: 0 10px; height: 10px;"></div>
+  <div style="width: 40px; height: 20px; margin-inline-start: auto;"></div>
+</div>
+
+<div id="sole_flexible_item_resolves_fractional_growth_in_content_sized_root" data-errata="None" style="height: 200px; align-items: flex-start;">
+  <div style="flex-basis: 45%; flex-grow: 0.5; flex-shrink: 1; min-height: 0; box-sizing: content-box; padding-top: 50%; width: 20px;"></div>
+  <div style="height: 20px; width: 180px;"></div>
+</div>
+
+<div id="sole_flexible_item_takes_deficit_after_a_sibling_starts_frozen" data-errata="None" style="width: 110px; flex-direction: row;">
+  <div style="flex-basis: 40px; flex-shrink: 0.5; min-width: 0; padding-left: 10px; height: 10px;"></div>
+  <div style="flex-basis: 80px; flex-shrink: 1; min-width: 100px; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_accounts_for_a_sibling_that_only_grows" data-errata="None" style="width: 110px; flex-direction: row;">
+  <div style="flex-basis: 40px; flex-grow: 1; flex-shrink: 0.5; min-width: 0; padding-left: 10px; height: 10px;"></div>
+  <div style="flex-basis: 100px; flex-grow: 1; height: 20px;"></div>
+</div>
+
+<div id="sole_flexible_item_shrinks_from_real_basis_when_only_grow_is_fractional" data-errata="None" style="width: 60px; flex-direction: row;">
+  <div style="flex-basis: 40px; flex-grow: 0.5; flex-shrink: 1; min-width: 0; height: 10px;"></div>
+  <div style="width: 40px; height: 20px;"></div>
+</div>

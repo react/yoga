@@ -20,6 +20,9 @@ jobs:
       - name: Setup JS
         uses: ./.github/actions/setup-js
 
+      - name: yarn workspace gentest test
+        run: yarn workspace gentest test
+
       - name: yarn gentest-validate
         run: yarn gentest-validate
 

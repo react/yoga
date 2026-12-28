@@ -84,7 +84,7 @@ class YogaNodeStylePropertiesTest {
   fun testJustifyContentDefault() {
     val node = createNode()
 
-    assertEquals(YogaJustify.FLEX_START, node.justifyContent)
+    assertEquals(YogaJustify.AUTO, node.justifyContent)
   }
 
   @Test
@@ -93,6 +93,22 @@ class YogaNodeStylePropertiesTest {
     node.justifyContent = YogaJustify.SPACE_EVENLY
 
     assertEquals(YogaJustify.SPACE_EVENLY, node.justifyContent)
+  }
+
+  @Test
+  fun testJustifyItemsAssignment() {
+    val node = createNode()
+    node.justifyItems = YogaJustify.END
+
+    assertEquals(YogaJustify.END, node.justifyItems)
+  }
+
+  @Test
+  fun testJustifySelfAssignment() {
+    val node = createNode()
+    node.justifySelf = YogaJustify.CENTER
+
+    assertEquals(YogaJustify.CENTER, node.justifySelf)
   }
 
   @Test
@@ -160,7 +176,7 @@ class YogaNodeStylePropertiesTest {
   fun testAlignContentDefault() {
     val node = createNode()
 
-    assertEquals(YogaAlign.FLEX_START, node.alignContent)
+    assertEquals(YogaAlign.AUTO, node.alignContent)
   }
 
   @Test
@@ -784,6 +800,15 @@ class YogaNodeStylePropertiesTest {
     node.calculateLayout(UNDEFINED, UNDEFINED)
 
     assertEquals(160f, node.getChildAt(0).layoutHeight, 0f)
+  }
+
+  @Test
+  fun testOrderAssignment() {
+    val node = createNode()
+    assertEquals(0, node.order)
+
+    node.order = -2
+    assertEquals(-2, node.order)
   }
 
   @Test

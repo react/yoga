@@ -9,6 +9,6 @@
 
 export default {
   setupFiles: ['./jest.setup.js'],
-  testRegex: '/tests/.*\\.test\\.ts$',
+  testRegex: '/tests/.*\\.test\\.[jt]s$',
   extensionsToTreatAsEsm: ['.ts'],
 };

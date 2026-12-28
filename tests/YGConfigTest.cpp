@@ -287,12 +287,18 @@ TEST(YogaTest, config_update_invalidates_layout_detects_each_property) {
 TEST(YogaTest, config_errata_bitmask_add_remove_operations) {
   auto* config = static_cast<yoga::Config*>(YGConfigNew());
 
-  // Default configs carry the errata that preserve legacy geometry
-  // (MinSizeUndefinedInsteadOfAuto for CSS §4.5 auto-min,
-  // FlexFirstPassUsesRunningTotals for free-space distribution). Clear them
-  // for this test so we can assert exact equality at the end.
-  config->removeErrata(yoga::Errata::MinSizeUndefinedInsteadOfAuto);
-  config->removeErrata(yoga::Errata::FlexFirstPassUsesRunningTotals);
+  constexpr auto defaultErrata = yoga::Errata::MinSizeUndefinedInsteadOfAuto |
+      yoga::Errata::FlexFirstPassUsesRunningTotals |
+      yoga::Errata::FitContentRowKeepsMaxContentWidth |
+      yoga::Errata::FlexFromClampedFlexBasis |
+      yoga::Errata::PercentHeightAgainstIndefiniteOwner |
+      yoga::Errata::ContentSizedPercentWidthUnresolved |
+      yoga::Errata::FlexItemPercentMinMaxAgainstContainerOwner |
+      yoga::Errata::FlexAspectRatioUsesBorderBox |
+      yoga::Errata::FlexAspectRatioOverridesCrossSize |
+      yoga::Errata::FlexFactorSumBelowOneIgnored;
+  ASSERT_EQ(config->getErrata(), defaultErrata);
+  config->removeErrata(defaultErrata);
 
   // Initially no errata
   ASSERT_FALSE(config->hasErrata(yoga::Errata::StretchFlexBasis));

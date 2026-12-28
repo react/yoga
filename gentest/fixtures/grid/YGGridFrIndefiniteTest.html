@@ -1,0 +1,32 @@
+<div id="grid_fr_fit_content_spanning_item" style="width: 300px; display: flex; flex-direction: column; align-items: flex-start;">
+  <div style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 20px 20px;">
+    <div style="grid-column-start: span 2;"><div style="width: 100px; height: 10px;"></div></div>
+    <div></div>
+    <div></div>
+  </div>
+</div>
+
+<!-- Two items span the same flexible columns. The size of an fr is found for
+  each item on its own: the tracks that the first search treats as inflexible
+  are flexible again in the second. -->
+<div
+  id="grid_fr_indefinite_two_spanning_items"
+  style="width: 300px; align-items: flex-start">
+  <div
+    style="
+      display: grid;
+      grid-template-columns: 10px 1fr 1fr;
+      grid-template-rows: 20px 20px 20px 20px;
+    ">
+    <div style="grid-column-start: 2; grid-row-start: 1; width: 30px"></div>
+    <div style="grid-column-start: 3; grid-row-start: 1; width: 40px"></div>
+    <div style="grid-column-start: 2; grid-column-end: span 2; grid-row-start: 2">
+      <div style="width: 10px; height: 10px"></div>
+    </div>
+    <div style="grid-column-start: 2; grid-column-end: span 2; grid-row-start: 3">
+      <div style="width: 100px; height: 10px"></div>
+    </div>
+    <div style="grid-column-start: 2; grid-row-start: 4"></div>
+    <div style="grid-column-start: 3; grid-row-start: 4"></div>
+  </div>
+</div>

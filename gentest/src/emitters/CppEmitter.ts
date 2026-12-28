@@ -8,7 +8,13 @@
  */
 
 import Emitter from './Emitter.ts';
-import type {ValueWithUnit} from '../types.ts';
+import type {
+  ValueWithUnit,
+  GridAutoRepeat,
+  GridTemplateAreas,
+  GridTrack,
+  GridTrackValue,
+} from '../types.ts';
 
 function toValueCpp(value: string | number): string {
   const n = value.toString().replace('px', '').replace('%', '');
@@ -55,6 +61,23 @@ function valueWithUnitToString(value: ValueWithUnit): string {
   }
 }
 
+function gridTrackValueArgs(track: GridTrackValue): string {
+  switch (track.type) {
+    case 'auto':
+      return 'YGGridTrackTypeAuto, 0';
+    case 'points':
+      return `YGGridTrackTypePoints, ${toValueCpp(track.value)}`;
+    case 'percent':
+      return `YGGridTrackTypePercent, ${toValueCpp(track.value)}`;
+    case 'fr':
+      return `YGGridTrackTypeFr, ${toValueCpp(track.value)}`;
+    case 'max-content':
+      return 'YGGridTrackTypeMaxContent, 0';
+    case 'fit-content':
+      return `YGGridTrackTypeFitContent, ${toValueCpp(track.value)}`;
+  }
+}
+
 export class CppEmitter extends Emitter {
   constructor() {
     super('  ');
@@ -90,6 +113,7 @@ export class CppEmitter extends Emitter {
   emitTestPrologue(
     name: string,
     experiments: string[],
+    errata: string | null,
     disabled: boolean,
   ): void {
     this.push('TEST(YogaTest, ' + name + ') {');
@@ -107,6 +131,9 @@ export class CppEmitter extends Emitter {
           experiment +
           ', true);',
       );
+    }
+    if (errata != null) {
+      this.push('YGConfigSetErrata(config, YGErrata' + errata + ');');
     }
     this.push('');
   }
@@ -193,6 +220,18 @@ export class CppEmitter extends Emitter {
     );
   }
 
+  setJustifyItems(node: string, value: string): void {
+    this.push(
+      'YGNodeStyleSetJustifyItems(' + node + ', ' + toValueCpp(value) + ');',
+    );
+  }
+
+  setJustifySelf(node: string, value: string): void {
+    this.push(
+      'YGNodeStyleSetJustifySelf(' + node + ', ' + toValueCpp(value) + ');',
+    );
+  }
+
   setAlignContent(node: string, value: string): void {
     this.push(
       'YGNodeStyleSetAlignContent(' + node + ', ' + toValueCpp(value) + ');',
@@ -251,6 +290,10 @@ export class CppEmitter extends Emitter {
     this.push(
       'YGNodeStyleSetFlexShrink(' + node + ', ' + toValueCpp(value) + ');',
     );
+  }
+
+  setOrder(node: string, value: string): void {
+    this.push('YGNodeStyleSetOrder(' + node + ', ' + value + ');');
   }
 
   setFlexBasis(node: string, value: ValueWithUnit): void {
@@ -448,5 +491,123 @@ export class CppEmitter extends Emitter {
   setAspectRatio(node: string, value: ValueWithUnit): void {
     const v = valueWithUnitToString(value);
     this.push('YGNodeStyleSetAspectRatio(' + node + ', ' + v + ');');
+  }
+
+  // `list` names the track list and `track` one of its tracks in the C API:
+  // YGNodeStyleSet{list}Count and YGNodeStyleSet{track}[MinMax].
+  private emitGridTrackList(
+    node: string,
+    list: string,
+    track: string,
+    tracks: GridTrack[],
+  ): void {
+    this.push(`YGNodeStyleSet${list}Count(${node}, ${tracks.length});`);
+    tracks.forEach((t, i) => {
+      if (t.type === 'minmax') {
+        this.push(
+          `YGNodeStyleSet${track}MinMax(${node}, ${i}, ${gridTrackValueArgs(
+            t.min,
+          )}, ${gridTrackValueArgs(t.max)});`,
+        );
+      } else {
+        this.push(
+          `YGNodeStyleSet${track}(${node}, ${i}, ${gridTrackValueArgs(t)});`,
+        );
+      }
+    });
+  }
+
+  setGridAutoFlow(node: string, value: string): void {
+    this.push(`YGNodeStyleSetGridAutoFlow(${node}, ${value});`);
+  }
+
+  setGridTemplateAreas(node: string, template: GridTemplateAreas): void {
+    this.push(
+      `YGNodeStyleSetGridTemplateAreasCount(${node}, ${template.rowCount}, ${template.columnCount}, ${template.areas.length});`,
+    );
+    template.areas.forEach((area, i) => {
+      this.push(
+        `YGNodeStyleSetGridTemplateArea(${node}, ${i}, "${area.name}", ${area.rowStart}, ${area.rowEnd}, ${area.columnStart}, ${area.columnEnd});`,
+      );
+    });
+  }
+
+  setGridArea(node: string, name: string): void {
+    this.push(`YGNodeStyleSetGridArea(${node}, "${name}");`);
+  }
+
+  setGridTemplateColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(
+      node,
+      'GridTemplateColumns',
+      'GridTemplateColumn',
+      tracks,
+    );
+  }
+
+  setGridTemplateRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridTemplateRows', 'GridTemplateRow', tracks);
+  }
+
+  private emitGridAutoRepeat(
+    node: string,
+    list: string,
+    repeat: GridAutoRepeat,
+  ): void {
+    const type = {
+      'auto-fill': 'YGGridAutoRepeatAutoFill',
+      'auto-fit': 'YGGridAutoRepeatAutoFit',
+    }[repeat.type];
+    this.push(
+      `YGNodeStyleSet${list}AutoRepeat(${node}, ${type}, ${repeat.startIndex}, ${repeat.trackCount});`,
+    );
+  }
+
+  setGridTemplateColumnsAutoRepeat(node: string, repeat: GridAutoRepeat): void {
+    this.emitGridAutoRepeat(node, 'GridTemplateColumns', repeat);
+  }
+
+  setGridTemplateRowsAutoRepeat(node: string, repeat: GridAutoRepeat): void {
+    this.emitGridAutoRepeat(node, 'GridTemplateRows', repeat);
+  }
+
+  setGridAutoColumns(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoColumns', 'GridAutoColumn', tracks);
+  }
+
+  setGridAutoRows(node: string, tracks: GridTrack[]): void {
+    this.emitGridTrackList(node, 'GridAutoRows', 'GridAutoRow', tracks);
+  }
+
+  setGridColumnStart(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnStart(${node}, ${value});`);
+  }
+
+  setGridColumnStartSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnStartSpan(${node}, ${value});`);
+  }
+
+  setGridColumnEnd(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnEnd(${node}, ${value});`);
+  }
+
+  setGridColumnEndSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridColumnEndSpan(${node}, ${value});`);
+  }
+
+  setGridRowStart(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowStart(${node}, ${value});`);
+  }
+
+  setGridRowStartSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowStartSpan(${node}, ${value});`);
+  }
+
+  setGridRowEnd(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowEnd(${node}, ${value});`);
+  }
+
+  setGridRowEndSpan(node: string, value: number): void {
+    this.push(`YGNodeStyleSetGridRowEndSpan(${node}, ${value});`);
   }
 }

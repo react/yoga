@@ -1,0 +1,12 @@
+<div
+  id="grid_spanning_growth_limit_keeps_infinite_track_growable"
+  style="
+    display: grid;
+    width: 200px;
+    grid-template-columns: minmax(50px, auto) minmax(50px, auto);
+    grid-template-rows: 20px 20px;
+    justify-content: start;
+  ">
+  <div style="grid-column: 1"><div style="width: 50px"></div></div>
+  <div style="grid-column: 1 / 3; overflow: hidden"><div style="width: 150px"></div></div>
+</div>

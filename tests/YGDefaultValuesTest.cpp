@@ -16,8 +16,8 @@ TEST(YogaTest, assert_default_values) {
 
   ASSERT_EQ(YGDirectionInherit, YGNodeStyleGetDirection(root));
   ASSERT_EQ(YGFlexDirectionColumn, YGNodeStyleGetFlexDirection(root));
-  ASSERT_EQ(YGJustifyFlexStart, YGNodeStyleGetJustifyContent(root));
-  ASSERT_EQ(YGAlignFlexStart, YGNodeStyleGetAlignContent(root));
+  EXPECT_EQ(YGJustifyAuto, YGNodeStyleGetJustifyContent(root));
+  EXPECT_EQ(YGAlignAuto, YGNodeStyleGetAlignContent(root));
   ASSERT_EQ(YGAlignStretch, YGNodeStyleGetAlignItems(root));
   ASSERT_EQ(YGAlignAuto, YGNodeStyleGetAlignSelf(root));
   ASSERT_EQ(YGPositionTypeRelative, YGNodeStyleGetPositionType(root));
@@ -95,6 +95,7 @@ TEST(YogaTest, assert_webdefault_values) {
   YGNodeRef root = YGNodeNewWithConfig(config);
 
   ASSERT_EQ(YGFlexDirectionRow, YGNodeStyleGetFlexDirection(root));
+  EXPECT_EQ(YGJustifyAuto, YGNodeStyleGetJustifyContent(root));
   ASSERT_EQ(YGAlignStretch, YGNodeStyleGetAlignContent(root));
   ASSERT_FLOAT_EQ(1.0f, YGNodeStyleGetFlexShrink(root));
 
@@ -109,6 +110,7 @@ TEST(YogaTest, assert_webdefault_values_reset) {
   YGNodeReset(root);
 
   ASSERT_EQ(YGFlexDirectionRow, YGNodeStyleGetFlexDirection(root));
+  EXPECT_EQ(YGJustifyAuto, YGNodeStyleGetJustifyContent(root));
   ASSERT_EQ(YGAlignStretch, YGNodeStyleGetAlignContent(root));
   ASSERT_FLOAT_EQ(1.0f, YGNodeStyleGetFlexShrink(root));
 

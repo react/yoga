@@ -24,6 +24,13 @@ static void appendFloatIfNotDefault(
   }
 }
 
+static void
+appendIntIfNotDefault(json& j, std::string_view key, int num, int defaultNum) {
+  if (num != defaultNum) {
+    j[key] = num;
+  }
+}
+
 static void appendYGValueIfNotDefault(
     json& j,
     std::string_view key,
@@ -213,6 +220,11 @@ static void serializeTreeImpl(
         "flex",
         YGNodeStyleGetFlex(node),
         YGNodeStyleGetFlex(defaultNode.get()));
+    appendIntIfNotDefault(
+        j["style"],
+        "order",
+        YGNodeStyleGetOrder(node),
+        YGNodeStyleGetOrder(defaultNode.get()));
     appendYGValueIfNotDefault(
         j["style"],
         "flex-basis",
