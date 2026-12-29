@@ -155,6 +155,7 @@ TEST(YogaTest, remove_all_children_on_clone_preserves_shared_children) {
 }
 
 TEST(YogaTest, set_children_on_clone_preserves_shared_children) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
   YGNodeRef root = YGNodeNew();
   YGNodeStyleSetWidth(root, 100);
   YGNodeStyleSetHeight(root, 100);
@@ -191,9 +192,11 @@ TEST(YogaTest, set_children_on_clone_preserves_shared_children) {
   YGNodeFree(replacement);
   YGNodeFree(clone);
   YGNodeFreeRecursive(root);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
 }
 
 TEST(YogaTest, set_empty_children_on_clone_preserves_shared_children) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
   YGNodeRef root = YGNodeNew();
   YGNodeStyleSetWidth(root, 100);
   YGNodeStyleSetHeight(root, 100);
@@ -227,6 +230,7 @@ TEST(YogaTest, set_empty_children_on_clone_preserves_shared_children) {
   YGNodeFree(inserted);
   YGNodeFree(clone);
   YGNodeFreeRecursive(root);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
 }
 
 TEST(YogaTest, reset_node_has_no_owner) {
