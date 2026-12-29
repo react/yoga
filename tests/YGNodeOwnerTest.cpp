@@ -154,6 +154,85 @@ TEST(YogaTest, remove_all_children_on_clone_preserves_shared_children) {
   YGNodeFreeRecursive(root);
 }
 
+TEST(YogaTest, set_children_on_clone_preserves_shared_children) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef first = YGNodeNew();
+  YGNodeStyleSetHeight(first, 10);
+  YGNodeInsertChild(root, first, 0);
+
+  YGNodeRef second = YGNodeNew();
+  YGNodeStyleSetHeight(second, 20);
+  YGNodeInsertChild(root, second, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeRef clone = YGNodeClone(root);
+  YGNodeRef inserted = YGNodeNew();
+  YGNodeInsertChild(clone, inserted, 0);
+
+  YGNodeRef replacement = YGNodeNew();
+  YGNodeSetChildren(clone, &replacement, 1);
+
+  ASSERT_EQ(1u, YGNodeGetChildCount(clone));
+  ASSERT_EQ(clone, YGNodeGetOwner(replacement));
+  ASSERT_EQ(nullptr, YGNodeGetOwner(inserted));
+  ASSERT_EQ(root, YGNodeGetOwner(first));
+  ASSERT_EQ(root, YGNodeGetOwner(second));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeFree(inserted);
+  YGNodeFree(replacement);
+  YGNodeFree(clone);
+  YGNodeFreeRecursive(root);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
+}
+
+TEST(YogaTest, set_empty_children_on_clone_preserves_shared_children) {
+  facebook::yoga::test::TestUtil::startCountingNodes();
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef first = YGNodeNew();
+  YGNodeStyleSetHeight(first, 10);
+  YGNodeInsertChild(root, first, 0);
+
+  YGNodeRef second = YGNodeNew();
+  YGNodeStyleSetHeight(second, 20);
+  YGNodeInsertChild(root, second, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeRef clone = YGNodeClone(root);
+  YGNodeRef inserted = YGNodeNew();
+  YGNodeInsertChild(clone, inserted, 0);
+
+  YGNodeSetChildren(clone, nullptr, 0);
+
+  ASSERT_EQ(0u, YGNodeGetChildCount(clone));
+  ASSERT_EQ(nullptr, YGNodeGetOwner(inserted));
+  ASSERT_EQ(root, YGNodeGetOwner(first));
+  ASSERT_EQ(root, YGNodeGetOwner(second));
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(10, YGNodeLayoutGetTop(second));
+
+  YGNodeFree(inserted);
+  YGNodeFree(clone);
+  YGNodeFreeRecursive(root);
+  ASSERT_EQ(0, facebook::yoga::test::TestUtil::stopCountingNodes());
+}
+
 TEST(YogaTest, reset_node_has_no_owner) {
   YGNodeRef parent = YGNodeNew();
   YGNodeRef child = YGNodeNew();

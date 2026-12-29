@@ -233,8 +233,10 @@ void YGNodeSetChildren(
   if (childrenVector.empty()) {
     if (owner->getChildCount() > 0) {
       for (auto* child : owner->getChildren()) {
-        child->setLayout({});
-        child->setOwner(nullptr);
+        if (child->getOwner() == owner) {
+          child->setLayout({});
+          child->setOwner(nullptr);
+        }
       }
       owner->setChildren({});
       owner->markDirtyAndPropagate();
@@ -244,8 +246,9 @@ void YGNodeSetChildren(
       for (auto* oldChild : owner->getChildren()) {
         // Our new children may have nodes in common with the old children. We
         // don't reset these common nodes.
-        if (std::find(childrenVector.begin(), childrenVector.end(), oldChild) ==
-            childrenVector.end()) {
+        if (oldChild->getOwner() == owner &&
+            std::find(childrenVector.begin(), childrenVector.end(), oldChild) ==
+                childrenVector.end()) {
           oldChild->setLayout({});
           oldChild->setOwner(nullptr);
         }
