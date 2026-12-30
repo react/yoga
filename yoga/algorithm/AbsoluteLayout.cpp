@@ -7,6 +7,7 @@
 
 #include <yoga/algorithm/AbsoluteLayout.h>
 #include <yoga/algorithm/Align.h>
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/TrailingPosition.h>
@@ -114,9 +115,18 @@ static void justifyAbsoluteChild(
     const Direction direction,
     const FlexDirection mainAxis,
     const float containingBlockWidth) {
-  const Justify justify = isGridContainer(parent)
-      ? resolveChildJustification(parent, child)
-      : parent->style().justifyContent();
+  const auto display = parent->style().display();
+  Justify justify;
+  if (isGridContainer(parent)) {
+    justify = resolveChildJustification(parent, child);
+  } else if (isBlockContainer(display)) {
+    // Without insets, a block container uses the child's static position.
+    setFlexStartLayoutPosition(
+        parent, child, direction, mainAxis, containingBlockWidth);
+    return;
+  } else {
+    justify = parent->style().justifyContent();
+  }
   switch (justify) {
     case Justify::Start:
     case Justify::Auto:
@@ -146,6 +156,11 @@ static void alignAbsoluteChild(
     const Direction direction,
     const FlexDirection crossAxis,
     const float containingBlockWidth) {
+  if (isBlockContainer(parent)) {
+    setFlexStartLayoutPosition(
+        parent, child, direction, crossAxis, containingBlockWidth);
+    return;
+  }
   Align itemAlign = resolveChildAlignment(parent, child);
   const Wrap parentWrap = parent->style().flexWrap();
   if (parentWrap == Wrap::WrapReverse) {
@@ -272,12 +287,22 @@ void layoutAbsoluteChild(
   // For grid containers, use inline (Row) and block (Column) axes for
   // positioning, since grid alignment properties (justify-self, align-self)
   // operate on inline/block axes, not main/cross axes based on flex-direction.
-  const FlexDirection mainAxis = isGridContainer(node)
-      ? resolveDirection(FlexDirection::Row, direction)
-      : resolveDirection(node->style().flexDirection(), direction);
-  const FlexDirection crossAxis = isGridContainer(node)
-      ? FlexDirection::Column
-      : resolveCrossDirection(mainAxis, direction);
+  //
+  // A block container's axes are the block and inline axes whatever its
+  // `flex-direction`.
+  const auto display = node->style().display();
+  FlexDirection mainAxis;
+  FlexDirection crossAxis;
+  if (isGridContainer(node)) {
+    mainAxis = resolveDirection(FlexDirection::Row, direction);
+    crossAxis = FlexDirection::Column;
+  } else if (isBlockContainer(display)) {
+    mainAxis = FlexDirection::Column;
+    crossAxis = resolveDirection(FlexDirection::Row, direction);
+  } else {
+    mainAxis = resolveDirection(node->style().flexDirection(), direction);
+    crossAxis = resolveCrossDirection(mainAxis, direction);
+  }
   const bool isMainAxisRow = isRow(mainAxis);
 
   float childWidth = YGUndefined;
@@ -514,8 +539,10 @@ bool layoutAbsoluteDescendants(
        * offset is complicated since the two nodes can have different main/cross
        * axes.
        */
-      const FlexDirection parentMainAxis = resolveDirection(
-          currentNode->style().flexDirection(), currentNodeDirection);
+      const FlexDirection parentMainAxis = isBlockContainer(currentNode)
+          ? FlexDirection::Column
+          : resolveDirection(
+                currentNode->style().flexDirection(), currentNodeDirection);
       const FlexDirection parentCrossAxis =
           resolveCrossDirection(parentMainAxis, currentNodeDirection);
 
