@@ -1112,9 +1112,9 @@ static float distributeFreeSpaceSecondPass(
         layoutMarkerData,
         depth,
         generationCount);
-    node->setLayoutHadOverflow(
-        node->getLayout().hadOverflow() ||
-        currentLineChild->getLayout().hadOverflow());
+    if (currentLineChild->getLayout().hadOverflow()) {
+      node->setLayoutHadOverflow(true);
+    }
   }
   return deltaFreeSpace;
 }
@@ -2421,9 +2421,13 @@ std::optional<float> calculateLayoutImpl(
           generationCount);
     }
 
-    node->setLayoutHadOverflow(
-        node->getLayout().hadOverflow() ||
-        (flexLine.layout.remainingFreeSpace < 0));
+    // Float rounding can leave negative free space where the items fit, so
+    // check it against the items' sizes
+    if (flexLine.layout.remainingFreeSpace < 0 &&
+        !node->getLayout().hadOverflow()) {
+      setFlexLineOverflow(
+          node, flexLine, mainAxis, availableInnerMainDim, availableInnerWidth);
+    }
 
     // STEP 6: MAIN-AXIS JUSTIFICATION & CROSS-AXIS SIZE DETERMINATION
 

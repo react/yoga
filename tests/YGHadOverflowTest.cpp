@@ -69,6 +69,111 @@ TEST_F(
   ASSERT_TRUE(YGNodeLayoutGetHadOverflow(root));
 }
 
+TEST_F(YogaTest_HadOverflowTests, flex_line_overflow_tolerates_rounding) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 2999.7f);
+
+  for (size_t i = 0; i < 9; i++) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 333.3f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  YGConfigSetErrata(config, YGErrataNone);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGap(root, YGGutterColumn, 0.0001f);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+
+  YGNodeStyleSetGap(root, YGGutterColumn, 0.0f);
+  YGNodeStyleSetMargin(YGNodeGetChild(root, 0), YGEdgeLeft, 0.0008f);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_tolerates_rounding_in_long_lines) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 1665.0f);
+
+  for (size_t i = 0; i < 50; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 33.3f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_tolerates_rounded_inputs) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 0.45f);
+
+  for (size_t i = 0; i < 3; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 0.15f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_overflow_beyond_rounding) {
+  YGNodeRef column = YGNodeNewWithConfig(config);
+  YGNodeStyleSetJustifyContent(column, YGJustifyCenter);
+  YGNodeInsertChild(root, column, 0);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(item, YGFlexDirectionRow);
+  YGNodeStyleSetHeightPercent(item, 150);
+  YGNodeStyleSetMaxHeightPercent(item, 60);
+  YGNodeInsertChild(column, item, 0);
+
+  YGNodeRef content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(content, 20);
+  YGNodeInsertChild(item, content, 0);
+
+  YGNodeStyleSetHeightAuto(root);
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_EQ(20, YGNodeLayoutGetHeight(column));
+  ASSERT_EQ(-5, YGNodeLayoutGetTop(item));
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(column));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_overflow_past_float_range) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+
+  for (size_t i = 0; i < 2; ++i) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(child, 3e38f);
+    YGNodeInsertChild(root, child, i);
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_TRUE(YGNodeLayoutGetHadOverflow(root));
+}
+
+TEST_F(YogaTest_HadOverflowTests, flex_line_tolerates_rounding_when_shrinking) {
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 25);
+
+  for (const float basis : {10.0f, 100.0f}) {
+    YGNodeRef child = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasis(child, basis);
+    YGNodeStyleSetFlexShrink(child, 1);
+    YGNodeInsertChild(root, child, YGNodeGetChildCount(root));
+  }
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FALSE(YGNodeLayoutGetHadOverflow(root));
+}
+
 TEST_F(YogaTest_HadOverflowTests, no_overflow_no_wrap_and_flex_children) {
   YGNodeRef child0 = YGNodeNewWithConfig(config);
   YGNodeStyleSetWidth(child0, 80);

@@ -104,4 +104,14 @@ void alignFlexLines(
     uint32_t depth,
     uint32_t generationCount);
 
+// Sets the node's overflow flag for a line with negative free space, unless
+// float rounding explains the deficit and the items' sizes, summed in double,
+// fit the line
+void setFlexLineOverflow(
+    yoga::Node* node,
+    const FlexLine& line,
+    FlexDirection mainAxis,
+    float innerMainSize,
+    float innerWidth);
+
 } // namespace facebook::yoga
