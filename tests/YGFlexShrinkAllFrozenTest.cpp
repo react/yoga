@@ -286,3 +286,64 @@ TEST(YGFlexShrinkAllFrozen, shrinking_line_keeps_first_pass_free_space) {
   YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
+
+// https://github.com/react/yoga/issues/2076
+// The item's share of the deficit takes it exactly to its minHeight. When
+// rounding puts the share just below, the first pass freezes the item there,
+// and nothing is left for the second pass to shrink it by.
+TEST(YGFlexShrinkAllFrozen, only_item_shrinks_exactly_to_min_height) {
+  for (bool withoutErrata : kWithoutErrata) {
+    YGConfigRef config = newConfig(withoutErrata);
+    for (int height = 41; height <= 400; height++) {
+      YGNodeRef root = YGNodeNewWithConfig(config);
+      YGNodeStyleSetWidth(root, 100.0f);
+      YGNodeStyleSetHeight(root, 100.0f);
+
+      YGNodeRef header = YGNodeNewWithConfig(config);
+      YGNodeStyleSetHeight(header, 60.0f);
+      YGNodeInsertChild(root, header, 0);
+
+      YGNodeRef body = YGNodeNewWithConfig(config);
+      YGNodeStyleSetHeight(body, static_cast<float>(height));
+      YGNodeStyleSetMinHeight(body, 40.0f);
+      YGNodeStyleSetFlexShrink(body, 1.0f);
+      YGNodeInsertChild(root, body, 1);
+
+      YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+      EXPECT_FLOAT_EQ(40.0f, YGNodeLayoutGetHeight(body))
+          << "height " << height << ", without errata " << withoutErrata;
+
+      YGNodeFreeRecursive(root);
+    }
+    YGConfigFree(config);
+  }
+}
+
+// Every item freezes at its minWidth, and the minimums fill the row.
+TEST(YGFlexShrinkAllFrozen, all_items_shrink_exactly_to_min_width) {
+  YGConfigRef config = newConfig(true);
+  for (int width = 41; width <= 400; width++) {
+    YGNodeRef root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+    YGNodeStyleSetWidth(root, 120.0f);
+    YGNodeStyleSetHeight(root, 10.0f);
+    for (size_t i = 0; i < 3; i++) {
+      YGNodeRef child = YGNodeNewWithConfig(config);
+      YGNodeStyleSetWidth(child, static_cast<float>(width));
+      YGNodeStyleSetMinWidth(child, 40.0f);
+      YGNodeStyleSetFlexShrink(child, 1.0f);
+      YGNodeInsertChild(root, child, i);
+    }
+
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+    for (size_t i = 0; i < 3; i++) {
+      EXPECT_FLOAT_EQ(40.0f, YGNodeLayoutGetWidth(YGNodeGetChild(root, i)))
+          << "width " << width << ", child " << i;
+    }
+
+    YGNodeFreeRecursive(root);
+  }
+  YGConfigFree(config);
+}
