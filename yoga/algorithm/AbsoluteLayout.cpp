@@ -9,6 +9,7 @@
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/MaxContent.h>
 #include <yoga/algorithm/TrailingPosition.h>
 
 namespace facebook::yoga {
@@ -301,14 +302,16 @@ void layoutAbsoluteChild(
         marginRow;
   } else {
     // If the child doesn't have a specified width, compute the width based on
-    // the left/right offsets if they're defined.
+    // the left/right offsets if they're defined. A `max-content` width
+    // ignores them.
     if (child->style().isFlexStartPositionDefined(
             FlexDirection::Row, direction) &&
         child->style().isFlexEndPositionDefined(
             FlexDirection::Row, direction) &&
         !child->style().isFlexStartPositionAuto(
             FlexDirection::Row, direction) &&
-        !child->style().isFlexEndPositionAuto(FlexDirection::Row, direction)) {
+        !child->style().isFlexEndPositionAuto(FlexDirection::Row, direction) &&
+        !child->getProcessedDimension(Dimension::Width).isMaxContent()) {
       childWidth =
           containingNode->getLayout().measuredDimension(Dimension::Width) -
           (containingNode->style().computeFlexStartBorder(
@@ -340,7 +343,8 @@ void layoutAbsoluteChild(
         marginColumn;
   } else {
     // If the child doesn't have a specified height, compute the height based
-    // on the top/bottom offsets if they're defined.
+    // on the top/bottom offsets if they're defined. A `max-content` height
+    // ignores them.
     if (child->style().isFlexStartPositionDefined(
             FlexDirection::Column, direction) &&
         child->style().isFlexEndPositionDefined(
@@ -348,7 +352,8 @@ void layoutAbsoluteChild(
         !child->style().isFlexStartPositionAuto(
             FlexDirection::Column, direction) &&
         !child->style().isFlexEndPositionAuto(
-            FlexDirection::Column, direction)) {
+            FlexDirection::Column, direction) &&
+        !child->getProcessedDimension(Dimension::Height).isMaxContent()) {
       childHeight =
           containingNode->getLayout().measuredDimension(Dimension::Height) -
           (containingNode->style().computeFlexStartBorder(
@@ -378,7 +383,20 @@ void layoutAbsoluteChild(
       if (yoga::isUndefined(childWidth)) {
         childWidth = marginRow +
             (childHeight - marginColumn) * childStyle.aspectRatio().unwrap();
-      } else if (yoga::isUndefined(childHeight)) {
+        // The height's minimum and maximum also bound a `max-content` width
+        // through the ratio (css-sizing-4 §4.4)
+        if (child->getProcessedDimension(Dimension::Width).isMaxContent()) {
+          childWidth = marginRow +
+              boundByTransferredHeightLimits(
+                           child,
+                           childWidth - marginRow,
+                           child->resolveDirection(direction),
+                           containingBlockWidth,
+                           containingBlockHeight);
+        }
+      } else if (
+          yoga::isUndefined(childHeight) &&
+          !child->getProcessedDimension(Dimension::Height).isMaxContent()) {
         childHeight = marginColumn +
             (childWidth - marginRow) / childStyle.aspectRatio().unwrap();
       }
@@ -387,6 +405,12 @@ void layoutAbsoluteChild(
 
   // If we're still missing one or the other dimension, measure the content.
   if (yoga::isUndefined(childWidth) || yoga::isUndefined(childHeight)) {
+    // A `max-content` width takes no limit from the containing block, only
+    // from the child's own maximum
+    const bool hasMaxContentWidth = yoga::isUndefined(childWidth) &&
+        child->getProcessedDimension(Dimension::Width).isMaxContent();
+    const bool hasMaxContentHeight = yoga::isUndefined(childHeight) &&
+        child->getProcessedDimension(Dimension::Height).isMaxContent();
     childWidthSizingMode = yoga::isUndefined(childWidth)
         ? SizingMode::MaxContent
         : SizingMode::StretchFit;
@@ -400,9 +424,20 @@ void layoutAbsoluteChild(
     // browsers implement.
     if (!isMainAxisRow && yoga::isUndefined(childWidth) &&
         widthMode != SizingMode::MaxContent &&
-        yoga::isDefined(containingBlockWidth) && containingBlockWidth > 0) {
+        yoga::isDefined(containingBlockWidth) && containingBlockWidth > 0 &&
+        !hasMaxContentWidth) {
       childWidth = containingBlockWidth;
       childWidthSizingMode = SizingMode::FitContent;
+    }
+    if (hasMaxContentWidth) {
+      constrainMaxSizeForMode(
+          child,
+          direction,
+          FlexDirection::Row,
+          containingBlockWidth,
+          containingBlockWidth,
+          &childWidthSizingMode,
+          &childWidth);
     }
 
     calculateLayoutInternal(
@@ -425,6 +460,36 @@ void layoutAbsoluteChild(
     childHeight = child->getLayout().measuredDimension(Dimension::Height) +
         child->style().computeMarginForAxis(
             FlexDirection::Column, containingBlockWidth);
+    if (hasMaxContentWidth || hasMaxContentHeight) {
+      clearPercentageFlexBases(child);
+    }
+    if ((hasMaxContentWidth || hasMaxContentHeight) &&
+        childStyle.aspectRatio().isDefined()) {
+      // The aspect ratio transfers the width to a `max-content` height, which
+      // is no smaller than the content, and a `max-content` width to an auto
+      // height (css-sizing-4 §4.2)
+      const Direction childDirection = child->resolveDirection(direction);
+      float width = child->getLayout().measuredDimension(Dimension::Width);
+      if (hasMaxContentWidth) {
+        width = boundByTransferredHeightLimits(
+            child,
+            width,
+            childDirection,
+            containingBlockWidth,
+            containingBlockHeight);
+        childWidth = marginRow + width;
+      }
+      childHeight = marginColumn +
+          (hasMaxContentHeight
+               ? maxContentHeightWithAspectRatio(
+                     child, width, childDirection, containingBlockWidth)
+               : transferAspectRatio(
+                     child,
+                     width,
+                     Dimension::Width,
+                     childDirection,
+                     containingBlockWidth));
+    }
   }
 
   calculateLayoutInternal(
