@@ -406,12 +406,36 @@ class YG_EXPORT Style {
                                                : FloatOptional{0.0});
   }
 
+  bool hasPercentMarginOrPadding() const {
+    return (hasMargin_ && anyIsPercent(margin_)) ||
+        (hasPadding_ && anyIsPercent(padding_));
+  }
+
+  bool hasPercentPosition() const {
+    return hasPosition_ && anyIsPercent(position_);
+  }
+
+  // Whether a size, size bound or flex basis is something other than undefined,
+  // auto, points or a percentage: a keyword such as `fit-content`, or a type of
+  // value added later.
+  bool hasOtherSizeType() const {
+    return !flexBasis_.isUndefinedAutoPointOrPercent() ||
+        anyIsOtherType(dimensions_) || anyIsOtherType(minDimensions_) ||
+        anyIsOtherType(maxDimensions_);
+  }
+
+  // The same for margin, padding, position and gap
+  bool hasOtherSpacingType() const {
+    return (hasMargin_ && anyIsOtherType(margin_)) ||
+        (hasPadding_ && anyIsOtherType(padding_)) ||
+        (hasPosition_ && anyIsOtherType(position_)) || anyIsOtherType(gap_);
+  }
+
   // Percentage margins and paddings resolve against the owner's width on both
   // axes, and a percentage size or size bound against the owner's size on its
   // own axis.
   bool resolvesAgainstOwnerWidth() const {
-    return (hasMargin_ && anyIsPercent(margin_)) ||
-        (hasPadding_ && anyIsPercent(padding_)) ||
+    return hasPercentMarginOrPadding() ||
         dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
         minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
         maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();
@@ -879,6 +903,15 @@ class YG_EXPORT Style {
     return std::any_of(
         handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
           return handle.isPercent();
+        });
+  }
+
+  template <size_t N>
+  static inline bool anyIsOtherType(
+      const std::array<StyleValueHandle, N>& handles) {
+    return !std::all_of(
+        handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
+          return handle.isUndefinedAutoPointOrPercent();
         });
   }
 

@@ -28,6 +28,7 @@
 #include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
+#include <yoga/algorithm/MeasureTraits.h>
 #include <yoga/algorithm/MinContent.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
@@ -2863,6 +2864,190 @@ static bool isCachedForOwnerSize(
        cachedMeasurement.hasDefiniteHeight == hasDefiniteHeight);
 }
 
+// Whether a container that was measured under one constraint on an axis gives
+// the same answer under another one. `canGrow` tells that a larger limit does
+// not change an answer that stayed below the earlier limit.
+static bool answersConstraint(
+    const yoga::Node* const node,
+    const Dimension dimension,
+    const SizingMode sizingMode,
+    const float availableSize,
+    const SizingMode lastSizingMode,
+    const float lastAvailableSize,
+    const float lastComputedSize,
+    const float margin,
+    const bool dependsOnSize,
+    const bool flexes,
+    const bool canGrow) {
+  if (sizingMode == lastSizingMode &&
+      yoga::inexactEquals(availableSize, lastAvailableSize)) {
+    return true;
+  }
+  if (dependsOnSize || sizingMode == SizingMode::MaxContent ||
+      lastSizingMode == SizingMode::StretchFit) {
+    return false;
+  }
+
+  const bool hasMaxSize = node->style().maxDimension(dimension).isDefined();
+  if (lastSizingMode == SizingMode::MaxContent) {
+    // Flexible items do not fill, and a maximum size does not limit, the space
+    // of a node at max-content
+    if (flexes || hasMaxSize) {
+      return false;
+    }
+  } else if (
+      lastAvailableSize - margin <= 0.0f ||
+      lastComputedSize > lastAvailableSize - margin) {
+    // The content had no space, or did not fit
+    return false;
+  } else if (availableSize > lastAvailableSize) {
+    // The content can use the additional space, unless it left space before.
+    // Half a point keeps rounded answers on the safe side.
+    constexpr float kMinFreeSpace = 0.5f;
+    if (!canGrow || flexes || hasMaxSize ||
+        lastComputedSize >= lastAvailableSize - margin - kMinFreeSpace) {
+      return false;
+    }
+  }
+
+  const float size = availableSize - margin;
+  if (sizingMode == SizingMode::StretchFit) {
+    // A minimum size wins over a maximum size only when the size is exact
+    return !(hasMaxSize && node->style().minDimension(dimension).isDefined()) &&
+        yoga::inexactEquals(size, lastComputedSize);
+  }
+  return lastComputedSize <= size ||
+      yoga::inexactEquals(size, lastComputedSize);
+}
+
+// Whether the baseline of the node is used to align it, or an ancestor that has
+// it as a part of its first line. The baseline depends on the sizes that the
+// last measurement left in the descendants.
+static bool isBaselineUsed(const yoga::Node* node) {
+  for (auto owner = node->getOwner(); owner != nullptr;
+       owner = owner->getOwner()) {
+    if (owner->style().display() == Display::Contents) {
+      // The node is an item of the next owner
+      continue;
+    }
+    if (resolveChildAlignment(owner, node) == Align::Baseline) {
+      return true;
+    }
+    node = owner;
+  }
+  return false;
+}
+
+// Finds an earlier measurement of a container that also answers the given
+// constraints. A container is often measured more than one time in a layout
+// pass: at max-content, within the space of its owner, and at the size that it
+// answered before.
+static CachedMeasurement* findContainerMeasurement(
+    yoga::Node* const node,
+    const float availableWidth,
+    const float availableHeight,
+    const SizingMode widthSizingMode,
+    const SizingMode heightSizingMode,
+    const float ownerWidth,
+    const float ownerHeight,
+    const bool hasDefiniteHeight,
+    const uint32_t generationCount) {
+  auto& layout = node->getLayout();
+  CachedMeasurement* const begin = layout.cachedMeasurements.data();
+  CachedMeasurement* const end = begin + layout.nextCachedMeasurementsIndex;
+  for (auto it = begin; it != end; ++it) {
+    if (it->widthSizingMode == widthSizingMode &&
+        it->heightSizingMode == heightSizingMode &&
+        yoga::inexactEquals(it->availableWidth, availableWidth) &&
+        yoga::inexactEquals(it->availableHeight, availableHeight) &&
+        isCachedForOwnerSize(
+            node, *it, ownerWidth, ownerHeight, hasDefiniteHeight)) {
+      return it;
+    }
+  }
+  if (begin == end || node->style().display() != Display::Flex ||
+      node->style().hasPercentMarginOrPadding() ||
+      node->style().hasOtherSpacingType()) {
+    return nullptr;
+  }
+
+  const float marginRow =
+      node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
+  const float marginColumn =
+      node->style().computeMarginForAxis(FlexDirection::Column, ownerWidth);
+  // Without space, the node can take its size without a look at its content
+  if ((widthSizingMode == SizingMode::FitContent &&
+       availableWidth - marginRow <= 0.0f) ||
+      (heightSizingMode == SizingMode::FitContent &&
+       availableHeight - marginColumn <= 0.0f)) {
+    return nullptr;
+  }
+
+  const uint16_t traits = measureTraits(node, generationCount);
+  // A cell of a vertical list has an exact width, and only the limit of its
+  // height changes when the list gets higher or lower
+  const bool changesOnlyHeightLimit =
+      (traits & kDependsOnHeightLimit) == 0 &&
+      widthSizingMode == SizingMode::StretchFit &&
+      heightSizingMode == SizingMode::FitContent &&
+      std::all_of(begin, end, [](const CachedMeasurement& measurement) {
+        return measurement.widthSizingMode == SizingMode::StretchFit;
+      });
+  const bool dependsOnWidth = (traits & kDependsOnWidth) != 0;
+  const bool dependsOnHeight =
+      (traits & kDependsOnHeight) != 0 && !changesOnlyHeightLimit;
+  if (dependsOnWidth && dependsOnHeight) {
+    return nullptr;
+  }
+  for (auto it = begin; it != end; ++it) {
+    // Items do not flex in a node that is measured with an exact cross size
+    const bool becomesExactWidth = widthSizingMode == SizingMode::StretchFit &&
+        it->widthSizingMode != SizingMode::StretchFit;
+    const bool becomesExactHeight =
+        heightSizingMode == SizingMode::StretchFit &&
+        it->heightSizingMode != SizingMode::StretchFit;
+    if ((becomesExactWidth &&
+         ((traits & kStretchesContentWidth) != 0 ||
+          (heightSizingMode != SizingMode::StretchFit &&
+           (traits & kFlexesHeight) != 0))) ||
+        (becomesExactHeight &&
+         ((traits & kStretchesContentHeight) != 0 ||
+          (widthSizingMode != SizingMode::StretchFit &&
+           (traits & kFlexesWidth) != 0)))) {
+      continue;
+    }
+    if (answersConstraint(
+            node,
+            Dimension::Width,
+            widthSizingMode,
+            availableWidth,
+            it->widthSizingMode,
+            it->availableWidth,
+            it->computedWidth,
+            marginRow,
+            dependsOnWidth,
+            (traits & kFlexesWidth) != 0,
+            /* canGrow */ false) &&
+        answersConstraint(
+            node,
+            Dimension::Height,
+            heightSizingMode,
+            availableHeight,
+            it->heightSizingMode,
+            it->availableHeight,
+            it->computedHeight,
+            marginColumn,
+            dependsOnHeight,
+            (traits & kFlexesHeight) != 0,
+            /* canGrow */ changesOnlyHeightLimit) &&
+        isCachedForOwnerSize(
+            node, *it, ownerWidth, ownerHeight, hasDefiniteHeight)) {
+      return isBaselineUsed(node) ? nullptr : it;
+    }
+  }
+  return nullptr;
+}
+
 bool calculateLayoutInternal(
     yoga::Node* const node,
     const float availableWidth,
@@ -2993,18 +3178,16 @@ bool calculateLayoutInternal(
       cachedResults = &layout->cachedLayout;
     }
   } else {
-    for (uint32_t i = 0; i < layout->nextCachedMeasurementsIndex; i++) {
-      auto& measurement = layout->cachedMeasurements[i];
-      if (measurement.widthSizingMode == widthSizingMode &&
-          measurement.heightSizingMode == heightSizingMode &&
-          yoga::inexactEquals(measurement.availableWidth, availableWidth) &&
-          yoga::inexactEquals(measurement.availableHeight, availableHeight) &&
-          isCachedForOwnerSize(
-              node, measurement, ownerWidth, ownerHeight, hasDefiniteHeight)) {
-        cachedResults = &measurement;
-        break;
-      }
-    }
+    cachedResults = findContainerMeasurement(
+        node,
+        availableWidth,
+        availableHeight,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        hasDefiniteHeight,
+        generationCount);
   }
 
   if (cachedResults != nullptr) {
