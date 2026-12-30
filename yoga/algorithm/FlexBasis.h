@@ -796,10 +796,13 @@ template <bool useRowContributions>
   auto children = node->getLayoutChildren();
   SizingMode sizingModeMainDim =
       isRow(mainAxis) ? widthSizingMode : heightSizingMode;
-  // If there is only one child with flexGrow + flexShrink it means we can set
-  // the computedFlexBasis to 0 instead of measuring and shrinking / flexing the
-  // child to exactly match the remaining space
-  if (sizingModeMainDim == SizingMode::StretchFit) {
+  // On a single line, if there is only one child with flexGrow + flexShrink we
+  // can set computedFlexBasis to 0 instead of measuring and shrinking / flexing
+  // the child to exactly match the remaining space. Wrapping containers break
+  // lines using each item's hypothetical main size, so they need the real
+  // flex basis.
+  if (sizingModeMainDim == SizingMode::StretchFit &&
+      node->style().flexWrap() == Wrap::NoWrap) {
     for (auto child : children) {
       if (child->isNodeFlexible()) {
         if (singleFlexChild != nullptr ||
