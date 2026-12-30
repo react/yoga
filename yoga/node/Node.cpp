@@ -33,6 +33,8 @@ Node::Node(Node&& node) noexcept
       isReferenceBaseline_(node.isReferenceBaseline_),
       isDirty_(node.isDirty_),
       alwaysFormsContainingBlock_(node.alwaysFormsContainingBlock_),
+      mayDependOnAvailableWidth_(node.mayDependOnAvailableWidth_),
+      mayDependOnAvailableHeight_(node.mayDependOnAvailableHeight_),
       nodeType_(node.nodeType_),
       context_(node.context_),
       measureFunc_(node.measureFunc_),
@@ -208,6 +210,10 @@ void Node::setDirty(bool isDirty) {
     return;
   }
   isDirty_ = isDirty;
+  if (isDirty) {
+    mayDependOnAvailableWidth_ = true;
+    mayDependOnAvailableHeight_ = true;
+  }
   if (isDirty && (dirtiedFunc_ != nullptr)) {
     dirtiedFunc_(this);
   }
