@@ -11,6 +11,7 @@
 #include <span>
 #include <vector>
 
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/node/Node.h>
 
 namespace facebook::yoga {
@@ -18,7 +19,8 @@ namespace facebook::yoga {
 /**
  * A node's layout children in order-modified document order: by ascending
  * `order`, then in document order (css-display-4 §3). This is the order a flex
- * container places its items in.
+ * container places its items in. A block container's children stay in document
+ * order, because `order` applies to flex and grid items only.
  *
  * It is a view of the node's own child vector, and so costs one pass over it,
  * unless `display: contents` children have to be flattened into the list or
@@ -41,6 +43,9 @@ class OrderedChildren {
       return child->style().order();
     };
     if (!std::ranges::is_sorted(children_, {}, order)) [[unlikely]] {
+      if (isBlockContainer(node)) {
+        return;
+      }
       if (copy_.empty()) {
         copy_.assign(children_.begin(), children_.end());
       }
