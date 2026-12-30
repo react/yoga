@@ -28,6 +28,13 @@
       align-content: flex-start;
       justify-content: flex-start;
     }
+    /* Yoga has no `align-content: normal`: on a block container its default,
+       `flex-start`, stands for it. In CSS `flex-start` makes a block container
+       establish a formatting context of its own (css-align-3 §5.1.1). The
+       selector matches the fixtures' spelling, `display: block`, only. */
+    div[style*="display: block"] {
+      align-content: normal;
+    }
     body > div {
       position: absolute;
     }
