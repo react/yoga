@@ -31,15 +31,15 @@ bool canUseCachedMeasurement(
 
 // Whether what an earlier layout cached for `node` no longer holds: the node or
 // a descendant changed and has not been visited in this layout yet, or its
-// config or the direction it inherits changed.
+// config, inherited direction, or flex basis measurement context changed.
 inline bool isCacheStale(
     const yoga::Node* const node,
-    const Direction ownerDirection,
+    const uint8_t cacheContext,
     const uint32_t generationCount) {
   const LayoutResults& layout = node->getLayout();
   return (node->isDirty() && layout.generationCount != generationCount) ||
       layout.configVersion != node->getConfig()->getVersion() ||
-      layout.lastOwnerDirection != ownerDirection;
+      layout.cacheContext != cacheContext;
 }
 
 } // namespace facebook::yoga

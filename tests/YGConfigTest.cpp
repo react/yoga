@@ -296,7 +296,8 @@ TEST(YogaTest, config_errata_bitmask_add_remove_operations) {
       yoga::Errata::FlexItemPercentMinMaxAgainstContainerOwner |
       yoga::Errata::FlexAspectRatioUsesBorderBox |
       yoga::Errata::FlexAspectRatioOverridesCrossSize |
-      yoga::Errata::FlexFactorSumBelowOneIgnored;
+      yoga::Errata::FlexFactorSumBelowOneIgnored |
+      yoga::Errata::FlexColumnIntrinsicWidthUsesFlexedHeight;
   ASSERT_EQ(config->getErrata(), defaultErrata);
   config->removeErrata(defaultErrata);
 
