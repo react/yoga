@@ -17,11 +17,13 @@
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/enums/Align.h>
 #include <yoga/enums/BoxSizing.h>
+#include <yoga/enums/Clear.h>
 #include <yoga/enums/Dimension.h>
 #include <yoga/enums/Direction.h>
 #include <yoga/enums/Display.h>
 #include <yoga/enums/Edge.h>
 #include <yoga/enums/FlexDirection.h>
+#include <yoga/enums/FloatSide.h>
 #include <yoga/enums/Gutter.h>
 #include <yoga/enums/Justify.h>
 #include <yoga/enums/Overflow.h>
@@ -472,6 +474,20 @@ class YG_EXPORT Style {
     return hasPadding_ || hasBorder_;
   }
 
+  FloatSide floatSide() const {
+    return floatSide_;
+  }
+  void setFloatSide(FloatSide value) {
+    floatSide_ = value;
+  }
+
+  Clear clear() const {
+    return clear_;
+  }
+  void setClear(Clear value) {
+    clear_ = value;
+  }
+
   bool horizontalInsetsDefined() const {
     if (!hasPosition_) {
       return false;
@@ -849,7 +865,8 @@ class YG_EXPORT Style {
         alignItems_ == other.alignItems_ && alignSelf_ == other.alignSelf_ &&
         positionType_ == other.positionType_ && flexWrap_ == other.flexWrap_ &&
         overflow_ == other.overflow_ && display_ == other.display_ &&
-        boxSizing_ == other.boxSizing_ &&
+        boxSizing_ == other.boxSizing_ && floatSide_ == other.floatSide_ &&
+        clear_ == other.clear_ &&
         numbersEqual(flex_, pool_, other.flex_, other.pool_) &&
         numbersEqual(flexGrow_, pool_, other.flexGrow_, other.pool_) &&
         numbersEqual(flexShrink_, pool_, other.flexShrink_, other.pool_) &&
@@ -1130,6 +1147,8 @@ class YG_EXPORT Style {
   Dimensions minDimensions_{};
   Dimensions maxDimensions_{};
   StyleValueHandle aspectRatio_{};
+  FloatSide floatSide_ : bitCount<FloatSide>() = FloatSide::None;
+  Clear clear_ : bitCount<Clear>() = Clear::None;
   int32_t order_{0};
 
   // Grid properties, allocated only when one of them is set
