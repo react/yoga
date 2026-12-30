@@ -503,11 +503,15 @@ export default function wrapAssembly(lib: any): Yoga {
   // --- Node class ---
   class NodeImpl {
     _ptr: number;
+    // The C++ node points to its config but does not own it, so keep the config
+    // from being freed while the node can still be laid out
+    _config: ConfigImpl | null;
     _children: NodeImpl[];
     _parent: NodeImpl | null;
 
-    constructor(ptr: number) {
+    constructor(ptr: number, config: ConfigImpl | null = null) {
       this._ptr = ptr;
+      this._config = config;
       this._children = [];
       this._parent = null;
       nodeRegistry.register(this, ptr, this);
@@ -1201,6 +1205,7 @@ export default function wrapAssembly(lib: any): Yoga {
         if (config) {
           return new NodeImpl(
             lib._YGNodeNewWithConfig((config as ConfigImpl)._ptr),
+            config as ConfigImpl,
           );
         }
         return new NodeImpl(lib._YGNodeNew());
@@ -1211,6 +1216,7 @@ export default function wrapAssembly(lib: any): Yoga {
       createWithConfig(config: Config): Node {
         return new NodeImpl(
           lib._YGNodeNewWithConfig((config as ConfigImpl)._ptr),
+          config as ConfigImpl,
         );
       },
     },
