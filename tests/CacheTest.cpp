@@ -24,6 +24,27 @@ class CacheTest : public ::testing::Test {
     YGConfigFree(config_);
   }
 
+  bool canReuseWidthAtExactSize(
+      SizingMode lastWidthMode,
+      float lastAvailableWidth,
+      float lastComputedWidth,
+      float margin = 0.0f) {
+    return canUseCachedMeasurement(
+        SizingMode::StretchFit,
+        lastComputedWidth + margin,
+        SizingMode::StretchFit,
+        50.0f,
+        lastWidthMode,
+        lastAvailableWidth,
+        SizingMode::StretchFit,
+        50.0f,
+        lastComputedWidth,
+        50.0f,
+        margin,
+        0.0f,
+        config_);
+  }
+
   yoga::Config* config_ = nullptr;
 };
 
@@ -107,30 +128,46 @@ TEST_F(CacheTest, incompatibleSpecsDisableCache) {
   EXPECT_FALSE(canUse);
 }
 
-TEST_F(
-    CacheTest,
-    stretchFitMatchingComputedSizeReusesCacheAccountingForMargin) {
-  // Under StretchFit, the requested content size is (availableWidth -
-  // marginRow) = 90, which matches the last computed width of 90. This
-  // hits the sizeIsExactAndMatchesOldMeasuredSize branch and also verifies
-  // that marginRow is subtracted before the comparison (a bare 100 would
-  // not match 90).
-  const bool canUse = canUseCachedMeasurement(
-      SizingMode::StretchFit,
-      /*availableWidth=*/100.0f,
-      SizingMode::StretchFit,
-      /*availableHeight=*/60.0f,
-      SizingMode::FitContent,
-      /*lastAvailableWidth=*/90.0f,
-      SizingMode::StretchFit,
-      /*lastAvailableHeight=*/60.0f,
-      /*lastComputedWidth=*/90.0f,
-      /*lastComputedHeight=*/60.0f,
-      /*marginRow=*/10.0f,
-      /*marginColumn=*/0.0f,
-      config_);
+TEST_F(CacheTest, stretchFitRejectsOverflowingFitContentWidth) {
+  EXPECT_FALSE(canReuseWidthAtExactSize(SizingMode::FitContent, 15.0f, 56.0f));
+}
 
-  EXPECT_TRUE(canUse);
+TEST_F(CacheTest, stretchFitReusesOverflowingFitContentHeight) {
+  EXPECT_TRUE(canUseCachedMeasurement(
+      SizingMode::FitContent,
+      /*availableWidth=*/60.0f,
+      SizingMode::StretchFit,
+      /*availableHeight=*/30.0f,
+      SizingMode::FitContent,
+      /*lastAvailableWidth=*/60.0f,
+      SizingMode::FitContent,
+      /*lastAvailableHeight=*/20.0f,
+      /*lastComputedWidth=*/56.0f,
+      /*lastComputedHeight=*/30.0f,
+      /*marginRow=*/0.0f,
+      /*marginColumn=*/0.0f,
+      config_));
+}
+
+TEST_F(CacheTest, stretchFitReusesFittingFitContentWidth) {
+  EXPECT_TRUE(canReuseWidthAtExactSize(SizingMode::FitContent, 60.0f, 56.0f));
+}
+
+TEST_F(CacheTest, stretchFitReusesMatchingMaxContentWidth) {
+  EXPECT_TRUE(
+      canReuseWidthAtExactSize(SizingMode::MaxContent, YGUndefined, 56.0f));
+}
+
+TEST_F(CacheTest, stretchFitMatchingComputedSizeAccountsForMargin) {
+  EXPECT_TRUE(
+      canReuseWidthAtExactSize(SizingMode::FitContent, 100.0f, 90.0f, 10.0f));
+  EXPECT_FALSE(
+      canReuseWidthAtExactSize(SizingMode::FitContent, 95.0f, 90.0f, 10.0f));
+}
+
+TEST_F(CacheTest, stretchFitReusesFitContentWidthWithinFloatTolerance) {
+  EXPECT_TRUE(
+      canReuseWidthAtExactSize(SizingMode::FitContent, 56.0f, 56.00005f));
 }
 
 TEST_F(CacheTest, maxContentResultStillFitsFitContentRequest) {

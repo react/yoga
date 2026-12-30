@@ -21,7 +21,8 @@ static bool isCompatibleSize(
     const float lastAvailableSize,
     const float lastComputedSize,
     const float margin,
-    const float pointScaleFactor) {
+    const float pointScaleFactor,
+    const bool rejectFitContentOverflow) {
   if (sizeMode == lastSizeMode) {
     // Keep rounding for extreme constraints whose rounded values could overflow
     if (availableSize == lastAvailableSize &&
@@ -42,7 +43,11 @@ static bool isCompatibleSize(
 
   const float size = availableSize - margin;
   if (sizeMode == SizingMode::StretchFit) {
-    return yoga::inexactEquals(size, lastComputedSize);
+    const float lastSize = lastAvailableSize - margin;
+    return yoga::inexactEquals(size, lastComputedSize) &&
+        (!rejectFitContentOverflow || lastSizeMode != SizingMode::FitContent ||
+         lastComputedSize <= lastSize ||
+         yoga::inexactEquals(lastSize, lastComputedSize));
   }
 
   // Order the two outer constraints before checking whether the previous
@@ -74,6 +79,8 @@ bool canUseCachedMeasurement(
 
   const float pointScaleFactor = config->getPointScaleFactor();
 
+  // Text can wrap differently at its measured width than at the narrower
+  // constraint it overflowed. Keep the existing height reuse for flex layout.
   return isCompatibleSize(
              widthMode,
              availableWidth,
@@ -81,7 +88,8 @@ bool canUseCachedMeasurement(
              lastAvailableWidth,
              lastComputedWidth,
              marginRow,
-             pointScaleFactor) &&
+             pointScaleFactor,
+             /*rejectFitContentOverflow=*/true) &&
       isCompatibleSize(
              heightMode,
              availableHeight,
@@ -89,7 +97,8 @@ bool canUseCachedMeasurement(
              lastAvailableHeight,
              lastComputedHeight,
              marginColumn,
-             pointScaleFactor);
+             pointScaleFactor,
+             /*rejectFitContentOverflow=*/false);
 }
 
 } // namespace facebook::yoga

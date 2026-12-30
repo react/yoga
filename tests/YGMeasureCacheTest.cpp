@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
 
+#include <algorithm>
+
 static YGSize _measureMax(
     YGNodeConstRef node,
     float width,
@@ -147,6 +149,64 @@ TEST(YogaTest, remeasure_with_atmost_computed_width_undefined_height) {
 
   ASSERT_EQ(1, measureCount);
 
+  YGNodeFreeRecursive(root);
+}
+
+static YGSize measureWrappingText(
+    YGNodeConstRef,
+    float width,
+    YGMeasureMode widthMode,
+    float height,
+    YGMeasureMode heightMode) {
+  constexpr float wordWidths[] = {21.0f, 23.0f, 56.0f};
+  constexpr float spaceWidth = 2.0f;
+  float lineWidth = 0.0f;
+  float longestLine = 0.0f;
+  int lines = 1;
+  for (float wordWidth : wordWidths) {
+    if (lineWidth > 0.0f && widthMode != YGMeasureModeUndefined &&
+        lineWidth + spaceWidth + wordWidth > width) {
+      ++lines;
+      lineWidth = 0.0f;
+    }
+    lineWidth += (lineWidth > 0.0f ? spaceWidth : 0.0f) + wordWidth;
+    longestLine = std::max(longestLine, lineWidth);
+  }
+
+  return YGSize{
+      widthMode == YGMeasureModeExactly ? width : longestLine,
+      heightMode == YGMeasureModeExactly ? height : lines * 10.0f};
+}
+
+TEST(YogaTest, remeasure_wrapping_text_after_atmost_width_overflow) {
+  const auto makeTree = [](YGNodeRef text) {
+    YGNodeRef root = YGNodeNew();
+    YGNodeRef row = YGNodeNew();
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    YGNodeStyleSetWidthPercent(row, 23.0f);
+    YGNodeInsertChild(root, row, 0);
+    YGNodeSetMeasureFunc(text, measureWrappingText);
+    YGNodeInsertChild(row, text, 0);
+    return root;
+  };
+
+  YGNodeRef text = YGNodeNew();
+  YGNodeRef root = makeTree(text);
+  YGNodeCalculateLayout(root, 65.0f, 346.0f, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(56.0f, YGNodeLayoutGetWidth(text));
+
+  YGNodeCalculateLayout(root, 255.0f, 346.0f, YGDirectionLTR);
+
+  YGNodeRef freshText = YGNodeNew();
+  YGNodeRef freshRoot = makeTree(freshText);
+  YGNodeCalculateLayout(freshRoot, 255.0f, 346.0f, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(56.0f, YGNodeLayoutGetWidth(freshText));
+  EXPECT_FLOAT_EQ(20.0f, YGNodeLayoutGetHeight(freshText));
+  EXPECT_FLOAT_EQ(YGNodeLayoutGetWidth(freshText), YGNodeLayoutGetWidth(text));
+  EXPECT_FLOAT_EQ(
+      YGNodeLayoutGetHeight(freshText), YGNodeLayoutGetHeight(text));
+
+  YGNodeFreeRecursive(freshRoot);
   YGNodeFreeRecursive(root);
 }
 
