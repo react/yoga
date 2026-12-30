@@ -15,6 +15,8 @@ public interface YogaProps {
 
   public fun setWidthPercent(percent: Float)
 
+  public fun setWidthCalc(points: Float, percent: Float)
+
   public fun setWidthAuto()
 
   public fun setWidthMaxContent()
@@ -27,6 +29,8 @@ public interface YogaProps {
 
   public fun setMinWidthPercent(percent: Float)
 
+  public fun setMinWidthCalc(points: Float, percent: Float)
+
   public fun setMinWidthMaxContent()
 
   public fun setMinWidthFitContent()
@@ -36,6 +40,8 @@ public interface YogaProps {
   public fun setMaxWidth(maxWidth: Float)
 
   public fun setMaxWidthPercent(percent: Float)
+
+  public fun setMaxWidthCalc(points: Float, percent: Float)
 
   public fun setMaxWidthMaxContent()
 
@@ -49,6 +55,8 @@ public interface YogaProps {
 
   public fun setHeightPercent(percent: Float)
 
+  public fun setHeightCalc(points: Float, percent: Float)
+
   public fun setHeightAuto()
 
   public fun setHeightMaxContent()
@@ -61,6 +69,8 @@ public interface YogaProps {
 
   public fun setMinHeightPercent(percent: Float)
 
+  public fun setMinHeightCalc(points: Float, percent: Float)
+
   public fun setMinHeightMaxContent()
 
   public fun setMinHeightFitContent()
@@ -70,6 +80,8 @@ public interface YogaProps {
   public fun setMaxHeight(maxHeight: Float)
 
   public fun setMaxHeightPercent(percent: Float)
+
+  public fun setMaxHeightCalc(points: Float, percent: Float)
 
   public fun setMaxHeightMaxContent()
 
@@ -83,6 +95,8 @@ public interface YogaProps {
 
   public fun setMarginPercent(edge: YogaEdge, percent: Float)
 
+  public fun setMarginCalc(edge: YogaEdge, points: Float, percent: Float)
+
   public fun setMarginAuto(edge: YogaEdge)
 
   /* Padding properties */
@@ -91,11 +105,15 @@ public interface YogaProps {
 
   public fun setPaddingPercent(edge: YogaEdge, percent: Float)
 
+  public fun setPaddingCalc(edge: YogaEdge, points: Float, percent: Float)
+
   /* Position properties */
 
   public fun setPosition(edge: YogaEdge, position: Float)
 
   public fun setPositionPercent(edge: YogaEdge, percent: Float)
+
+  public fun setPositionCalc(edge: YogaEdge, points: Float, percent: Float)
 
   /* Border properties */
 
@@ -106,6 +124,8 @@ public interface YogaProps {
   public fun setFlexBasisAuto()
 
   public fun setFlexBasisPercent(percent: Float)
+
+  public fun setFlexBasisCalc(points: Float, percent: Float)
 
   public fun setFlexBasis(flexBasis: Float)
 

@@ -37,4 +37,8 @@ enable_testing()
 add_executable(yogatests ${SOURCES})
 target_link_libraries(yogatests yogacore GTest::gtest_main)
 
+# Compile the capture library's serializer, whose output the tests check
+target_sources(yogatests PRIVATE ${YOGA_ROOT}/capture/NodeToString.cpp)
+target_include_directories(yogatests PRIVATE ${YOGA_ROOT}/lib)
+
 gtest_discover_tests(yogatests)

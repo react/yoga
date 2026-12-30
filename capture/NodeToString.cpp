@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <capture/NodeToString.h>
+#include <yoga/node/Node.h>
 
 namespace facebook::yoga {
 
@@ -49,6 +50,26 @@ static void appendYGValueIfNotDefault(
   }
 }
 
+// Writes a calc length as its two terms, which a YGValue cannot hold
+template <typename Length>
+static void appendLengthIfNotDefault(
+    json& j,
+    std::string_view key,
+    const Length& length,
+    const Length& defaultLength) {
+  if (length.isCalc()) {
+    j[key]["points"] = length.calcPoints();
+    j[key]["percent"] = length.calcPercent();
+    j[key]["unit"] = "calc";
+  } else {
+    appendYGValueIfNotDefault(
+        j,
+        key,
+        static_cast<YGValue>(length),
+        static_cast<YGValue>(defaultLength));
+  }
+}
+
 static void appendEnumValueIfNotDefault(
     json& j,
     std::string_view key,
@@ -73,59 +94,53 @@ template <auto Field>
 static void appendEdges(
     json& j,
     const std::string& key,
-    YGNodeRef node,
-    YGNodeRef defaultNode) {
-  appendYGValueIfNotDefault(
+    const Style& style,
+    const Style& defaultStyle) {
+  appendLengthIfNotDefault(
       j["style"],
       key + "-left",
-      (*Field)(node, YGEdgeLeft),
-      (*Field)(defaultNode, YGEdgeLeft));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Left),
+      (defaultStyle.*Field)(Edge::Left));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-right",
-      (*Field)(node, YGEdgeRight),
-      (*Field)(defaultNode, YGEdgeRight));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Right),
+      (defaultStyle.*Field)(Edge::Right));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-top",
-      (*Field)(node, YGEdgeTop),
-      (*Field)(defaultNode, YGEdgeTop));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Top),
+      (defaultStyle.*Field)(Edge::Top));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-bottom",
-      (*Field)(node, YGEdgeBottom),
-      (*Field)(defaultNode, YGEdgeBottom));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Bottom),
+      (defaultStyle.*Field)(Edge::Bottom));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-all",
-      (*Field)(node, YGEdgeAll),
-      (*Field)(defaultNode, YGEdgeAll));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::All),
+      (defaultStyle.*Field)(Edge::All));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-start",
-      (*Field)(node, YGEdgeStart),
-      (*Field)(defaultNode, YGEdgeStart));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Start),
+      (defaultStyle.*Field)(Edge::Start));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-end",
-      (*Field)(node, YGEdgeEnd),
-      (*Field)(defaultNode, YGEdgeEnd));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::End),
+      (defaultStyle.*Field)(Edge::End));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-vertical",
-      (*Field)(node, YGEdgeVertical),
-      (*Field)(defaultNode, YGEdgeVertical));
-  appendYGValueIfNotDefault(
+      (style.*Field)(Edge::Vertical),
+      (defaultStyle.*Field)(Edge::Vertical));
+  appendLengthIfNotDefault(
       j["style"],
       key + "-horizontal",
-      (*Field)(node, YGEdgeHorizontal),
-      (*Field)(defaultNode, YGEdgeHorizontal));
-}
-
-static YGValue borderFloatToYGValue(YGNodeRef node, YGEdge edge) {
-  float val = YGNodeStyleGetBorder(node, edge);
-  YGUnit unit = YGFloatIsUndefined(val) ? YGUnitUndefined : YGUnitPoint;
-  return YGValue{val, unit};
+      (style.*Field)(Edge::Horizontal),
+      (defaultStyle.*Field)(Edge::Horizontal));
 }
 
 static void serializeMeasureFuncResults(
@@ -158,6 +173,8 @@ static void serializeTreeImpl(
       YGNodeNew(), YGNodeFree);
 
   if ((options & PrintOptions::Style) == PrintOptions::Style) {
+    const Style& style = resolveRef(node)->style();
+    const Style& defaultStyle = resolveRef(defaultNode.get())->style();
     appendEnumValueIfNotDefault(
         j["style"],
         "flex-direction",
@@ -225,64 +242,60 @@ static void serializeTreeImpl(
         "order",
         YGNodeStyleGetOrder(node),
         YGNodeStyleGetOrder(defaultNode.get()));
-    appendYGValueIfNotDefault(
-        j["style"],
-        "flex-basis",
-        YGNodeStyleGetFlexBasis(node),
-        YGNodeStyleGetFlexBasis(defaultNode.get()));
+    appendLengthIfNotDefault(
+        j["style"], "flex-basis", style.flexBasis(), defaultStyle.flexBasis());
 
-    appendEdges<&YGNodeStyleGetMargin>(j, "margin", node, defaultNode.get());
-    appendEdges<&YGNodeStyleGetPadding>(j, "padding", node, defaultNode.get());
-    appendEdges<&borderFloatToYGValue>(j, "border", node, defaultNode.get());
-    appendEdges<&YGNodeStyleGetPosition>(
-        j, "position", node, defaultNode.get());
+    appendEdges<&Style::margin>(j, "margin", style, defaultStyle);
+    appendEdges<&Style::padding>(j, "padding", style, defaultStyle);
+    appendEdges<&Style::border>(j, "border", style, defaultStyle);
+    appendEdges<&Style::position>(j, "position", style, defaultStyle);
 
-    appendYGValueIfNotDefault(
+    appendLengthIfNotDefault(
         j["style"],
         "gap",
-        YGNodeStyleGetGap(node, YGGutterAll),
-        YGNodeStyleGetGap(defaultNode.get(), YGGutterAll));
-    appendYGValueIfNotDefault(
+        style.gap(Gutter::All),
+        defaultStyle.gap(Gutter::All));
+    appendLengthIfNotDefault(
         j["style"],
         "column-gap",
-        YGNodeStyleGetGap(node, YGGutterColumn),
-        YGNodeStyleGetGap(defaultNode.get(), YGGutterColumn));
-    appendYGValueIfNotDefault(
+        style.gap(Gutter::Column),
+        defaultStyle.gap(Gutter::Column));
+    appendLengthIfNotDefault(
         j["style"],
         "row-gap",
-        YGNodeStyleGetGap(node, YGGutterRow),
-        YGNodeStyleGetGap(defaultNode.get(), YGGutterRow));
+        style.gap(Gutter::Row),
+        defaultStyle.gap(Gutter::Row));
 
-    appendYGValueIfNotDefault(
+    appendLengthIfNotDefault(
         j["style"],
         "width",
-        YGNodeStyleGetWidth(node),
-        YGNodeStyleGetWidth(defaultNode.get()));
-    appendYGValueIfNotDefault(
+        style.dimension(Dimension::Width),
+        defaultStyle.dimension(Dimension::Width));
+    appendLengthIfNotDefault(
         j["style"],
         "height",
-        YGNodeStyleGetHeight(node),
-        YGNodeStyleGetHeight(defaultNode.get()));
-    appendYGValueIfNotDefault(
+        style.dimension(Dimension::Height),
+        defaultStyle.dimension(Dimension::Height));
+    appendLengthIfNotDefault(
         j["style"],
         "max-width",
-        YGNodeStyleGetMaxWidth(node),
-        YGNodeStyleGetMaxWidth(defaultNode.get()));
-    appendYGValueIfNotDefault(
+        style.maxDimension(Dimension::Width),
+        defaultStyle.maxDimension(Dimension::Width));
+    appendLengthIfNotDefault(
         j["style"],
         "max-height",
-        YGNodeStyleGetMaxHeight(node),
-        YGNodeStyleGetMaxHeight(defaultNode.get()));
-    appendYGValueIfNotDefault(
+        style.maxDimension(Dimension::Height),
+        defaultStyle.maxDimension(Dimension::Height));
+    appendLengthIfNotDefault(
         j["style"],
         "min-width",
-        YGNodeStyleGetMinWidth(node),
-        YGNodeStyleGetMinWidth(defaultNode.get()));
-    appendYGValueIfNotDefault(
+        style.minDimension(Dimension::Width),
+        defaultStyle.minDimension(Dimension::Width));
+    appendLengthIfNotDefault(
         j["style"],
         "min-height",
-        YGNodeStyleGetMinHeight(node),
-        YGNodeStyleGetMinHeight(defaultNode.get()));
+        style.minDimension(Dimension::Height),
+        defaultStyle.minDimension(Dimension::Height));
   }
 
   if ((options & PrintOptions::Config) == PrintOptions::Config) {

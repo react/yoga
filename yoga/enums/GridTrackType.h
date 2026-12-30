@@ -23,11 +23,12 @@ enum class GridTrackType : uint8_t {
   Minmax = YGGridTrackTypeMinmax,
   MaxContent = YGGridTrackTypeMaxContent,
   FitContent = YGGridTrackTypeFitContent,
+  Calc = YGGridTrackTypeCalc,
 };
 
 template <>
 constexpr int32_t ordinalCount<GridTrackType>() {
-  return 7;
+  return 8;
 }
 
 constexpr GridTrackType scopedEnum(YGGridTrackType unscoped) {

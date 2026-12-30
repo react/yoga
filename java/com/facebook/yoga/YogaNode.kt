@@ -98,6 +98,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setFlexBasisPercent(percent: Float)
 
+  abstract override fun setFlexBasisCalc(points: Float, percent: Float)
+
   abstract override fun setFlexBasisAuto()
 
   abstract override fun setFlexBasisMaxContent()
@@ -112,6 +114,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setMarginPercent(edge: YogaEdge, percent: Float)
 
+  abstract override fun setMarginCalc(edge: YogaEdge, points: Float, percent: Float)
+
   abstract override fun setMarginAuto(edge: YogaEdge)
 
   abstract override fun getPadding(edge: YogaEdge): YogaValue
@@ -119,6 +123,8 @@ public abstract class YogaNode : YogaProps {
   abstract override fun setPadding(edge: YogaEdge, padding: Float)
 
   abstract override fun setPaddingPercent(edge: YogaEdge, percent: Float)
+
+  abstract override fun setPaddingCalc(edge: YogaEdge, points: Float, percent: Float)
 
   abstract override fun getBorder(edge: YogaEdge): Float
 
@@ -130,6 +136,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setPositionPercent(edge: YogaEdge, percent: Float)
 
+  abstract override fun setPositionCalc(edge: YogaEdge, points: Float, percent: Float)
+
   public abstract fun setPositionAuto(edge: YogaEdge)
 
   abstract override val width: YogaValue
@@ -137,6 +145,8 @@ public abstract class YogaNode : YogaProps {
   abstract override fun setWidth(width: Float)
 
   abstract override fun setWidthPercent(percent: Float)
+
+  abstract override fun setWidthCalc(points: Float, percent: Float)
 
   abstract override fun setWidthAuto()
 
@@ -152,6 +162,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setHeightPercent(percent: Float)
 
+  abstract override fun setHeightCalc(points: Float, percent: Float)
+
   abstract override fun setHeightAuto()
 
   abstract override fun setHeightMaxContent()
@@ -166,6 +178,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setMinWidthPercent(percent: Float)
 
+  abstract override fun setMinWidthCalc(points: Float, percent: Float)
+
   abstract override fun setMinWidthMaxContent()
 
   abstract override fun setMinWidthFitContent()
@@ -177,6 +191,8 @@ public abstract class YogaNode : YogaProps {
   abstract override fun setMinHeight(minHeight: Float)
 
   abstract override fun setMinHeightPercent(percent: Float)
+
+  abstract override fun setMinHeightCalc(points: Float, percent: Float)
 
   abstract override fun setMinHeightMaxContent()
 
@@ -190,6 +206,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override fun setMaxWidthPercent(percent: Float)
 
+  abstract override fun setMaxWidthCalc(points: Float, percent: Float)
+
   abstract override fun setMaxWidthMaxContent()
 
   abstract override fun setMaxWidthFitContent()
@@ -201,6 +219,8 @@ public abstract class YogaNode : YogaProps {
   abstract override fun setMaxHeight(maxHeight: Float)
 
   abstract override fun setMaxHeightPercent(percent: Float)
+
+  abstract override fun setMaxHeightCalc(points: Float, percent: Float)
 
   abstract override fun setMaxHeightMaxContent()
 
@@ -215,6 +235,8 @@ public abstract class YogaNode : YogaProps {
   public abstract fun setGap(gutter: YogaGutter, gapLength: Float)
 
   public abstract fun setGapPercent(gutter: YogaGutter, gapLength: Float)
+
+  public abstract fun setGapCalc(gutter: YogaGutter, points: Float, percent: Float)
 
   public abstract fun setGridTemplateColumns(trackList: YogaGridTrackList)
 
