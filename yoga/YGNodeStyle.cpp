@@ -363,6 +363,23 @@ YGBoxSizing YGNodeStyleGetBoxSizing(const YGNodeConstRef node) {
   return unscopedEnum(resolveRef(node)->style().boxSizing());
 }
 
+void YGNodeStyleSetFloatSide(YGNodeRef node, YGFloatSide floatSide) {
+  updateStyle<&Style::floatSide, &Style::setFloatSide>(
+      node, scopedEnum(floatSide));
+}
+
+YGFloatSide YGNodeStyleGetFloatSide(const YGNodeConstRef node) {
+  return unscopedEnum(resolveRef(node)->style().floatSide());
+}
+
+void YGNodeStyleSetClear(YGNodeRef node, YGClear clear) {
+  updateStyle<&Style::clear, &Style::setClear>(node, scopedEnum(clear));
+}
+
+YGClear YGNodeStyleGetClear(const YGNodeConstRef node) {
+  return unscopedEnum(resolveRef(node)->style().clear());
+}
+
 void YGNodeStyleSetWidth(YGNodeRef node, float points) {
   updateStyle<&Style::dimension, &Style::setDimension>(
       node, Dimension::Width, StyleSizeLength::points(points));
