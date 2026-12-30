@@ -114,7 +114,7 @@ class YG_EXPORT Config : public ::YGConfig {
       Errata::FlexItemPercentMinMaxAgainstContainerOwner |
       Errata::FlexAspectRatioUsesBorderBox |
       Errata::FlexAspectRatioOverridesCrossSize |
-      Errata::FlexFactorSumBelowOneIgnored;
+      Errata::FlexFactorSumBelowOneIgnored | Errata::FlexShrinkUsesBorderBox;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };
