@@ -7,6 +7,12 @@
 
 #include <gtest/gtest.h>
 #include <yoga/Yoga.h>
+#include <functional>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+#include "util/TestUtil.h"
 
 TEST(YogaTest, dont_cache_computed_flex_basis_between_layouts) {
   YGConfigRef config = YGConfigNew();
@@ -563,5 +569,351 @@ TEST(YogaTest, percent_height_follows_owner_flex_direction) {
 
   YGNodeFreeRecursive(root);
 
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, flex_basis_follows_container_width_in_relayout) {
+  // Without the erratum, a container laid out again at another width resolves
+  // its items' percentage flex bases and percentage paddings against it, as a
+  // browser does. With all errata, it reuses the bases it stored.
+  for (const auto errata : {YGErrataNone, YGErrataAll}) {
+    SCOPED_TRACE(errata == YGErrataNone ? "no errata" : "all errata");
+    const bool refreshes = errata == YGErrataNone;
+    const auto config = YGConfigNew();
+    YGConfigSetErrata(config, errata);
+
+    // A row laid out at the width it is given, beside a column holding a row
+    // that stretches to the column's width
+    const auto row = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+    const auto item = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasisPercent(item, 50);
+    YGNodeStyleSetHeight(item, 10);
+    YGNodeInsertChild(row, item, 0);
+    const auto padded = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasis(padded, 20);
+    YGNodeStyleSetBoxSizing(padded, YGBoxSizingContentBox);
+    YGNodeStyleSetPaddingPercent(padded, YGEdgeLeft, 10);
+    YGNodeStyleSetHeight(padded, 10);
+    YGNodeInsertChild(row, padded, 1);
+
+    const auto column = YGNodeNewWithConfig(config);
+    const auto nestedRow = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(nestedRow, YGFlexDirectionRow);
+    YGNodeInsertChild(column, nestedRow, 0);
+    const auto nestedItem = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasisPercent(nestedItem, 50);
+    YGNodeStyleSetHeight(nestedItem, 10);
+    YGNodeInsertChild(nestedRow, nestedItem, 0);
+
+    YGNodeCalculateLayout(row, 200, YGUndefined, YGDirectionLTR);
+    YGNodeCalculateLayout(column, 200, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(item));
+    EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(padded));
+    EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(nestedItem));
+
+    YGNodeCalculateLayout(row, 100, YGUndefined, YGDirectionLTR);
+    YGNodeCalculateLayout(column, 100, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(refreshes ? 50 : 100, YGNodeLayoutGetWidth(item));
+    EXPECT_FLOAT_EQ(refreshes ? 30 : 40, YGNodeLayoutGetWidth(padded));
+    EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(nestedRow));
+    EXPECT_FLOAT_EQ(refreshes ? 50 : 100, YGNodeLayoutGetWidth(nestedItem));
+
+    YGNodeFreeRecursive(row);
+    YGNodeFreeRecursive(column);
+    YGConfigFree(config);
+  }
+}
+
+static facebook::yoga::test::ScopedEventSubscription recordLayoutTypes(
+    YGNodeConstRef root,
+    std::vector<facebook::yoga::LayoutType>& layoutTypes) {
+  using facebook::yoga::Event;
+  return facebook::yoga::test::ScopedEventSubscription{
+      [root, &layoutTypes](
+          YGNodeConstRef node, Event::Type type, Event::Data data) {
+        if (node == root && type == Event::NodeLayout) {
+          layoutTypes.push_back(data.get<Event::NodeLayout>().layoutType);
+        }
+      }};
+}
+
+TEST(YogaTest, content_sized_root_shares_cached_layout_with_ordinary_layout) {
+  const auto config = YGConfigNew();
+  YGConfigSetErrata(config, YGErrataNone);
+
+  const auto root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  const auto item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasisPercent(item, 50);
+  YGNodeStyleSetPositionPercent(item, YGEdgeLeft, 10);
+  YGNodeInsertChild(root, item, 0);
+  const auto content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(content, 40);
+  YGNodeStyleSetHeight(content, 10);
+  YGNodeInsertChild(item, content, 0);
+  const auto sibling = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(sibling, 100);
+  YGNodeStyleSetHeight(sibling, 20);
+  YGNodeInsertChild(root, sibling, 1);
+
+  using facebook::yoga::LayoutType;
+  std::vector<LayoutType> layoutTypes;
+  const auto expectLayout = [&](float width, std::vector<LayoutType> expected) {
+    layoutTypes.clear();
+    {
+      const auto subscription = recordLayoutTypes(root, layoutTypes);
+      YGNodeCalculateLayout(root, width, YGUndefined, YGDirectionLTR);
+    }
+    EXPECT_EQ(expected, layoutTypes);
+    EXPECT_FLOAT_EQ(width == 200 ? 100 : 70, YGNodeLayoutGetWidth(item));
+    EXPECT_FLOAT_EQ(width == 200 ? 20 : 14, YGNodeLayoutGetLeft(item));
+    EXPECT_FLOAT_EQ(width == 200 ? 100 : 70, YGNodeLayoutGetLeft(sibling));
+  };
+
+  // The root is measured at 140px and laid out at that width. An ordinary
+  // layout at 140px resolves the bases as that layout does, so each reuses the
+  // other's cached layout.
+  expectLayout(YGUndefined, {LayoutType::kMeasure, LayoutType::kLayout});
+  expectLayout(140, {LayoutType::kCachedLayout});
+  expectLayout(200, {LayoutType::kLayout});
+  expectLayout(140, {LayoutType::kLayout});
+  expectLayout(
+      YGUndefined, {LayoutType::kCachedMeasure, LayoutType::kCachedLayout});
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST(YogaTest, content_sized_root_reuses_measurement_as_flex_item) {
+  const auto config = YGConfigNew();
+  YGConfigSetErrata(config, YGErrataNone);
+
+  const auto root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetHeight(root, 200);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  const auto item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(item, 20);
+  YGNodeStyleSetBoxSizing(item, YGBoxSizingContentBox);
+  YGNodeStyleSetPaddingPercent(item, YGEdgeTop, 50);
+  // Transfer the item's height to its width, so that a basis resolved against
+  // another width would change the root's width
+  YGNodeStyleSetAspectRatio(item, 2);
+  YGNodeInsertChild(root, item, 0);
+  const auto sibling = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(sibling, 100);
+  YGNodeStyleSetHeight(sibling, 20);
+  YGNodeInsertChild(root, sibling, 1);
+
+  YGNodeCalculateLayout(root, 200, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(120, YGNodeLayoutGetHeight(item));
+
+  // As an item of a row sized by its content, the root is measured with no
+  // width, where the percentage padding counts as zero, and the 20px basis is
+  // 40px wide through the aspect ratio
+  const auto owner = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(owner, YGFlexDirectionRow);
+  YGNodeInsertChild(owner, root, 0);
+  YGNodeCalculateLayout(owner, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root));
+  EXPECT_FLOAT_EQ(70, YGNodeLayoutGetHeight(item));
+
+  // Laid out as a root sized by its content, it reuses that measurement and
+  // layout, which a browser's layout of it equals. Removing the root from its
+  // owner would reset its cache.
+  using facebook::yoga::LayoutType;
+  std::vector<LayoutType> layoutTypes;
+  {
+    const auto subscription = recordLayoutTypes(root, layoutTypes);
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  }
+  EXPECT_EQ(
+      (std::vector{LayoutType::kCachedMeasure, LayoutType::kCachedLayout}),
+      layoutTypes);
+  EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(root));
+  EXPECT_FLOAT_EQ(40, YGNodeLayoutGetWidth(item));
+  EXPECT_FLOAT_EQ(70, YGNodeLayoutGetHeight(item));
+  EXPECT_FLOAT_EQ(70, YGNodeLayoutGetTop(sibling));
+
+  YGNodeFreeRecursive(owner);
+  YGConfigFree(config);
+}
+
+// Records the measure calls of an item and, through a subscription, the
+// layout events of its root, in the order they happen
+static std::vector<std::string>* layoutTrace = nullptr;
+// Runs once, from the next measure call
+static std::function<void()> onNextMeasure;
+
+// Reports a 40 x 10 intrinsic size, and a square at an exact width
+static YGSize measureSquareAtExactWidth(
+    YGNodeConstRef /*node*/,
+    float width,
+    YGMeasureMode widthMode,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  std::ostringstream entry;
+  entry << "measure";
+  if (widthMode == YGMeasureModeExactly) {
+    entry << " exactly " << width;
+  }
+  layoutTrace->push_back(entry.str());
+  if (onNextMeasure) {
+    std::exchange(onNextMeasure, nullptr)();
+  }
+  return widthMode == YGMeasureModeExactly ? YGSize{width, width}
+                                           : YGSize{40, 10};
+}
+
+TEST(YogaTest, content_sized_root_refreshes_basis_of_item_with_other_config) {
+  // The container's config decides: the item's config has the erratum and no
+  // WebFlexBasis
+  const auto rootConfig = YGConfigNew();
+  YGConfigSetErrata(rootConfig, YGErrataNone);
+  YGConfigSetExperimentalFeatureEnabled(
+      rootConfig, YGExperimentalFeatureWebFlexBasis, true);
+  const auto itemConfig = YGConfigNew();
+
+  const auto root = YGNodeNewWithConfig(rootConfig);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  const auto item = YGNodeNewWithConfig(itemConfig);
+  YGNodeStyleSetFlexBasisPercent(item, 50);
+  YGNodeStyleSetPositionPercent(item, YGEdgeLeft, 10);
+  YGNodeStyleSetPaddingPercent(item, YGEdgeLeft, 10);
+  YGNodeSetMeasureFunc(item, measureSquareAtExactWidth);
+  YGNodeInsertChild(root, item, 0);
+  // Make the measurement lay the row out again at the width its items'
+  // contributions give it
+  const auto sibling = YGNodeNewWithConfig(rootConfig);
+  YGNodeStyleSetWidth(sibling, 100);
+  YGNodeStyleSetHeight(sibling, 10);
+  YGNodeStyleSetFlexBasis(sibling, 20);
+  YGNodeStyleSetFlexGrow(sibling, 1);
+  YGNodeInsertChild(root, sibling, 1);
+
+  std::vector<std::string> trace;
+  layoutTrace = &trace;
+  using facebook::yoga::Event;
+  using facebook::yoga::LayoutType;
+  const auto layOut = [&] {
+    trace.clear();
+    const facebook::yoga::test::ScopedEventSubscription subscription{
+        [&](YGNodeConstRef node, Event::Type type, Event::Data data) {
+          if (node == root && type == Event::NodeLayout) {
+            const auto layoutType = data.get<Event::NodeLayout>().layoutType;
+            trace.push_back(
+                layoutType == LayoutType::kLayout ? "root layout"
+                                                  : "root measure");
+          }
+        }};
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  };
+
+  // The measurement lays the row out again at 140px, where the item's basis
+  // is 70px, 56px wide inside its padding, and the layout at 140px reuses that
+  layOut();
+  const std::vector<std::string> expected{
+      "measure", "measure exactly 56", "root measure", "root layout"};
+  EXPECT_EQ(expected, trace);
+  EXPECT_FLOAT_EQ(140, YGNodeLayoutGetWidth(root));
+  EXPECT_FLOAT_EQ(70, YGNodeLayoutGetWidth(item));
+  EXPECT_FLOAT_EQ(56, YGNodeLayoutGetHeight(item));
+  EXPECT_FLOAT_EQ(14, YGNodeLayoutGetLeft(item));
+  EXPECT_FLOAT_EQ(70, YGNodeLayoutGetLeft(sibling));
+
+  // Measure the item again as the first layout did once it changes
+  YGNodeMarkDirty(item);
+  layOut();
+  EXPECT_EQ(expected, trace);
+
+  layoutTrace = nullptr;
+  YGNodeFreeRecursive(root);
+  YGConfigFree(rootConfig);
+  YGConfigFree(itemConfig);
+}
+
+TEST(YogaTest, content_sized_root_clone_resolves_basis_against_its_width) {
+  // A clone copies the item's stored basis, taken while the root is measured
+  // or after its layout. Laid out 200px wide, it resolves the 50% basis
+  // against that width.
+  for (const bool cloneWhileMeasuring : {false, true}) {
+    SCOPED_TRACE(
+        cloneWhileMeasuring ? "cloned while measuring" : "cloned after");
+    const auto config = YGConfigNew();
+    YGConfigSetErrata(config, YGErrataNone);
+    const auto root = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+    YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+    const auto item = YGNodeNewWithConfig(config);
+    YGNodeStyleSetFlexBasisPercent(item, 50);
+    YGNodeStyleSetPositionPercent(item, YGEdgeLeft, 10);
+    YGNodeSetMeasureFunc(item, measureSquareAtExactWidth);
+    YGNodeInsertChild(root, item, 0);
+    const auto sibling = YGNodeNewWithConfig(config);
+    YGNodeStyleSetWidth(sibling, 100);
+    YGNodeStyleSetHeight(sibling, 10);
+    YGNodeInsertChild(root, sibling, 1);
+
+    std::vector<std::string> trace;
+    layoutTrace = &trace;
+    YGNodeRef clone = nullptr;
+    if (cloneWhileMeasuring) {
+      onNextMeasure = [&] { clone = YGNodeClone(root); };
+    }
+    YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+    if (!cloneWhileMeasuring) {
+      clone = YGNodeClone(root);
+    }
+    ASSERT_NE(nullptr, clone);
+    EXPECT_FLOAT_EQ(140, YGNodeLayoutGetWidth(root));
+    EXPECT_FLOAT_EQ(70, YGNodeLayoutGetWidth(item));
+
+    trace.clear();
+    const auto owner = YGNodeNewWithConfig(config);
+    YGNodeInsertChild(owner, clone, 0);
+    YGNodeCalculateLayout(owner, 200, YGUndefined, YGDirectionLTR);
+    EXPECT_FLOAT_EQ(200, YGNodeLayoutGetWidth(clone));
+    EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(YGNodeGetChild(clone, 0)));
+    EXPECT_FLOAT_EQ(100, YGNodeLayoutGetLeft(YGNodeGetChild(clone, 1)));
+    EXPECT_EQ(std::vector<std::string>{"measure exactly 100"}, trace);
+    // The clone's layout leaves the children the original still shares as
+    // they were
+    EXPECT_FLOAT_EQ(70, YGNodeLayoutGetWidth(item));
+    EXPECT_FLOAT_EQ(70, YGNodeLayoutGetLeft(sibling));
+
+    layoutTrace = nullptr;
+    YGNodeFreeRecursive(owner);
+    YGNodeFreeRecursive(root);
+    YGConfigFree(config);
+  }
+}
+
+TEST(
+    YogaTest,
+    content_sized_root_keeps_point_basis_from_measurement_as_on_main) {
+  // A length basis with no percentage is stored as before: measured with no
+  // width, the row stores the item's 10px content as its basis and keeps it
+  // in the layout at the measured width. Chrome uses the 50px basis, as Yoga
+  // does with WebFlexBasis.
+  const auto config = YGConfigNew();
+  YGConfigSetErrata(config, YGErrataNone);
+  const auto root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  const auto item = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexBasis(item, 50);
+  YGNodeInsertChild(root, item, 0);
+  const auto content = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidth(content, 10);
+  YGNodeStyleSetHeight(content, 10);
+  YGNodeInsertChild(item, content, 0);
+  const auto sibling = YGNodeNewWithConfig(config);
+  YGNodeStyleSetWidthPercent(sibling, 20);
+  YGNodeInsertChild(root, sibling, 1);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(10, YGNodeLayoutGetWidth(item));
+
+  YGNodeFreeRecursive(root);
   YGConfigFree(config);
 }
