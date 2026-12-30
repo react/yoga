@@ -1,0 +1,54 @@
+---
+sidebar_position: 5
+---
+
+# Block Layout
+
+A node with [display](/docs/styling/display) set to block lays its children out
+as CSS block layout does ([CSS 2.1 §9.4.1](https://www.w3.org/TR/CSS21/visuren.html#block-formatting)),
+the layout of paragraphs and sections in a web page. Yoga's tests for it are
+laid out by Chrome.
+
+```cpp
+YGNodeStyleSetDisplay(node, YGDisplayBlock);
+```
+
+## Flow and sizes
+
+- Children are stacked from the top, each below the previous one.
+- A child with no width fills the node's content width. A width, a percentage, a
+  minimum or a maximum applies as it does in a flex container.
+- A percentage height applies only when the node's own height does not depend on
+  its content. Otherwise the child's height is that of its content.
+- A node with no width of its own, such as an item in a flex row, is as wide as
+  its widest child, and its children are then laid out at that width.
+- The node's `flex-direction`, `justify-content`, `align-items`, `flex-wrap` and
+  `gap` have no effect, nor do its children's `flex-grow`, `flex-shrink`,
+  `align-self` and [`order`](/docs/styling/order): children stay in tree order.
+- A child that is a flex container is laid out as one inside. A block container
+  that is a flex item is sized as any flex item is.
+
+## Auto margins and aspect ratio
+
+A child narrower than the node gives the space it leaves to its auto left and
+right margins: `margin: 0 auto` centers it, and one auto margin pushes it to the
+other side. Auto top and bottom margins are zero.
+
+With an [aspect ratio](/docs/styling/aspect-ratio), a child's height gives its
+width when the height is set, and otherwise its width gives its height.
+
+## Absolutely positioned children
+
+An absolutely positioned child with insets is placed as in a flex container. One
+with no vertical inset starts at the top of the node's content box.
+
+
+## Limitations
+
+Where Yoga leaves part of CSS out, or differs from a browser:
+
+- There is no inline layout. Text is a node with a measure function, laid out as one box: no line boxes, no inline blocks.
+- A block container's baseline, which a flex container uses to align it, comes from its first child, or from the first child with a baseline align self. A browser takes it from the first line of text inside and, with no text, from the bottom of the node.
+- Vertical margins add up. They do not collapse.
+- Align content has no effect on a block container.
+- There are no floats.

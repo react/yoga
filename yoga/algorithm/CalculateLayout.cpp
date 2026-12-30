@@ -22,18 +22,19 @@
 #include <yoga/algorithm/AbsoluteLayout.h>
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/BlockLayout.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
+#include <yoga/algorithm/GridOrBlockLayout.h>
 #include <yoga/algorithm/MinContent.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
 #include <yoga/algorithm/grid/GridLanesLayout.h>
-#include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
 #include <yoga/event/event.h>
@@ -2111,8 +2112,9 @@ std::optional<float> calculateLayoutImpl(
     return std::nullopt;
   }
 
-  if (node->style().display() == Display::Grid) {
-    calculateGridLayoutInternal(
+  if (const Display display = node->style().display();
+      display == Display::Grid || isBlockContainer(display)) [[unlikely]] {
+    calculateGridOrBlockLayout(
         node,
         availableWidth,
         availableHeight,

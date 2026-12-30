@@ -100,6 +100,7 @@ export class JavascriptEmitter extends Emitter {
     YGDisplayNone: 'Display.None',
     YGDisplayContents: 'Display.Contents',
     YGDisplayGrid: 'Display.Grid',
+    YGDisplayBlock: 'Display.Block',
     YGBoxSizingBorderBox: 'BoxSizing.BorderBox',
     YGBoxSizingContentBox: 'BoxSizing.ContentBox',
   };
