@@ -45,6 +45,12 @@ struct GridTrackSize {
         .maxSizingFunction = StyleSizeLength::percent(percentage)};
   }
 
+  constexpr static GridTrackSize minContent() {
+    return GridTrackSize{
+        .minSizingFunction = StyleSizeLength::ofMinContent(),
+        .maxSizingFunction = StyleSizeLength::ofMinContent()};
+  }
+
   constexpr static GridTrackSize maxContent() {
     return GridTrackSize{
         .minSizingFunction = StyleSizeLength::ofMaxContent(),

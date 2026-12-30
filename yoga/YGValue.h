@@ -67,6 +67,7 @@ inline bool operator==(const YGValue& lhs, const YGValue& rhs) {
     case YGUnitAuto:
     case YGUnitFitContent:
     case YGUnitMaxContent:
+    case YGUnitMinContent:
     case YGUnitStretch:
       return true;
     case YGUnitPoint:

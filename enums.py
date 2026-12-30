@@ -16,6 +16,7 @@ ENUMS = {
         "MaxContent",
         "FitContent",
         "Stretch",
+        "MinContent",
     ],
     "FlexDirection": ["Column", "ColumnReverse", "Row", "RowReverse"],
     "Justify": [
@@ -85,6 +86,7 @@ ENUMS = {
         "MaxContent",
         # Takes the limit, in points
         "FitContent",
+        "MinContent",
     ],
     "GridAutoFlow": ["Row", "RowDense", "Column", "ColumnDense"],
     "GridAutoRepeat": ["None", "AutoFill", "AutoFit"],
