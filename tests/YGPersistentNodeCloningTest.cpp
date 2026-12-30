@@ -243,6 +243,39 @@ static void expectZeroedOut(YGNodeRef node) {
 
 TEST_F(
     YGPersistentNodeCloningTest,
+    block_alignment_keeps_hidden_absolute_child_zeroed_out) {
+  auto spacer = std::make_shared<NodeWrapper>(config);
+  YGNodeStyleSetHeight(spacer->node, 20);
+
+  auto hidden = std::make_shared<NodeWrapper>(config);
+  YGNodeStyleSetPositionType(hidden->node, YGPositionTypeAbsolute);
+  YGNodeStyleSetDisplay(hidden->node, YGDisplayNone);
+
+  auto absolute = std::make_shared<NodeWrapper>(config);
+  YGNodeStyleSetPositionType(absolute->node, YGPositionTypeAbsolute);
+  YGNodeStyleSetHeight(absolute->node, 10);
+
+  auto block = std::make_shared<NodeWrapper>(
+      config, std::vector{spacer, hidden, absolute});
+  YGNodeStyleSetDisplay(block->node, YGDisplayBlock);
+  YGNodeStyleSetAlignContent(block->node, YGAlignCenter);
+  YGNodeStyleSetHeight(block->node, 100);
+  YGNodeCalculateLayout(block->node, 100, YGUndefined, YGDirectionLTR);
+
+  EXPECT_EQ(YGNodeLayoutGetTop(absolute->node), 60);
+  expectZeroedOut(hidden->node);
+
+  auto hiddenBlock = std::make_shared<NodeWrapper>(*block);
+  YGNodeStyleSetDisplay(hiddenBlock->node, YGDisplayNone);
+  auto root = std::make_shared<NodeWrapper>(config, std::vector{hiddenBlock});
+
+  // Hiding the block can reuse its already-zeroed child from the earlier tree
+  YGNodeCalculateLayout(root->node, 100, 100, YGDirectionLTR);
+  EXPECT_EQ(YGNodeGetChild(hiddenBlock->node, 1), hidden->node);
+}
+
+TEST_F(
+    YGPersistentNodeCloningTest,
     relayout_does_not_clone_zeroed_out_display_none_subtree) {
   // <View id="Root">
   //   <View id="Sibling" style={{ height: 1 }} />

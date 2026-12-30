@@ -100,8 +100,21 @@ export class JavascriptEmitter extends Emitter {
     YGDisplayNone: 'Display.None',
     YGDisplayContents: 'Display.Contents',
     YGDisplayGrid: 'Display.Grid',
+    YGDisplayBlock: 'Display.Block',
+    YGDisplayFlowRoot: 'Display.FlowRoot',
     YGBoxSizingBorderBox: 'BoxSizing.BorderBox',
     YGBoxSizingContentBox: 'BoxSizing.ContentBox',
+    YGFloatSideNone: 'FloatSide.None',
+    YGFloatSideLeft: 'FloatSide.Left',
+    YGFloatSideRight: 'FloatSide.Right',
+    YGFloatSideInlineStart: 'FloatSide.InlineStart',
+    YGFloatSideInlineEnd: 'FloatSide.InlineEnd',
+    YGClearNone: 'Clear.None',
+    YGClearLeft: 'Clear.Left',
+    YGClearRight: 'Clear.Right',
+    YGClearBoth: 'Clear.Both',
+    YGClearInlineStart: 'Clear.InlineStart',
+    YGClearInlineEnd: 'Clear.InlineEnd',
   };
 
   private tr(value: string): string {
@@ -136,12 +149,14 @@ export class JavascriptEmitter extends Emitter {
     this.pushIndent();
     this.push('Align,');
     this.push('BoxSizing,');
+    this.push('Clear,');
     this.push('Direction,');
     this.push('Display,');
     this.push('Edge,');
     this.push('Errata,');
     this.push('ExperimentalFeature,');
     this.push('FlexDirection,');
+    this.push('FloatSide,');
     this.push('GridTrackType,');
     this.push('Gutter,');
     this.push('Justify,');
@@ -293,6 +308,14 @@ export class JavascriptEmitter extends Emitter {
       throw new UnsupportedStyleError('display: grid-lanes');
     }
     this.push(node + '.setDisplay(' + this.tr(value) + ');');
+  }
+
+  setFloatSide(node: string, value: string): void {
+    this.push(node + '.setFloatSide(' + this.tr(value) + ');');
+  }
+
+  setClear(node: string, value: string): void {
+    this.push(node + '.setClear(' + this.tr(value) + ');');
   }
 
   setBoxSizing(node: string, value: string): void {
