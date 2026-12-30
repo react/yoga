@@ -27,7 +27,9 @@ class TestUtils {
           if (widthMode == YogaMeasureMode.EXACTLY) {
             width
           } else if (widthMode == YogaMeasureMode.AT_MOST) {
-            Math.min(text.length * widthPerChar, width)
+            // A width of at most zero asks for the min-content width
+            if (width <= 0) getWidestWordWidth(text)
+            else Math.min(text.length * widthPerChar, width)
           } else {
             text.length * widthPerChar
           }
