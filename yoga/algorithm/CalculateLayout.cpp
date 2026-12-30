@@ -2046,8 +2046,13 @@ std::optional<float> calculateLayoutImpl(
   }
 
   const auto childCount = node->getLayoutChildCount();
-  // A grid container without children still has the size of its tracks
-  if (childCount == 0 && node->style().display() != Display::Grid) {
+  // A grid or grid lanes container without children still has the size of its
+  // tracks
+  if (const Display display = node->style().display(); childCount == 0 &&
+      ((display != Display::Grid && display != Display::GridLanes) ||
+       (display == Display::GridLanes &&
+        !node->getConfig()->isExperimentalFeatureEnabled(
+            ExperimentalFeature::GridLanes)))) {
     measureNodeWithoutChildren(
         node,
         direction,

@@ -1,0 +1,46 @@
+<div
+  id="grid_order_auto_placed_items"
+  style="display: grid; width: 150px; grid-template-columns: 50px 50px 50px">
+  <div style="height: 10px; order: 1"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 30px; order: -1"></div>
+  <div style="height: 40px; order: 1"></div>
+</div>
+
+<div
+  id="grid_order_items_in_a_definite_row"
+  style="display: grid; width: 150px; grid-template-columns: 50px 50px 50px">
+  <div style="height: 10px; grid-row: 1"></div>
+  <div style="height: 20px; grid-row: 1; order: -1"></div>
+  <div style="height: 30px; grid-row: 2; grid-column: 2"></div>
+</div>
+
+<div
+  id="grid_order_column_flow_dense"
+  style="display: grid; width: 150px; grid-template-rows: 20px 20px; grid-auto-columns: 50px; grid-auto-flow: column dense">
+  <div style="width: 10px; grid-row: span 2"></div>
+  <div style="width: 20px; order: 2"></div>
+  <div style="width: 30px; order: 1"></div>
+  <div style="width: 40px; grid-row: span 2; order: -1"></div>
+</div>
+
+<div
+  id="grid_order_display_contents"
+  style="display: grid; width: 150px; grid-template-columns: 50px 50px 50px">
+  <div style="height: 10px"></div>
+  <div style="display: contents; order: -2">
+    <div style="height: 20px; order: 1"></div>
+    <div style="height: 30px; order: -1"></div>
+  </div>
+</div>
+
+<div
+  id="grid_lanes_order"
+  data-experiments="GridLanes"
+  style="display: grid-lanes; fit-tolerance: 0; align-items: normal; width: 150px; grid-template-columns: 50px 50px 50px">
+  <div style="height: 10px; order: 1"></div>
+  <div style="height: 20px"></div>
+  <div style="height: 30px; order: -1"></div>
+  <div style="height: 40px; order: 1"></div>
+  <div style="height: 50px; grid-column: span 2"></div>
+</div>

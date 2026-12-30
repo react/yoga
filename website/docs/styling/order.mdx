@@ -40,6 +40,10 @@ stacks the lines they form from the end of the cross axis. A container's
 [baseline](/docs/styling/align-items-self) is likewise found from its children
 in order.
 
+In a [grid](/docs/styling/grid) or grid lanes container, order is the sequence
+in which the items are placed, so it moves the items whose grid position is left
+to auto-placement.
+
 <Playground code={`<Layout config={{useWebDefaults: false}}>
   <Node
     style={{
@@ -62,9 +66,9 @@ in order.
 - **The tree keeps its order.** `YGNodeGetChild` and the child accessors in Java
   and JavaScript return children in tree order. Accessibility and focus follow
   tree order too, as they do in a web browser.
-- **Order applies to nodes that a flex container lays out.** It does nothing on
-  an [absolutely positioned](/docs/styling/position) node or a node with a
-  [display](/docs/styling/display) of none.
+- **Order applies to nodes that a flex or grid container lays out.** It does
+  nothing on an [absolutely positioned](/docs/styling/position) node or a node
+  with a [display](/docs/styling/display) of none.
 - **A node with a display of contents has no order of its own.** Its children
   are ordered among the other children of its container, each by its own order.
 - **Order is a 32-bit integer.** The JavaScript setter truncates a fraction.
