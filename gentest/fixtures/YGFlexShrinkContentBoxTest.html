@@ -1,0 +1,79 @@
+<div id="flex_shrink_weights_by_content_box" data-errata="None" style="width: 200px;">
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; padding-right: 30px;"></div>
+  </div>
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; border-right-width: 30px;"></div>
+  </div>
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 100px; padding-right: 30px; box-sizing: content-box;"></div>
+  </div>
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; padding-left: 50px; padding-inline-start: 30px;"></div>
+  </div>
+</div>
+
+<div id="flex_shrink_weights_by_content_box_in_column" data-errata="None" style="width: 300px; height: 240px; padding-left: 100px;">
+  <div style="flex-shrink: 1; height: 100px;"></div>
+  <div style="flex-shrink: 1; height: 200px; max-height: 175px; padding-bottom: 50%;"></div>
+</div>
+
+<div id="flex_shrink_weights_by_content_box_beside_minimums" data-errata="None" style="width: 200px;">
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; min-width: 112px; padding-right: 30px;"></div>
+  </div>
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; min-width: 118px; padding-right: 30px;"></div>
+  </div>
+  <div style="height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 100px; padding-right: 50px;"></div>
+    <div style="flex-shrink: 1; width: 50px; min-width: 60px; padding-right: 20px;"></div>
+  </div>
+</div>
+
+<div id="flex_shrink_weight_resolves_percent_padding_against_container" data-errata="FlexItemPercentMinMaxAgainstContainerOwner" style="width: 400px;">
+  <div style="width: 200px; height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; padding-right: 15%;"></div>
+  </div>
+  <div style="width: 200px; height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px;"></div>
+    <div style="flex-shrink: 1; width: 130px; min-width: 118px; padding-right: 15%;"></div>
+  </div>
+  <div style="width: 200px; height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 0.25; width: 100px;"></div>
+    <div style="flex-shrink: 0.25; width: 140px; padding-right: 20%;"></div>
+  </div>
+</div>
+
+<div id="flex_shrink_keeps_automatic_minimum_of_item_with_only_padding" data-errata="None" style="width: 100px;">
+  <div style="flex-direction: row;">
+    <div style="flex-shrink: 1; flex-basis: 0px; padding-right: 20px;">
+      <div style="width: 50px; height: 10px;"></div>
+    </div>
+    <div style="flex-shrink: 1; width: 100px; min-width: 0;"></div>
+  </div>
+  <div style="width: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; flex-basis: 0px; padding-right: 20px;">
+      <div style="width: 50px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_shrink_keeps_minimum_beside_item_with_only_padding" data-errata="None" style="width: 100px;">
+  <div style="width: 60px; height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 1; width: 100px; min-width: 40px;"></div>
+    <div style="flex-shrink: 1; padding-right: 20px;"></div>
+  </div>
+  <div style="width: 50px; height: 10px; flex-direction: row;">
+    <div style="flex-shrink: 0.5; width: 100px; min-width: 40px;"></div>
+    <div style="flex-shrink: 1; padding-right: 20px;"></div>
+  </div>
+</div>

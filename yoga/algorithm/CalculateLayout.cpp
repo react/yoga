@@ -784,6 +784,28 @@ static float flexStartSize(
   return isFrozen ? hypotheticalMainSize.unwrap() : flexBaseSize.unwrap();
 }
 
+// The scaled flex shrink factor of an item (css-flexbox-1 §9.7), negative like
+// the line's total. It is zero for an item that is only padding and border.
+// Callers must not skip such an item, as its automatic minimum still applies.
+// The flex basis can be smaller than padding and border: a maximum can cut it
+// below them, and a percentage padding can have grown since it was computed.
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+static float contentBoxShrinkScaledFactor(
+    const yoga::Node* const child,
+    const float flexBasis,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const float availableInnerWidth) {
+  const float innerFlexBasis = flexBasis -
+      paddingAndBorderForAxis(child, mainAxis, direction, availableInnerWidth);
+  return -child->resolveFlexShrink() * yoga::maxOrDefined(0.0f, innerFlexBasis);
+}
+
 // Return whether a definite or stretched cross size takes precedence over the
 // ratio
 #if __has_cpp_attribute(gnu::noinline)
@@ -887,7 +909,7 @@ static float distributeFreeSpaceSecondPass(
         flexLine.layout.flexFactorInUse,
         itemOwnerMainSize,
         itemOwnerWidth);
-    if (factorsSumBelowOne &&
+    if ((factorsSumBelowOne || flexLine.layout.shrinksByContentBox) &&
         currentLineChild->getLayout().flexFreeze() != FlexFreeze::None) {
       // Keep an item at the bound the first pass froze it at, which an
       // infinite size bounds to
@@ -929,10 +951,18 @@ static float distributeFreeSpaceSecondPass(
              flexLine.layout.totalFlexShrinkScaledFactors >= 0)) {
           childSize = childFlexBasis + flexShrinkScaledFactor;
         } else {
+          const float shrinkWeight = flexLine.layout.shrinksByContentBox
+              ? contentBoxShrinkScaledFactor(
+                    currentLineChild,
+                    childFlexBasis,
+                    mainAxis,
+                    direction,
+                    availableInnerWidth)
+              : flexShrinkScaledFactor;
           childSize = childFlexBasis +
               (flexLine.layout.remainingFreeSpace /
                flexLine.layout.totalFlexShrinkScaledFactors) *
-                  flexShrinkScaledFactor;
+                  shrinkWeight;
         }
 
         updatedMainSize = boundAxisWithAutoMin(
@@ -1206,8 +1236,12 @@ static float distributeFreeSpaceFirstPass(
           (skipsEmptyShrinkTotal && totalFlexShrinkScaledFactors == 0)) {
         return std::nullopt;
       }
+      const float shrinkWeight = flexLine.layout.shrinksByContentBox
+          ? contentBoxShrinkScaledFactor(
+                child, childFlexBasis, mainAxis, direction, availableInnerWidth)
+          : flexShrinkScaledFactor;
       const float baseMainSize = childFlexBasis +
-          freeSpace / totalFlexShrinkScaledFactors * flexShrinkScaledFactor;
+          freeSpace / totalFlexShrinkScaledFactors * shrinkWeight;
       return FlexedSizes{
           childFlexBasis,
           baseMainSize,
@@ -1240,10 +1274,14 @@ static float distributeFreeSpaceFirstPass(
   // a line that grows, or above its maximum in one that shrinks, so a line can
   // hold violations of both kinds. Freeze only the kind that the sum of the
   // violations selects, and leave the other to the second pass
-  // (css-flexbox-1 §9.7, step 4c and 4d). Under the errata every item starts
-  // within its bounds, and every violation is of one kind.
+  // (css-flexbox-1 §9.7, step 4c and 4d). Under FlexFromClampedFlexBasis an
+  // item normally starts within its bounds, and every violation is of one kind.
+  // A percentage bound can resolve differently here than during line
+  // collection, though, and the second pass over a line that shrinks by content
+  // boxes keeps these freezes, so always sum the violations of such a line.
   float totalViolation = 0;
-  if (!node->hasErrata(Errata::FlexFromClampedFlexBasis)) {
+  if (!node->hasErrata(Errata::FlexFromClampedFlexBasis) ||
+      flexLine.layout.shrinksByContentBox) {
     for (auto currentLineChild : flexLine.itemsInFlow) {
       const auto sizes = flexedSizes(
           currentLineChild,
@@ -1288,11 +1326,20 @@ static float distributeFreeSpaceFirstPass(
     // item's min/max constraints should also trigger in the second pass
     // resulting in the item's size calculation being identical in the
     // first and second passes. Limiting the free space for flex factors that
-    // sum below one breaks this, so mark the item for the second pass.
+    // sum below one breaks this, and so can shrinking by content boxes, which
+    // can leave a total of zero. So mark the item for the second pass.
     deltaFreeSpace += sizes->bounded - sizes->basis;
     currentLineChild->getLayout().setFlexFreeze(
         violation > 0 ? FlexFreeze::AtMinimum : FlexFreeze::AtMaximum);
-    if (shrinks) {
+    if (flexLine.layout.shrinksByContentBox) {
+      flexLine.layout.totalFlexShrinkScaledFactors -=
+          contentBoxShrinkScaledFactor(
+              currentLineChild,
+              sizes->basis,
+              mainAxis,
+              direction,
+              availableInnerWidth);
+    } else if (shrinks) {
       flexLine.layout.totalFlexShrinkScaledFactors -=
           (-currentLineChild->resolveFlexShrink() *
            currentLineChild->getLayout().computedFlexBasis.unwrap());
@@ -1318,7 +1365,8 @@ static bool limitFreeSpaceToFlexFactorSum(
     const FlexDirection mainAxis,
     const Direction direction,
     const float itemOwnerMainSize,
-    const float itemOwnerWidth) {
+    const float itemOwnerWidth,
+    const float availableInnerWidth) {
   const FlexFactorInUse flexFactorInUse = flexLine.layout.flexFactorInUse;
   float sum = 0;
   float scaledSum = 0;
@@ -1339,7 +1387,20 @@ static bool limitFreeSpaceToFlexFactorSum(
       if (sum >= 1) {
         return false;
       }
-      scaledSum -= flexFactor * child->getLayout().computedFlexBasis.unwrap();
+      if (flexLine.layout.shrinksByContentBox) {
+        const float childFlexBasis = flexStartSize(
+            node,
+            child,
+            mainAxis,
+            direction,
+            flexFactorInUse,
+            itemOwnerMainSize,
+            itemOwnerWidth);
+        scaledSum += contentBoxShrinkScaledFactor(
+            child, childFlexBasis, mainAxis, direction, availableInnerWidth);
+      } else {
+        scaledSum -= flexFactor * child->getLayout().computedFlexBasis.unwrap();
+      }
     }
   }
   if (sum == 0) {
@@ -1357,6 +1418,65 @@ static bool limitFreeSpaceToFlexFactorSum(
   return true;
 }
 
+// If an item that can shrink has padding or border in the main axis, mark the
+// line to shrink by content boxes and sum its shrink total afresh from them.
+// Line collection cannot do this, as it does not know yet whether the line
+// shrinks.
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+static void weightShrinkByContentBox(
+    const yoga::Node* const node,
+    FlexLine& flexLine,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const float itemOwnerMainSize,
+    const float itemOwnerWidth,
+    const float availableInnerWidth) {
+  if (std::none_of(
+          flexLine.itemsInFlow.begin(),
+          flexLine.itemsInFlow.end(),
+          [](const yoga::Node* const child) {
+            return child->style().hasPaddingOrBorder();
+          })) {
+    return;
+  }
+
+  float total = 0;
+  for (const auto child : flexLine.itemsInFlow) {
+    if (child->resolveFlexShrink() > 0 &&
+        !startsFrozenWithFlexFactor(
+            node,
+            child,
+            mainAxis,
+            direction,
+            flexLine.layout.flexFactorInUse,
+            itemOwnerMainSize,
+            itemOwnerWidth)) {
+      const float childFlexBasis = flexStartSize(
+          node,
+          child,
+          mainAxis,
+          direction,
+          flexLine.layout.flexFactorInUse,
+          itemOwnerMainSize,
+          itemOwnerWidth);
+      total += contentBoxShrinkScaledFactor(
+          child, childFlexBasis, mainAxis, direction, availableInnerWidth);
+      if (paddingAndBorderForAxis(
+              child, mainAxis, direction, availableInnerWidth) > 0) {
+        flexLine.layout.shrinksByContentBox = true;
+      }
+    }
+  }
+  if (flexLine.layout.shrinksByContentBox) {
+    flexLine.layout.totalFlexShrinkScaledFactors = total;
+  }
+}
+
 // Do two passes over the flex items to figure out how to distribute the
 // remaining space.
 //
@@ -1367,8 +1487,8 @@ static bool limitFreeSpaceToFlexFactorSum(
 // remaining space amongst the items whose min/max constraints didn't trigger in
 // the first pass. For the other items, it sets their sizes by forcing their
 // min/max constraints to trigger again, or, after the free space was limited
-// for flex factors that sum below one, keeps them at the bounds the first pass
-// recorded.
+// for flex factors that sum below one or when the line shrinks by content
+// boxes, keeps them at the bounds the first pass recorded.
 //
 // This two pass approach for resolving min/max constraints deviates from the
 // spec. The spec
@@ -1416,6 +1536,18 @@ static void resolveFlexibleLength(
     childLayout.setFlexFreeze(FlexFreeze::None);
   }
 
+  if (!node->hasErrata(Errata::FlexShrinkUsesBorderBox) &&
+      flexLine.layout.flexFactorInUse == FlexFactorInUse::Shrink) {
+    weightShrinkByContentBox(
+        node,
+        flexLine,
+        mainAxis,
+        direction,
+        itemOwnerMainSize,
+        itemOwnerWidth,
+        availableInnerWidth);
+  }
+
   const bool appliesFlexFactorSum =
       !node->hasErrata(Errata::FlexFactorSumBelowOneIgnored) &&
       flexLine.layout.flexFactorInUse != FlexFactorInUse::None;
@@ -1428,17 +1560,19 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth)) {
+          itemOwnerWidth,
+          availableInnerWidth)) {
     factorsSumBelowOne = true;
   }
 
   // First pass: detect the flex items whose min/max constraints trigger. With
-  // the flex factor sum applied, it divides against one snapshot of the totals:
-  // running totals can freeze an item too early, or leave one free that the
-  // pass froze, and a second pass limited by the sum keeps those freezes.
+  // the flex factor sum applied, or on a line that shrinks by content boxes, it
+  // divides against one snapshot of the totals: running totals can freeze an
+  // item too early, or leave one free that the pass froze, and the second pass
+  // can keep those freezes.
   const bool useRunningTotals =
       node->hasErrata(Errata::FlexFirstPassUsesRunningTotals) &&
-      !appliesFlexFactorSum;
+      !appliesFlexFactorSum && !flexLine.layout.shrinksByContentBox;
   const float frozenItemsFlex = distributeFreeSpaceFirstPass(
       node,
       flexLine,
@@ -1464,7 +1598,8 @@ static void resolveFlexibleLength(
           mainAxis,
           direction,
           itemOwnerMainSize,
-          itemOwnerWidth)) {
+          itemOwnerWidth,
+          availableInnerWidth)) {
     factorsSumBelowOne = true;
   }
 

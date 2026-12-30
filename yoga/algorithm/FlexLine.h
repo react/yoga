@@ -36,6 +36,11 @@ struct FlexLineRunningLayout {
   // Set with remainingFreeSpace, before the free space is distributed.
   FlexFactorInUse flexFactorInUse{FlexFactorInUse::None};
 
+  // Whether the line weights the shrink factors of its items by their content
+  // boxes. Only set when an item that can shrink has padding or border in the
+  // main axis, so that any other line keeps its layout.
+  bool shrinksByContentBox{false};
+
   // The size of the mainDim for the row after considering size, padding, margin
   // and border of flex items. This is used to calculate maxLineDim after going
   // through all the rows to decide on the main axis size of owner.
