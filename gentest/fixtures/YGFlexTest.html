@@ -310,6 +310,38 @@
   </div>
   <div style="height: 10px;"></div>
 </div>
+<div id="flex_basis_percent_margin_counts_as_zero_in_fit_content_row" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 90px; flex-shrink: 1; min-width: 0; margin-left: 10%;">
+      <div style="width: 80px; height: 10px;"></div>
+    </div>
+    <div style="width: 40px; height: 10px;"></div>
+  </div>
+</div>
+
+<div id="flex_basis_content_box_percent_padding_counts_as_zero_in_fit_content_row" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="box-sizing: content-box; flex-basis: 50px; min-width: 0; padding-left: 20%;">
+      <div style="width: 80px; height: 10px;"></div>
+    </div>
+    <div style="flex-basis: 90px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 60px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="flex_basis_smaller_than_percent_padding_in_fit_content_row" data-experiments="WebFlexBasis" data-errata="None"
+  style="width: 100px; align-items: flex-start;">
+  <div style="flex-direction: row;">
+    <div style="flex-basis: 10px; flex-shrink: 1; min-width: 0; height: 10px; padding-left: 30%;"></div>
+    <div style="flex-basis: 120px; flex-shrink: 1; min-width: 0;">
+      <div style="width: 110px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+
 <div id="flex_basis_length_flexes_in_fit_content_row" data-experiments="WebFlexBasis"
   style="width: 200px; align-items: flex-start;">
   <div style="flex-direction: row;">
