@@ -64,6 +64,10 @@ class YG_EXPORT Node : public ::YGNode {
     return nodeType_;
   }
 
+  YGMeasureFunc getMeasureFunc() const noexcept {
+    return measureFunc_;
+  }
+
   bool hasMeasureFunc() const noexcept {
     return measureFunc_ != nullptr;
   }
@@ -73,6 +77,10 @@ class YG_EXPORT Node : public ::YGNode {
       MeasureMode widthMode,
       float availableHeight,
       MeasureMode heightMode);
+
+  YGMinContentMeasureFunc getMinContentMeasureFunc() const noexcept {
+    return minContentMeasureFunc_;
+  }
 
   bool hasMinContentMeasureFunc() const noexcept {
     return minContentMeasureFunc_ != nullptr;
@@ -90,6 +98,10 @@ class YG_EXPORT Node : public ::YGNode {
 
   FloatOptional getMinContentHeight() const noexcept {
     return minContentHeight_;
+  }
+
+  YGBaselineFunc getBaselineFunc() const noexcept {
+    return baselineFunc_;
   }
 
   bool hasBaselineFunc() const noexcept {

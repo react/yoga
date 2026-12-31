@@ -299,8 +299,14 @@ void* YGNodeGetContext(YGNodeConstRef node) {
   return resolveRef(node)->getContext();
 }
 
-void YGNodeSetMeasureFunc(YGNodeRef node, YGMeasureFunc measureFunc) {
-  resolveRef(node)->setMeasureFunc(measureFunc);
+void YGNodeSetMeasureFunc(YGNodeRef nodeRef, YGMeasureFunc measureFunc) {
+  const auto node = resolveRef(nodeRef);
+  const bool changed = node->getMeasureFunc() != measureFunc;
+  // Set it even when it is unchanged, because this also resets the node type
+  node->setMeasureFunc(measureFunc);
+  if (changed) {
+    node->markDirtyAndPropagate();
+  }
 }
 
 bool YGNodeHasMeasureFunc(YGNodeConstRef node) {
@@ -308,9 +314,13 @@ bool YGNodeHasMeasureFunc(YGNodeConstRef node) {
 }
 
 void YGNodeSetMinContentMeasureFunc(
-    YGNodeRef node,
+    YGNodeRef nodeRef,
     YGMinContentMeasureFunc minContentMeasureFunc) {
-  resolveRef(node)->setMinContentMeasureFunc(minContentMeasureFunc);
+  const auto node = resolveRef(nodeRef);
+  if (node->getMinContentMeasureFunc() != minContentMeasureFunc) {
+    node->setMinContentMeasureFunc(minContentMeasureFunc);
+    node->markDirtyAndPropagate();
+  }
 }
 
 bool YGNodeHasMinContentMeasureFunc(YGNodeConstRef node) {
@@ -343,8 +353,12 @@ float YGNodeGetMinContentHeight(YGNodeConstRef node) {
   return resolveRef(node)->getMinContentHeight().unwrapOrDefault(YGUndefined);
 }
 
-void YGNodeSetBaselineFunc(YGNodeRef node, YGBaselineFunc baselineFunc) {
-  resolveRef(node)->setBaselineFunc(baselineFunc);
+void YGNodeSetBaselineFunc(YGNodeRef nodeRef, YGBaselineFunc baselineFunc) {
+  const auto node = resolveRef(nodeRef);
+  if (node->getBaselineFunc() != baselineFunc) {
+    node->setBaselineFunc(baselineFunc);
+    node->markDirtyAndPropagate();
+  }
 }
 
 bool YGNodeHasBaselineFunc(YGNodeConstRef node) {

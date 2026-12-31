@@ -463,6 +463,40 @@ TEST(YogaAutoMinSize, min_content_measure_func_preferred_during_probe) {
   YGConfigFree(config);
 }
 
+TEST(YogaAutoMinSize, dirty_when_min_content_measure_func_changes) {
+  YGConfigRef config = makeWebConfig(/*useAutoMinSize=*/true);
+  YGNodeRef root = YGNodeNewWithConfig(config);
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetWidth(root, 20);
+  YGNodeStyleSetHeight(root, 50);
+
+  YGNodeRef item = YGNodeNewWithConfig(config);
+  YGNodeSetMeasureFunc(item, measureWordWrappingText);
+  YGNodeStyleSetFlexBasis(item, kNaturalWidth);
+  YGNodeStyleSetFlexShrink(item, 1);
+  YGNodeInsertChild(root, item, 0);
+
+  // The regular measure function floors the item at its longest word.
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(kWordWidth, YGNodeLayoutGetWidth(item));
+
+  YGNodeSetMinContentMeasureFunc(item, measureMinContentZero);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(20.0f, YGNodeLayoutGetWidth(item));
+
+  YGNodeSetMinContentMeasureFunc(item, measureMinContentZero);
+  EXPECT_FALSE(YGNodeIsDirty(root));
+
+  YGNodeSetMinContentMeasureFunc(item, nullptr);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(kWordWidth, YGNodeLayoutGetWidth(item));
+
+  YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
 TEST(YogaAutoMinSize, has_min_content_measure_func_tracks_setter) {
   YGNodeRef node = YGNodeNew();
   EXPECT_FALSE(YGNodeHasMinContentMeasureFunc(node));

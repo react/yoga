@@ -12,6 +12,8 @@ test('dirtied', () => {
   root.setAlignItems(Yoga.ALIGN_FLEX_START);
   root.setWidth(100);
   root.setHeight(100);
+  // only nodes with a measure function can be marked dirty
+  root.setMeasureFunc(() => ({width: 0, height: 0}));
 
   root.calculateLayout(undefined, undefined, Yoga.DIRECTION_LTR);
 
@@ -19,9 +21,6 @@ test('dirtied', () => {
   root.setDirtiedFunc(() => {
     dirtied++;
   });
-
-  // only nodes with a measure function can be marked dirty
-  root.setMeasureFunc(() => ({width: 0, height: 0}));
 
   expect(dirtied).toBe(0);
 
