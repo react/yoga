@@ -340,6 +340,129 @@ TEST(YogaTest, dirty_parent_when_subtree_freed_recursive) {
   YGNodeFree(root);
 }
 
+static YGSize measure30x10(
+    YGNodeConstRef /*node*/,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  return YGSize{30, 10};
+}
+
+static YGSize measure60x20(
+    YGNodeConstRef /*node*/,
+    float /*width*/,
+    YGMeasureMode /*widthMode*/,
+    float /*height*/,
+    YGMeasureMode /*heightMode*/) {
+  return YGSize{60, 20};
+}
+
+TEST(YogaTest, dirty_when_measure_func_changes) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetAlignItems(root, YGAlignFlexStart);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef root_child0 = YGNodeNew();
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0));
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetHeight(root_child0));
+
+  YGNodeSetMeasureFunc(root_child0, measure30x10);
+  EXPECT_TRUE(YGNodeIsDirty(root_child0));
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(30, YGNodeLayoutGetWidth(root_child0));
+  EXPECT_FLOAT_EQ(10, YGNodeLayoutGetHeight(root_child0));
+
+  YGNodeSetMeasureFunc(root_child0, measure60x20);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(60, YGNodeLayoutGetWidth(root_child0));
+  EXPECT_FLOAT_EQ(20, YGNodeLayoutGetHeight(root_child0));
+
+  YGNodeSetMeasureFunc(root_child0, nullptr);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetWidth(root_child0));
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetHeight(root_child0));
+
+  YGNodeFreeRecursive(root);
+}
+
+TEST(YogaTest, not_dirty_when_measure_func_is_unchanged) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeRef root_child0 = YGNodeNew();
+  YGNodeSetMeasureFunc(root_child0, measure30x10);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeSetMeasureFunc(root_child0, measure30x10);
+  EXPECT_FALSE(YGNodeIsDirty(root_child0));
+
+  // A node with children has no measure function to remove.
+  YGNodeSetMeasureFunc(root, nullptr);
+  EXPECT_FALSE(YGNodeIsDirty(root));
+
+  YGNodeFreeRecursive(root);
+}
+
+static float
+baselineAtBottom(YGNodeConstRef /*node*/, float /*width*/, float height) {
+  return height;
+}
+
+static float
+baselineAtTop(YGNodeConstRef /*node*/, float /*width*/, float /*height*/) {
+  return 0;
+}
+
+TEST(YogaTest, dirty_when_baseline_func_changes) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetFlexDirection(root, YGFlexDirectionRow);
+  YGNodeStyleSetAlignItems(root, YGAlignBaseline);
+  YGNodeStyleSetWidth(root, 100);
+  YGNodeStyleSetHeight(root, 100);
+
+  YGNodeRef root_child0 = YGNodeNew();
+  YGNodeStyleSetWidth(root_child0, 50);
+  YGNodeStyleSetHeight(root_child0, 40);
+  YGNodeInsertChild(root, root_child0, 0);
+
+  YGNodeRef root_child1 = YGNodeNew();
+  YGNodeStyleSetWidth(root_child1, 50);
+  YGNodeStyleSetHeight(root_child1, 20);
+  YGNodeInsertChild(root, root_child1, 1);
+
+  // Without a baseline function, the baseline is the bottom of the node.
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child1));
+
+  YGNodeSetBaselineFunc(root_child0, baselineAtTop);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child0));
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(root_child1));
+
+  YGNodeSetBaselineFunc(root_child0, baselineAtTop);
+  EXPECT_FALSE(YGNodeIsDirty(root));
+
+  YGNodeSetBaselineFunc(root_child0, baselineAtBottom);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(0, YGNodeLayoutGetTop(root_child0));
+  EXPECT_FLOAT_EQ(20, YGNodeLayoutGetTop(root_child1));
+
+  YGNodeSetBaselineFunc(root_child0, nullptr);
+  EXPECT_TRUE(YGNodeIsDirty(root));
+
+  YGNodeFreeRecursive(root);
+}
+
 TEST(YogaTest, dirty_propagation_through_child_set_to_display_contents) {
   YGNodeRef root = YGNodeNew();
   YGNodeStyleSetWidth(root, 100);
