@@ -365,3 +365,63 @@ TEST(YogaTest, dirty_propagation_through_child_set_to_display_contents) {
 
   YGNodeFreeRecursive(root);
 }
+
+TEST(YogaTest, dirty_propagation_changing_always_forms_containing_block) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeStyleSetWidth(root, 200);
+  YGNodeStyleSetHeight(root, 200);
+
+  YGNodeRef child = YGNodeNew();
+  YGNodeStyleSetPositionType(child, YGPositionTypeStatic);
+  YGNodeStyleSetMargin(child, YGEdgeAll, 50);
+  YGNodeStyleSetWidth(child, 100);
+  YGNodeStyleSetHeight(child, 100);
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeRef grandchild = YGNodeNew();
+  YGNodeStyleSetPositionType(grandchild, YGPositionTypeAbsolute);
+  YGNodeStyleSetPosition(grandchild, YGEdgeBottom, 0);
+  YGNodeStyleSetWidthPercent(grandchild, 50);
+  YGNodeStyleSetHeight(grandchild, 10);
+  YGNodeInsertChild(child, grandchild, 0);
+
+  // The containing block of the grandchild is the root
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  ASSERT_FLOAT_EQ(140, YGNodeLayoutGetTop(grandchild));
+  ASSERT_FLOAT_EQ(100, YGNodeLayoutGetWidth(grandchild));
+
+  YGNodeSetAlwaysFormsContainingBlock(child, true);
+  EXPECT_TRUE(YGNodeIsDirty(child));
+  EXPECT_TRUE(YGNodeIsDirty(root));
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(90, YGNodeLayoutGetTop(grandchild));
+  EXPECT_FLOAT_EQ(50, YGNodeLayoutGetWidth(grandchild));
+
+  YGNodeSetAlwaysFormsContainingBlock(child, false);
+  EXPECT_TRUE(YGNodeIsDirty(child));
+  EXPECT_TRUE(YGNodeIsDirty(root));
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+  EXPECT_FLOAT_EQ(140, YGNodeLayoutGetTop(grandchild));
+  EXPECT_FLOAT_EQ(100, YGNodeLayoutGetWidth(grandchild));
+
+  YGNodeFreeRecursive(root);
+}
+
+TEST(
+    YogaTest,
+    dirty_propagation_only_if_always_forms_containing_block_changed) {
+  YGNodeRef root = YGNodeNew();
+  YGNodeRef child = YGNodeNew();
+  YGNodeInsertChild(root, child, 0);
+
+  YGNodeCalculateLayout(root, YGUndefined, YGUndefined, YGDirectionLTR);
+
+  YGNodeSetAlwaysFormsContainingBlock(child, false);
+
+  EXPECT_FALSE(YGNodeIsDirty(child));
+  EXPECT_FALSE(YGNodeIsDirty(root));
+
+  YGNodeFreeRecursive(root);
+}
