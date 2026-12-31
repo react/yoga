@@ -34,8 +34,8 @@ inline bool hasMemoizedMinContent(
 }
 
 // A min-content size, and whether the walk behind it resolved a percentage
-// against the owner's width: the node's padding, or a padding or margin below
-// it, on either axis.
+// against the owner's width: the node's padding or, for a height, a padding or
+// margin below it.
 struct MinContentSize {
   float size;
   bool resolvesAgainstOwnerWidth;
@@ -209,7 +209,9 @@ inline MinContentSize measureOrWalkMinContentMainSize(
   // stretched child fills. A row's children share its width by their content,
   // which the walk does not know, so they are walked against no width and
   // their text is as tall as it is unwrapped, the least it can be.
-  float childOwnerWidth = ownerWidth;
+  // While a width is being found, percentage paddings and margins below the
+  // node resolve against zero (css-sizing-3 §5.2.1).
+  float childOwnerWidth = 0.0f;
   if (!wantRow) {
     childOwnerWidth = childrenAddUp
         ? contentWidthUnderOwner(node, direction, ownerWidth)
@@ -249,7 +251,8 @@ inline MinContentSize measureOrWalkMinContentMainSize(
       minContent = childrenAddUp ? minContent + childSize
                                  : std::max(minContent, childSize);
       resolvesAgainstOwnerWidth = resolvesAgainstOwnerWidth ||
-          child.resolvesAgainstOwnerWidth || childStyle.hasPercentMargin();
+          (!wantRow &&
+           (child.resolvesAgainstOwnerWidth || childStyle.hasPercentMargin()));
     }
   };
   visitChildren(visitChildren, node);

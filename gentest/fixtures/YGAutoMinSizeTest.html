@@ -304,6 +304,54 @@
   <div style="height: 40px;"></div>
 </div>
 
+<!-- While a min-content width is being found, percentage paddings and margins
+     below the item resolve against zero (css-sizing-3 §5.2.1). -->
+<div id="auto_min_size_child_percent_padding_counts_as_zero" data-errata="None"
+     style="width: 200px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1;">
+    <div style="padding-left: 10%;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 190px;"></div>
+</div>
+
+<div id="auto_min_size_child_percent_margin_counts_as_zero" data-errata="None"
+     style="width: 200px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1;">
+    <div style="margin-left: 10%;">
+      <div style="width: 30px; height: 10px;"></div>
+    </div>
+  </div>
+  <div style="width: 190px;"></div>
+</div>
+
+<div id="auto_min_size_child_content_box_percent_padding_counts_as_zero" data-errata="None"
+     style="width: 200px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1;">
+    <div style="box-sizing: content-box; width: 30px; height: 10px; padding-left: 10%;"></div>
+  </div>
+  <div style="width: 190px;"></div>
+</div>
+
+<div id="auto_min_size_empty_child_percent_padding_counts_as_zero" data-errata="None"
+     style="width: 200px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1;">
+    <div style="height: 10px; padding-left: 10%;"></div>
+  </div>
+  <div style="width: 250px;"></div>
+</div>
+
+<!-- The item's own percentage padding resolves against its container, whose
+     width is known. -->
+<div id="auto_min_size_item_percent_padding_resolves_against_container" data-errata="None"
+     style="width: 200px; height: 50px; flex-direction: row;">
+  <div style="flex-shrink: 1; padding-left: 10%;">
+    <div style="width: 30px; height: 10px; margin-left: 10%;"></div>
+  </div>
+  <div style="width: 190px;"></div>
+</div>
+
 <div id="auto_min_size_text_fits_wider_parent" data-errata="None"
      style="width: 50px; height: 15px;">
   <div style="flex-shrink: 1;">
