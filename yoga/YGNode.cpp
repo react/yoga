@@ -372,9 +372,13 @@ YGNodeType YGNodeGetNodeType(YGNodeConstRef node) {
 }
 
 void YGNodeSetAlwaysFormsContainingBlock(
-    YGNodeRef node,
+    YGNodeRef nodeRef,
     bool alwaysFormsContainingBlock) {
-  resolveRef(node)->setAlwaysFormsContainingBlock(alwaysFormsContainingBlock);
+  const auto node = resolveRef(nodeRef);
+  if (node->alwaysFormsContainingBlock() != alwaysFormsContainingBlock) {
+    node->setAlwaysFormsContainingBlock(alwaysFormsContainingBlock);
+    node->markDirtyAndPropagate();
+  }
 }
 
 bool YGNodeGetAlwaysFormsContainingBlock(YGNodeConstRef node) {
